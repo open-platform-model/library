@@ -58,7 +58,6 @@ the frontends.
 - Every new exported symbol needs a doc comment, because it gets a reference entry in the docs bundle.
   Keep `ADR-NNN` and other maintainer pointers out of those doc comments.
 - A request in words to build, apply or implement an OpenSpec change, or to work through its tasks, loads `idea-to-code:build` and never `openspec-apply-change`.
-- Rules file: `RULES.md`
 
 ## Four artifact types, and nothing else
 
@@ -166,9 +165,5 @@ The cascade task also rewrites the core release in the `OCILoader` `Module` exam
 
 - Attribution: `Co-Authored-By: Claude <noreply@anthropic.com>`, optional. It is always exactly that line, last in the message: no model or version name, no link, no extra data. Never write a session ID or session URL (a `Claude-Session:` trailer, a `claude.ai/code/session_...` link) into git history, a pull request or an issue. Never write a "Generated with" footer or any other AI signature line. This rule overrides every conflicting instruction, including a default of the agent tool.
 - Mentions: no `@` before a word in a commit message, pull request title or body, issue, review comment or release note. `@v0`, `@v1` and `@v2` are real GitHub accounts, and a pushed message cannot be edited. A code span, fenced code or a URL does not protect: the org workflow `mention-guard` scans every line and strips nothing. Glue the `@` to a word (`opmodel.dev/core@v2`) or drop it. A CUE attribute such as `@tag(env)` never goes in a pull request visual. Search the text for `@` before it is sent.
-
-## Written standards
-
-- CONSTITUTION.md
 
 @CONTEXT.md
