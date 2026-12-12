@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A stand-in for the workflow scanner at another version than the pin. It
+# answers --version with 0.0.1; any other call is a scan, which it records
+# in STANDIN_LOG and passes.
+if [ "${1:-}" = --version ]; then
+  echo "zizmor 0.0.1"
+  exit 0
+fi
+echo "zizmor stand-in: scanned $*" >>"$STANDIN_LOG"

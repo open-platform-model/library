@@ -1,0 +1,15 @@
+name: Title on pull_request_target
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  title:
+    name: Title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello
+        run: echo hello

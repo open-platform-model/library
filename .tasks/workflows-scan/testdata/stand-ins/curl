@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# A stand-in for curl: it downloads nothing. It copies the archive that
+# STANDIN_ARCHIVE names to the path of -o (or --output), and appends one line
+# to STANDIN_LOG, so a test can see that the download ran.
+set -eu
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o | --output) out=$2; shift 2 ;;
+    --output=*) out=${1#--output=}; shift ;;
+    *) shift ;;
+  esac
+done
+if [ -z "$out" ]; then
+  echo "curl stand-in: no -o <file> on the command line" >&2
+  exit 2
+fi
+cp "$STANDIN_ARCHIVE" "$out"
+echo "curl stand-in: handed over the archive" >>"$STANDIN_LOG"

@@ -221,6 +221,23 @@ tasks:
     cmds:
       - bash .tasks/consumer-build-test.sh
 
+  workflows:scan:install:
+    cmds:
+      - |
+        echo "workflows:scan:install: not implemented" >&2
+        exit 1
+
+  workflows:scan:
+    cmds:
+      - |
+        echo "workflows:scan: not implemented" >&2
+        exit 1
+
+  workflows:scan:test:
+    desc: Test .github/zizmor.yml, the scan and install tasks and the workflow files (offline)
+    cmds:
+      - bash .tasks/workflows-scan-test.sh
+
   cascade:wiring:check:
     desc: Check the release-cascade caller workflows offline (.github references/cascade-wiring-check.md; CI adds --pin-on-main)
     cmds:
