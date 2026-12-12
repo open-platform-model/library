@@ -17,10 +17,15 @@
 #                          accepted
 #   cascade-gates-trigger  pull_request_target in cascade-gates.yml: accepted
 #
+# One more scan case runs `task workflows:scan` with no DIR: the repository
+# itself has no finding.
+#
 # The version case puts testdata/stand-ins/zizmor (version 0.0.1) first on
 # PATH. The install cases put testdata/stand-ins/curl first on PATH; it hands
 # over an archive this script packs, so nothing is downloaded. The file cases
-# read .github/workflows/ and .github/zizmor.yml with mikefarah yq.
+# read .github/workflows/, .github/zizmor.yml, .github/dependabot.yml and
+# Taskfile.yml with mikefarah yq. They read the check task from its cmds and
+# never run it, since `task check` runs this script.
 #
 # Needs task, mikefarah yq v4 and the pinned scanner (zizmor) on PATH, and
 # sha256sum and tar. No network, no token.
@@ -103,6 +108,19 @@ refused "a Dependabot entry with no cooldown is refused" \
   "$data/dependabot-cooldown" dependabot-cooldown .github/dependabot.yml
 accepted "the docs-kit workflow at a release tag is accepted" "$data/docs-kit-at-tag"
 accepted "the cascade gates trigger is accepted" "$data/cascade-gates-trigger"
+
+# The scan of the repository itself: `task workflows:scan` with no DIR, as
+# the required job and `task check` run it.
+name="the repository has no finding"
+rc=0
+out=$(task workflows:scan 2>&1) || rc=$?
+out=$(plain "$out")
+if [ "$rc" -eq 0 ]; then
+  pass "$name"
+else
+  where=$({ grep -oE -- '--> [^ ]+' <<<"$out" || true; } | sed 's/^--> //' | tr '\n' ' ' | sed 's/ $//')
+  fail "$name" "want the task to pass, got exit $rc with the audits [$(audits)] at [$where]: $(tail_of "$out")"
+fi
 
 # --- the scan with a scanner of another version -------------------------------
 
@@ -195,6 +213,75 @@ else
     else
       pass "$name"
     fi
+  fi
+fi
+
+# The scan of the repository is a run of `task workflows:scan` with nothing
+# after it on its line: no DIR, so not the scan of another tree, and not the
+# :test or :install task.
+name="the required job scans the repository after the scanner tests"
+scan_tests=$(step_after "$wf" test -1 '(^|\s)task(\s+-\S+)*\s+workflows:scan:test(\s|$)')
+if [ -z "$scan_tests" ]; then
+  fail "$name" "$wf job test has no step that runs task workflows:scan:test"
+else
+  repo_scan=$(step_after "$wf" test "$scan_tests" '(^|\s)task(\s+-\S+)*\s+workflows:scan[ \t]*(\n|$)')
+  if [ -z "$repo_scan" ]; then
+    fail "$name" "$wf job test has no step after the step that runs task workflows:scan:test that runs task workflows:scan on the repository"
+  else
+    pass "$name"
+  fi
+fi
+
+name="the check task runs the scanner tests and the scan"
+check_tasks=" $(yq -r '.tasks.check.cmds // [] | .[] | select(tag == "!!map") | .task // ""' Taskfile.yml | tr '\n' ' ')"
+missing=""
+for want_task in workflows:scan:test workflows:scan; do
+  case "$check_tasks" in
+    *" $want_task "*) ;;
+    *) missing="$missing $want_task" ;;
+  esac
+done
+if [ -z "$missing" ]; then
+  pass "$name"
+else
+  fail "$name" "want the cmds of the check task in Taskfile.yml to hold task:$missing, it runs [$(sed 's/^ //; s/ $//' <<<"$check_tasks")]"
+fi
+
+title=.github/workflows/pr-title.yml
+name="the title check has one trigger, reads pull requests only and checks out no code"
+problems=()
+triggers=$(yq -o=json -I=0 '.on | select(tag == "!!map") | keys' "$title")
+[ "$triggers" = '["pull_request"]' ] ||
+  problems+=("want the only trigger pull_request, got ${triggers:-$(yq -o=json -I=0 '.on' "$title")}")
+types=$(yq -o=json -I=0 '.on.pull_request.types // [] | sort' "$title")
+[ "$types" = '["edited","opened","reopened","synchronize"]' ] ||
+  problems+=("want the pull_request types edited, opened, reopened and synchronize, got $types")
+perms=$(yq -o=json -I=0 '.permissions' "$title")
+[ "$perms" = '{"pull-requests":"read"}' ] ||
+  problems+=("want the workflow permissions {\"pull-requests\":\"read\"}, got $perms")
+job_perms=$(yq -r '.jobs // {} | to_entries[] | select(.value | has("permissions"))
+  | select((.value.permissions | to_json(0)) != "{\"pull-requests\":\"read\"}") | .key' "$title" | tr '\n' ' ')
+[ -z "$job_perms" ] || problems+=("want no wider grant in a job, the jobs ${job_perms% } hold their own")
+checkouts=$(yq -r '.jobs // {} | .[].steps // [] | .[] | (.uses // "") | select(test("^[^@]*checkout"))' "$title" | tr '\n' ' ')
+[ -z "$checkouts" ] || problems+=("want no checkout step, got ${checkouts% }")
+if [ "${#problems[@]}" -eq 0 ]; then
+  pass "$name"
+else
+  fail "$name" "$(IFS=';'; printf '%s' "${problems[*]}" | sed 's/;/; /g')"
+fi
+
+name="the Go module entry of Dependabot has a cooldown of 7 days"
+dep=.github/dependabot.yml
+gomod=$(yq -r '[.updates // [] | .[] | select(.["package-ecosystem"] == "gomod")] | length' "$dep")
+if [ "$gomod" -eq 0 ]; then
+  fail "$name" "$dep holds no gomod entry"
+else
+  off=$(yq -r '[.updates[] | select(.["package-ecosystem"] == "gomod") | select(.cooldown["default-days"] != 7)] | length' "$dep")
+  days=$(yq -o=json -I=0 '[.updates[] | select(.["package-ecosystem"] == "gomod") | .cooldown["default-days"]]' "$dep")
+  if [ "$off" -eq 0 ]; then
+    pass "$name"
+  else
+    fail "$name" "want cooldown.default-days 7 on the gomod entry, got $days"
   fi
 fi
 
