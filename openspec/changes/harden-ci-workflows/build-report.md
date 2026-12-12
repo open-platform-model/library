@@ -113,3 +113,49 @@ The seam map of the design records that no test of the repo can start a workflow
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 
 Check command: task check:commit, exit 0 before each code commit and before the docs commit; not run before the two tests commits
+
+## Fix round
+
+The first pass of verify ran on 2026-12-12 at commit `7713cd33`, with `Base: main`. It reported two findings. The test command, the check command, the test lock, the check for unasked work, the comparison of OpenSpec and the dead code search gave no finding.
+
+### Findings
+
+- **A false reason for the trigger of the title check.** Route: fix. `references/ci-gates.md` and the header comment of `.github/workflows/pr-title.yml` said that the title check only reads the title from the event. The pinned action reads the pull request with one API call under the workflow token, as `evidence/04-outside-facts/README.md` records. Both texts now say that the job checks out no code and makes one read call for the pull request, so a read-only token is enough. No other place of the diff held the statement. No test reads these texts, so no test changed. Outcome: fixed.
+- **Commit scopes that the repo guide does not name.** Route: past commit. The commit rule says: when the repo guide names the scopes in use, pick one of them, and leave the scope out only for a change that spans the whole repo, such as a repo-wide CI change. The repo guide names package scopes only. Nine commits of the branch use another scope:
+  - `workflows`: `0514be9f`, `af6d8df8`, `420ea742`, `76a5e832`, `3df820b1`
+  - `openspec`: `c91e10ad`, `9879091d`, `f730907e`, `7713cd33`
+
+  The flow never amends a commit, so no code can fix this finding. Only the owner's answer clears it: keep the commit as it is, or stop. Outcome: open, with the owner. The build session may not ask the owner itself, so it handed one question for each commit to the session that started it. This round wrote no record line, because no answer exists yet. The titles of these commits do not reach `main`: the pull request is squashed to its title with a blank message. The two commits of this round carry no scope.
+
+### Commits of the round
+
+- `3bee87dc` docs: correct why the title check runs on pull_request
+
+Test-file check against `7713cd33`: no test file differed. Before the commit, `task test` exited 0, `task workflows:scan:test` printed `workflows-scan-test: all cases passed`, and `task cascade:wiring:check` printed `cascade wiring: ok`.
+
+### Questions put to the owner
+
+None by this session. One question waits for each of the nine commits above: keep the commit as it is, or stop.
+
+### Leads
+
+- The `task check` row of the Commands table of `AGENTS.md` leaves out `consumer-build:test` and `openspec:check`, which the task runs. The gap is older than the change; the change edited the row and did not close it.
+- `.tasks/workflows-scan-test.sh` holds the pattern for a step that runs `task workflows:scan:test` twice, and its case for the scan of the repository repeats the body of its `scan` helper without `DIR`.
+- `task workflows:scan:install` leaves the downloaded archive in the target folder, which CI then puts on `PATH`. It is harmless.
+- `references/release-cascade.md` says that every workflow except the release workflow declares `contents: read`, and `pr-title.yml` declares `pull-requests: read`. The sentence is older than the change, and the diff does not touch it.
+- No run on GitHub has shown the title check on the new trigger or the three scanner steps yet: the built branch is not pushed.
+- `TestPrivateCacheDir_LinksSharedNamespace` fails when the checkout is reached through a path that holds a symbolic link (see Leads of the build above).
+
+### Second pass
+
+Not run yet. The open finding needs the owner's answer first, and a pass before that answer reports the same finding again. The pass that follows the answer reads the fix of this round too.
+
+### Rules of the round
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: task check:commit, exit 0 before the fix commit
+
+### Answers
+
+No answer of the owner is recorded yet.
