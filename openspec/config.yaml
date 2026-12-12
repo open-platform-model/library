@@ -102,20 +102,18 @@ context: |
     gates. Nothing that would break `main` is
     carried across a section boundary.
   - **Work survives a session boundary.** The code commit of a section is the pause point: a session that
-    stops there leaves checked boxes and a clean tree, and the next session resumes by running
-    apply again.
-  - One PR per change, one commit per section, is the default. Section 1 is a spike whenever
-    design.md carries an unverified assumption.
+    stops there leaves checked boxes and a clean tree, and the next session resumes by running `/idea-to-code:build` again.
+  - One PR per change, one commit per section, is the default.
+    Settle an unverified assumption before the change is proposed, never in a spike section.
   - **WARNING & BLOCK**: when a request cannot be cut into sections that each satisfy both
-    invariants, or needs more than about five, the Agent MUST warn, block, and propose a split
+    invariants, the Agent MUST warn, block, and propose a split
     into sequential changes (Execution Gate).
 
   ## Execution Gate (Agent Directive)
   Before beginning ANY implementation, the Agent MUST evaluate the request against the
   "Mergeable Sections" principle. Block only when the request cannot be cut into sections that
-  each end green and leave `main` releasable, or when it needs more than about five such
-  sections. In that case the Agent MUST reply with:
-  "🛑 **Scope Warning**: This request does not cut into a handful of mergeable sections. I
+  each end green and leave `main` releasable. In that case the Agent MUST reply with:
+  "🛑 **Scope Warning**: This request does not cut into mergeable sections. I
   suggest we split it into the following changes: [list 2-3 changes, each a few sections that
   leave main releasable]. Should we start with the first?"
 
@@ -173,8 +171,8 @@ rules:
     - State whether this is MAJOR/MINOR/PATCH per SemVer (Principle VI).
     - Breaking changes to `opm/` MUST be called out explicitly with downstream migration cost.
     - Complexity additions MUST include justification (Principle VII).
-    - Scope MUST cut into at most about five tasks.md sections, each ending green and leaving
-      `main` releasable on its own (Principle VIII).
+    - Scope MUST cut into tasks.md sections that each end green and leave `main` releasable on
+      its own (Principle VIII).
     - "Delivery mode: one PR per change is the default and needs no statement. When a downstream
       consumer must pick up a published pin mid-change, add exactly one line to the proposal,
       `Delivery: one PR per section (<consumer> needs <pin> after section <N>)`, and the change
@@ -183,25 +181,49 @@ rules:
     - "If the change delivers a line of an enhancement's `tasks.md`, add `## Enhancement` with one line `Delivers NNNN, task X.Y.` per task; otherwise `None.`"
     - Cite an enhancement only as its id beside a reason in words (`enhancement 0011`), never alone
       and never with a decision number.
+    # Flow: user stories.
+    - "Add a `## User stories` list of at most about seven lines, one story per line:
+      `As a <actor>, I want <feature>, so that <benefit>`. A change with no user-visible
+      behaviour has no list."
 
   design:
     - "Focus: HOW we'll implement it technically"
     - "Updates when: Implementation reveals better approach, constraints change"
     - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY).
     - MUST include "Research & Decisions" section when exploration was done.
-    - Format: |
-        ## Research & Decisions
+    - |
+      Format for that section:
 
-        ### [Topic]
-        **Context**: [Why this decision was needed]
-        **Explored**: [What was investigated - link to exploration notes]
-        **Decision**: [Chosen option]
-        **Rationale**: [Why this option was selected]
+      ## Research & Decisions
+
+      ### [Topic]
+      **Context**: [Why this decision was needed]
+      **Explored**: [What was investigated - link to exploration notes]
+      **Decision**: [Chosen option]
+      **Rationale**: [Why this option was selected]
     - Include Go pseudo-code or CUE snippets where they clarify intent.
     - Detail the impact across the affected packages / pipeline phases.
     - Call out any change to the public surface in `opm/`.
     - Cite an enhancement only as its id beside a reason in words (`enhancement 0011`), never alone
       and never with a decision number.
+    # Flow: the Slices section. The build reads it, slice by slice.
+    - "End the design with a `## Slices` section. It holds one block per slice, headed
+      `### S<n>: <name>`, with exactly six fields, one per line: `Delivers:` (the scenarios the
+      slice makes true), `Seam:` (the name of each row of the seam map that its tests go through,
+      word for word, with a semicolon between two names), `May affect:` (the paths of the
+      existing test files that the slice may break, or `none`), `Depends on:` (the slices it
+      needs first, or `none`), `Done when:` (one checkable sentence, which gets a test too) and
+      `Evidence:` (each evidence file the slice rests on, as a path inside the change folder
+      with what it settles and the words `outside tool` where it fits, or `none`)."
+    # Flow: the four sections of the design.
+    - "Before the `## Slices` section, write four sections in this order: `## Seam map`,
+      `## Interface sheet`, `## Libraries` and `## Docs`. The first line of each names the level
+      that settled it. `skills/idea/SECTIONS.md` of the Idea to Code plugin gives the form of each."
+    - "Every slice is a real slice that leaves the tests green. None is a try-out or a spike:
+      an open assumption is settled before the change is proposed."
+    - "A small change (one repo, at most two task sections) needs no Slices section, and may
+      have no design at all. A small change that adds a library or changes a version has a
+      design with the Libraries section."
 
   specs:
     - "Focus: WHAT behavior is changing (not HOW it's implemented)"
@@ -219,11 +241,10 @@ rules:
     - "Focus: STEPS to take for implementation"
     - "Updates when: Tasks complete, new tasks discovered, blockers identified"
     - "CRITICAL: Every `## N.` section MUST end green under the validation gates."
-    - "CRITICAL: Cut the change into at most about seven sections, each a coherent unit that
-      leaves main releasable by itself. If it needs more, or a section cannot end green on its
-      own, split into a new OpenSpec change. Section 1 is a spike whenever design.md carries an
-      unverified assumption."
-    - Group tasks by affected package (see references/package-map.md for the current package set).
+    - "CRITICAL: Cut the change into sections, each a coherent unit that leaves main releasable
+      by itself. If a section cannot end green on its own, split into a new OpenSpec change.
+      Settle an unverified assumption before the change is proposed, never in a spike section."
+    - Within a slice's section, order tasks by affected package (see references/package-map.md for the current package set).
     - Each task should be independently testable.
     - Include the validation gates (`task check`, or `task fmt`, `task vet`, `task lint`,
       `task test`) in every section, not as a trailing section; cross-cutting
@@ -234,26 +255,49 @@ rules:
       workflow (one PR per change by default; one PR per section only when the proposal says
       so). Sole exception: a change whose stated deliverable is itself a release or publishing
       operation; there those steps ARE the implementation."
+    # Flow: one task section per slice.
+    - "Write one `## N.` section per slice: section N holds every task of slice S<n> and
+      nothing else. Number the tasks N.1, N.2 and so on."
+    - "Put an extra line of a section directly under its `## N.` heading, never as a plain line
+      after a checkbox."
+    # Flow: the seam of a change with no Slices section.
+    - "In a change with no Slices section, put each slice's seam on a `Seam:` line
+      directly under its `## N.` heading."
+    - "In a change with no Slices section, put the `Evidence:` line of each slice directly under
+      its `## N.` heading, after the `Seam:` line."
+    - "Write no task for a commit, a push, a pull request, a tag or a release. The build makes
+      the commits, and a slice closes with its code commit."
+    # Flow: the red check of the build decides why a new test fails.
+    - "A task that adds tests names the scenarios they cover, and never says how or why a test
+      fails: the build's red check decides that."
 
 # Operation hooks: served to the agent by `openspec instructions apply|archive --change <name>
 # --json` as operationGuidance.
 operations:
   apply:
     guidance:
-      - "The commit is the only delivery operation apply performs: no push, no PR, no tag,
-        no release. Commit on the working branch the run started on. If the run started on
-        main, create the working branch before the first commit; never commit to main."
+      - "If the run started on main, create the working branch before the first commit."
       - "Pausing: when the user asks to pause, or a blocker appears, finish the current section first if its gates are green; otherwise report exactly which boxes are
-        checked and what is uncommitted in the tree. A new session resumes by running apply
-        again: the checked boxes plus a clean tree are the resume state."
+        checked and what is uncommitted in the tree. A new session resumes by running
+        `/idea-to-code:build` again: the checked boxes plus a clean tree are the resume state."
       - "Delivery mode: unless proposal.md carries `Delivery: one PR per section`, all section
         commits ship in one PR after the last section and the PR title carries the change's
         release class. In per-section mode each section commit is the PR title and therefore a
         release trigger; the change stays active on main between PRs, and spec sync waits for
         archive after the last PR."
+      # Flow: the build. A request in words loads the build command.
+      - "The `/idea-to-code:build` command builds the change with the
+        `idea-to-code:slice-build` skill: slice by slice, tests first, each slice by fresh
+        sub-agents. A slice closes with its code commit."
+      - "A request in words to build, apply or implement an OpenSpec change, or to work through
+        its tasks, loads `idea-to-code:build` and never `openspec-apply-change`."
+      - "Commit only on the working branch, never on the default branch. The build pushes nothing
+        and opens no pull request."
   archive:
     guidance:
       - "If the change delivers a line of an enhancement's `tasks.md`, name it in the PR body; after the repo PR merges, a PR on `enhancements` ticks that line."
+      # Flow: the archive.
+      - "The archive commit goes into the change's own pull request."
 
 # Keep the generated skills in this repo; stops openspec update from asking.
 skillsScope: project
