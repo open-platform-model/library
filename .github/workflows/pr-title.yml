@@ -8,8 +8,8 @@ name: PR Title
 # release. This check fails the PR until its title is a valid Conventional
 # Commit, keeping main's history release-please-parseable.
 #
-# The trigger is pull_request: the job only reads the PR title from the event
-# and checks out no code, so it needs no base-branch token context.
+# The trigger is pull_request: the job checks out no code and makes one read
+# call for the pull request, so a read-only token is enough for it.
 
 on:
   pull_request:
