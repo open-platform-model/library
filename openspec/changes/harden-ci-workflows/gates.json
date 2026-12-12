@@ -7,5 +7,17 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-12T16:08:31Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "Verify needed one fix round, and its report holds eight open leads. The build report names no disputed test, no bug and no stop. The owner reviewed the diff of the working branch in the Plannotator Inbox and approved it; the review named the three commits with no scope that are recorded as kept.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-12T17:22:04Z"
   }
 }
