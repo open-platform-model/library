@@ -134,7 +134,7 @@ asks. New tests use the in-process registry in `opm/internal/registrytest`; test
 | --- | --- | --- |
 | `task fmt` / `task vet` / `task lint` / `task test` | gofmt + goimports, go vet, golangci-lint, go test | while working |
 | `task check:fast` | the four above without lint | iterative work |
-| `task check` | the four, then `docs:bundle:check`, `cascade:wiring:check`, `cite-lint`, `api:diff:test` | before merge |
+| `task check` | the four, then `docs:bundle:check`, `cascade:wiring:check`, `workflows:scan:test`, `workflows:scan`, `cite-lint`, `api:diff:test` | before merge |
 | `task check:commit` | `fmt:check` (gofmt, rewrites nothing), `vet`, `lint`, `openspec:check`; no tests | before every commit except a tests commit |
 | `task test:run TEST=TestName` | one Go test | debugging |
 | `task cite-lint` | the enhancement citation rule for Go and CUE comments | after editing comments |
@@ -143,6 +143,9 @@ asks. New tests use the in-process registry in `opm/internal/registrytest`; test
 | `task cue:test:flow` | acquire-to-render test against the published catalog (`OPM_FLOW_TEST_FORCE=1` to require it) | before a render change |
 | `task -x deps:cascade` | moves the upstream pins; always pass `-x`, since plain `task` turns exit 3 into 201 | when the cascade runs |
 | `task docs:bundle` | builds the library docs bundle into `out/library/` | before a docs change |
+| `task workflows:scan` | zizmor over the workflows and the Dependabot config, offline; needs the pinned scanner on `PATH` | after a workflow or Dependabot edit |
+| `task workflows:scan:test` | the scanner tests: `.github/zizmor.yml`, the scan and install tasks, the workflow files | after a scan or config edit |
+| `task workflows:scan:install DIR=<folder>` | the pinned scanner into `<folder>` (linux amd64, checked against its sha256); put it on `PATH` | when `workflows:scan` finds no scanner |
 | `task deps:release-check` | release-pin gate; CI runs it on `release-please--` branches | on a release PR |
 
 The cascade task also rewrites the core release in the `OCILoader` `Module` example of this file and of
