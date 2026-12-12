@@ -148,7 +148,9 @@ One, put by the session that started the build, in the Plannotator Inbox: the br
 
 ### Second pass
 
-The second pass runs after the commit that holds the records below. It reads the fix of this round and the records.
+The second pass of verify ran on 2026-12-12 at commit `ff8c21dd`, with `Base: main`. The test command, the check command, the test lock, the docs check, the check for unasked work, the comparison of OpenSpec and the dead code search gave no finding. The false reason for the trigger of the title check is gone. The pass listed the nine commits above as answered by their records.
+
+It reported one finding, of the same kind as the one above: the three commits that this round made after the first pass carry no scope (`3bee87dc`, `64f6f7ae`, `ff8c21dd`), and the commit rule allows that only for a change that spans the whole repo. The repo guide names no scope that fits a docs or change-folder commit, so no form of the title keeps the rule. The owner's answer on the commit scopes of the branch holds for every hardening change, and the session that asked it applies it to the scope of each branch commit, a missing scope included. So the three commits are kept, and their records stand below. The commit that holds these records has the same form. No record can name it, because a commit cannot hold its own hash.
 
 ### Rules of the round
 
@@ -167,3 +169,6 @@ Check command: task check:commit, exit 0 before the fix commit
 - Answer: past | 76a5e8321b01de2c515f740c72775fda5d7efc45 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
 - Answer: past | 3df820b1bc46ec7ccd5323688bd61ac9753a8dd1 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
 - Answer: past | 7713cd331f9423e97be15a8a25b67a50b0eb1891 | keep | commit scope openspec is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 3bee87dc09066d76e7b8f17b9f8eec8c2151055e | keep | commit has no scope and does not span the whole repo | 2026-12-12T17:07Z
+- Answer: past | 64f6f7ae2a13f0ba5ea339da0938ecd895d6eae0 | keep | commit has no scope and does not span the whole repo | 2026-12-12T17:07Z
+- Answer: past | ff8c21dd991bc94c2e0480c210145a0036593577 | keep | commit has no scope and does not span the whole repo | 2026-12-12T17:07Z
