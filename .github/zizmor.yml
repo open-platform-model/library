@@ -1,0 +1,16 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # docs-kit's publish.yml is pinned by docs-kit release tag, never a
+        # SHA: the signing certificate of a docs bundle names the workflow at
+        # that ref, and the site trusts only docs-kit's v* tags. The org
+        # ruleset tags-immutable refuses a moved or re-created tag. Every
+        # other action keeps the default, a full commit SHA.
+        "open-platform-model/docs-kit/*": ref-pin
+  dangerous-triggers:
+    ignore:
+      # cascade-gates.yml runs on pull_request_target by the cascade-wiring
+      # spec: it checks out no code, and the wiring check holds its triggers,
+      # grants and jobs to one fixed shape.
+      - cascade-gates.yml

@@ -2,11 +2,11 @@
 
 ## 1. The scan task, its config and its tests
 
-- [ ] 1.1 Add the tests: `.tasks/workflows-scan-test.sh` and its fixture trees under `.tasks/workflows-scan/testdata/`. They cover the scenarios "An action pinned by a tag is refused", "A dangerous trigger is refused", "A Dependabot entry with no cooldown is refused", "The docs-kit workflow at a release tag is accepted", "The cascade gates trigger is accepted", "The config holds no other exception", "No workflow carries an ignore comment", "The downloaded archive matches the pin", "The downloaded archive does not match the pin", "The scanner on PATH is another version" and "The required job installs the scanner and runs the scanner tests". Verify: the script runs each case and prints one line for it.
-- [ ] 1.2 `Taskfile.yml`: add the pin `ZIZMOR_VERSION` and `ZIZMOR_SHA256`, and the tasks `workflows:scan:install`, `workflows:scan` and `workflows:scan:test`, as the design gives them. Verify: `task workflows:scan:install DIR=<folder>` leaves `<folder>/zizmor`, and `<folder>/zizmor --version` prints the pinned version.
-- [ ] 1.3 `.github/zizmor.yml`: add the config with the two exceptions, each with its reason in a comment. Verify: the cases of the two exceptions and of the config content pass.
-- [ ] 1.4 `.github/workflows/test.yml`: after the step "Verify the docs-kit pins agree", add the step that installs the scanner and puts its folder on the path, and the step that runs `task workflows:scan:test`. Verify: `task cascade:wiring:check` passes.
-- [ ] 1.5 Gates: `task workflows:scan:test`, `task cascade:wiring:check`, `task check:commit` and `task test` pass.
+- [x] 1.1 Add the tests: `.tasks/workflows-scan-test.sh` and its fixture trees under `.tasks/workflows-scan/testdata/`. They cover the scenarios "An action pinned by a tag is refused", "A dangerous trigger is refused", "A Dependabot entry with no cooldown is refused", "The docs-kit workflow at a release tag is accepted", "The cascade gates trigger is accepted", "The config holds no other exception", "No workflow carries an ignore comment", "The downloaded archive matches the pin", "The downloaded archive does not match the pin", "The scanner on PATH is another version" and "The required job installs the scanner and runs the scanner tests". Verify: the script runs each case and prints one line for it.
+- [x] 1.2 `Taskfile.yml`: add the pin `ZIZMOR_VERSION` and `ZIZMOR_SHA256`, and the tasks `workflows:scan:install`, `workflows:scan` and `workflows:scan:test`, as the design gives them. Verify: `task workflows:scan:install DIR=<folder>` leaves `<folder>/zizmor`, and `<folder>/zizmor --version` prints the pinned version.
+- [x] 1.3 `.github/zizmor.yml`: add the config with the two exceptions, each with its reason in a comment. Verify: the cases of the two exceptions and of the config content pass.
+- [x] 1.4 `.github/workflows/test.yml`: after the step "Verify the docs-kit pins agree", add the step that installs the scanner and puts its folder on the path, and the step that runs `task workflows:scan:test`. Verify: `task cascade:wiring:check` passes.
+- [x] 1.5 Gates: `task workflows:scan:test`, `task cascade:wiring:check`, `task check:commit` and `task test` pass.
 
 ## 2. The repository passes the scan, and CI holds it there
 
