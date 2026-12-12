@@ -274,8 +274,8 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | What does a caller of the scan use? | Three tasks: one that scans a tree, one that runs the fixture tests, one that installs the scanner into a folder | agent |
 | How does a caller tell a finding from a scanner that is missing? | The scan task refuses to start when the scanner on PATH is not the pinned version, with a message that names the install task; a finding is the scanner's own output and a non-zero exit | agent |
 | What are the tasks and the files called? | By what they do: tasks under workflows:scan, tests in .tasks/workflows-scan-test.sh with fixture trees under .tasks/workflows-scan/testdata/; only the pin and the config file carry the name of the tool | agent |
-| Which spec holds the new rules? | Four new requirements in the workflow hardening spec, and no changed requirement | agent |
 | Which local check tasks run the scan? | task check runs the fixture tests and the scan; task check:commit does not | agent |
+| Which spec holds the new rules? | Five new requirements in the workflow hardening spec, and no changed requirement | agent |
 
 ### What does a caller of the scan use?
 
@@ -313,18 +313,6 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 
 ---
 
-### Which spec holds the new rules?
-
-> Four new requirements in the workflow hardening spec, and no changed requirement
-
-**Why:** The scanner, its exceptions, the title check trigger and the Go module cooldown are rules about the credentials and the supply chain of the workflows, which is what that spec is for.
-
-**Not chosen:**
-
-- Also widen the cascade wiring requirement on the Dependabot cooldown to Go modules: That requirement belongs to the cascade and is named after the actions entry; a new name is a removal and an addition
-
----
-
 ### Which local check tasks run the scan?
 
 > task check runs the fixture tests and the scan; task check:commit does not
@@ -334,6 +322,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - Both: The check before every commit would then need the scanner on every machine, for commits that touch no workflow
+
+---
+
+### Which spec holds the new rules?
+
+> Five new requirements in the workflow hardening spec, and no changed requirement
+
+**Why:** The scanner, its pin, its exceptions, the title check trigger and the Go module cooldown are rules about the credentials and the supply chain of the workflows, which is what that spec is for.
+
+**Not chosen:**
+
+- Also widen the cascade wiring requirement on the Dependabot cooldown to Go modules: That requirement belongs to the cascade and is named after the actions entry; a new name is a removal and an addition
 
 ## Slices and tests
 

@@ -816,7 +816,7 @@ entries:
     phase: "idea"
     scope: "program-design"
     kind: "choice"
-    status: "settled"
+    status: "replaced"
     opened_by: "q4"
     replaces: null
     asked: "2026-12-12T15:01:50Z"
@@ -1026,6 +1026,49 @@ entries:
       at: "2026-12-12T15:03:57Z"
     thoughts: null
     evidence: "evidence/02-fixed-tree"
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
+  - id: "q27"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "question"
+    status: "settled"
+    opened_by: "q4"
+    replaces: "q21"
+    asked: "2026-12-12T15:09:04Z"
+    question: "Which spec holds the new rules?"
+    background: "The repo has a spec on what its workflows guarantee about credentials and tools, and a spec on the cascade wiring that holds the Dependabot cooldown for actions."
+    options:
+      a: "Five new requirements in the workflow hardening spec, and no changed requirement"
+      b: "Also widen the cascade wiring requirement on the Dependabot cooldown to Go modules"
+    pros:
+      a: "No existing requirement is rewritten, so no delta rests on old text"
+      b: "One requirement for both Dependabot entries"
+    cons:
+      a: "The cooldown of the two Dependabot entries then stands in two specs"
+      b: "That requirement belongs to the cascade and is named after the actions entry; a new name is a removal and an addition"
+    recommended: "a"
+    reason: "The scanner, its pin, its exceptions, the title check trigger and the Go module cooldown are rules about the credentials and the supply chain of the workflows, which is what that spec is for."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "One spec delta file with five added requirements"
+    answer:
+      choice: "a"
+      text: null
+      why: "The scanner, its pin, its exceptions, the title check trigger and the Go module cooldown are rules about the credentials and the supply chain of the workflows, which is what that spec is for."
+      by: "agent"
+      rule: null
+      at: "2026-12-12T15:09:04Z"
+    thoughts: null
+    evidence: null
     leads_to: "none"
     doubt: null
     observed: null
