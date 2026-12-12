@@ -125,7 +125,7 @@ The first pass of verify ran on 2026-12-12 at commit `7713cd33`, with `Base: mai
   - `workflows`: `0514be9f`, `af6d8df8`, `420ea742`, `76a5e832`, `3df820b1`
   - `openspec`: `c91e10ad`, `9879091d`, `f730907e`, `7713cd33`
 
-  The flow never amends a commit, so no code can fix this finding. Only the owner's answer clears it: keep the commit as it is, or stop. Outcome: open, with the owner. The build session may not ask the owner itself, so it handed one question for each commit to the session that started it. This round wrote no record line, because no answer exists yet. The titles of these commits do not reach `main`: the pull request is squashed to its title with a blank message. The two commits of this round carry no scope.
+  The flow never amends a commit, so no code can fix this finding. Only the owner's answer clears it: keep the commit as it is, or stop. Outcome: kept, by the owner's answer of 2026-12-12 (see Answers). The titles of these commits do not reach `main`: the pull request is squashed to its title with a blank message. The title of the pull request, which does reach `main`, takes the form that the rule gives for a repo-wide CI change: `ci: add the workflow scanner and fix its findings`, with no scope. The commits of this round carry no scope.
 
 ### Commits of the round
 
@@ -135,7 +135,7 @@ Test-file check against `7713cd33`: no test file differed. Before the commit, `t
 
 ### Questions put to the owner
 
-None by this session. One question waits for each of the nine commits above: keep the commit as it is, or stop.
+One, put by the session that started the build, in the Plannotator Inbox: the branch commits use scopes that the repo guides do not list; keep them, or stop. The question named the scopes `workflows` and `openspec`, and said that one answer covers every such commit of the seven hardening changes. The owner answered on 2026-12-12: "Keep them, in all seven changes". So the nine commits got one question together, and not one question each.
 
 ### Leads
 
@@ -148,7 +148,7 @@ None by this session. One question waits for each of the nine commits above: kee
 
 ### Second pass
 
-Not run yet. The open finding needs the owner's answer first, and a pass before that answer reports the same finding again. The pass that follows the answer reads the fix of this round too.
+The second pass runs after the commit that holds the records below. It reads the fix of this round and the records.
 
 ### Rules of the round
 
@@ -158,4 +158,12 @@ Check command: task check:commit, exit 0 before the fix commit
 
 ### Answers
 
-No answer of the owner is recorded yet.
+- Answer: past | c91e10adc41eebda7ef1ec4d1558c896e9be3b02 | keep | commit scope openspec is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 9879091dafb5e36b4e2d020c2ca1aa974346723b | keep | commit scope openspec is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | f730907ee85446bd84d765371bf4af1ab95eb02c | keep | commit scope openspec is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 0514be9f0c8ca4be5c3b21430c26b6f89934fdd5 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | af6d8df84436d338052d0f06ad074848468527a0 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 420ea74217bcf20f6fcfdcbb5e87c718fdb132bf | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 76a5e8321b01de2c515f740c72775fda5d7efc45 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 3df820b1bc46ec7ccd5323688bd61ac9753a8dd1 | keep | commit scope workflows is not named in the repo guide | 2026-12-12T16:59Z
+- Answer: past | 7713cd331f9423e97be15a8a25b67a50b0eb1891 | keep | commit scope openspec is not named in the repo guide | 2026-12-12T16:59Z
