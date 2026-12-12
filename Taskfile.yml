@@ -309,7 +309,7 @@ tasks:
       - task: openspec:check
 
   check:
-    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the cite-lint rule, the api:diff tests, the consumer-build script tests and the strict OpenSpec check
+    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the workflow scanner tests and the workflow scan, the cite-lint rule, the api:diff tests, the consumer-build script tests and the strict OpenSpec check
     cmds:
       - task: fmt
       - task: vet
@@ -317,6 +317,8 @@ tasks:
       - task: test
       - task: docs:bundle:check
       - task: cascade:wiring:check
+      - task: workflows:scan:test
+      - task: workflows:scan
       - task: cite-lint
       - task: consumer-build:test
       - task: api:diff:test

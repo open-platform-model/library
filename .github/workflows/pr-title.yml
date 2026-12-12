@@ -7,9 +7,12 @@ name: PR Title
 # unparseable merge commit, so release-please silently skips it and cuts no
 # release. This check fails the PR until its title is a valid Conventional
 # Commit, keeping main's history release-please-parseable.
+#
+# The trigger is pull_request: the job only reads the PR title from the event
+# and checks out no code, so it needs no base-branch token context.
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited

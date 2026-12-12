@@ -10,9 +10,9 @@
 
 ## 2. The repository passes the scan, and CI holds it there
 
-- [ ] 2.1 Extend the tests in `.tasks/workflows-scan-test.sh`. They cover the scenarios "The repository has no finding", "The required job scans the repository", "The check task runs the scanner tests and the scan", "The title check has one trigger" and "The Go module entry has a cooldown". Verify: the script runs each new case and prints one line for it.
-- [ ] 2.2 `.github/workflows/pr-title.yml`: run on `pull_request` with the same four types, and bring the header comment in line with the trigger. Verify: the case of the title check passes.
-- [ ] 2.3 `.github/dependabot.yml`: give the `gomod` entry a cooldown of 7 days. Verify: the case of the Go module entry passes.
-- [ ] 2.4 `.github/workflows/test.yml`: after the step that runs `task workflows:scan:test`, add the step that runs `task workflows:scan`. Verify: `task cascade:wiring:check` passes.
-- [ ] 2.5 `Taskfile.yml`: the `check` task runs `workflows:scan:test` and `workflows:scan`, and its description names them. Verify: the case of the check task passes.
-- [ ] 2.6 Gates: `task workflows:scan`, `task workflows:scan:test`, `task cascade:wiring:check` and `task check` pass.
+- [x] 2.1 Extend the tests in `.tasks/workflows-scan-test.sh`. They cover the scenarios "The repository has no finding", "The required job scans the repository", "The check task runs the scanner tests and the scan", "The title check has one trigger" and "The Go module entry has a cooldown". Verify: the script runs each new case and prints one line for it.
+- [x] 2.2 `.github/workflows/pr-title.yml`: run on `pull_request` with the same four types, and bring the header comment in line with the trigger. Verify: the case of the title check passes.
+- [x] 2.3 `.github/dependabot.yml`: give the `gomod` entry a cooldown of 7 days. Verify: the case of the Go module entry passes.
+- [x] 2.4 `.github/workflows/test.yml`: after the step that runs `task workflows:scan:test`, add the step that runs `task workflows:scan`. Verify: `task cascade:wiring:check` passes.
+- [x] 2.5 `Taskfile.yml`: the `check` task runs `workflows:scan:test` and `workflows:scan`, and its description names them. Verify: the case of the check task passes.
+- [x] 2.6 Gates: `task workflows:scan`, `task workflows:scan:test`, `task cascade:wiring:check` and `task check` pass.
