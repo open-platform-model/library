@@ -1,0 +1,15 @@
+name: Cascade gates
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  gates:
+    name: Gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say hello
+        run: echo hello

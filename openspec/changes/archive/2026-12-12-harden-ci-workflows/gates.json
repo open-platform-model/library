@@ -1,0 +1,23 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "The autonomy of the run is run, so the plan gate showed the plan without judging a criterion. The owner approved it in the Plannotator Inbox on 2026-12-12 and gave no line comment. The answer to build or park is approve and build, given or taken as the default of an unanswered question.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-12T16:08:31Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "Verify needed one fix round, and its report holds eight open leads. The build report names no disputed test, no bug and no stop. The owner reviewed the diff of the working branch in the Plannotator Inbox and approved it; the review named the three commits with no scope that are recorded as kept.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-12T17:22:04Z"
+  }
+}

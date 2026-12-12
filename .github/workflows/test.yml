@@ -76,6 +76,20 @@ jobs:
       - name: Verify the docs-kit pins agree
         run: task docs:pins:check
 
+      # The install downloads the zizmor release archive and checks it against
+      # the pinned sha256 before it runs. The scanner tests and the scan of
+      # the repository need no network.
+      - name: Install the pinned workflow scanner
+        run: |
+          task workflows:scan:install DIR="$RUNNER_TEMP/zizmor"
+          echo "$RUNNER_TEMP/zizmor" >> "$GITHUB_PATH"
+
+      - name: Workflow scanner tests
+        run: task workflows:scan:test
+
+      - name: Workflow scan
+        run: task workflows:scan
+
       # Release PRs only (workspace RELEASING.md, section "Gates"): a release
       # never ships a dev, pseudo-version or replaced pin. A step, not a job,
       # so it cannot read as skipped-and-passed. head_ref || ref_name is the

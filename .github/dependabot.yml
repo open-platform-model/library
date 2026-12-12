@@ -21,6 +21,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       # "deps" is not a Conventional Commit type: pr-title.yml rejects it and
       # release-please drops it from the changelog. Use "build(deps)".

@@ -8,6 +8,12 @@ vars:
   # from here.
   OPENSPEC_VERSION: 2.1.1
 
+  # The workflow scanner (zizmor). The one pin: task workflows:scan and the CI
+  # job read it from here.
+  ZIZMOR_VERSION: 1.33.1
+  # sha256 of zizmor-x86_64-unknown-linux-gnu.tar.gz of that release
+  ZIZMOR_SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+
   COVERAGE_FILE: coverage.out
   COVERAGE_HTML: coverage.html
 
@@ -221,6 +227,35 @@ tasks:
     cmds:
       - bash .tasks/consumer-build-test.sh
 
+  workflows:scan:install:
+    desc: Install zizmor at ZIZMOR_VERSION into DIR (linux amd64), checked against ZIZMOR_SHA256 before anything from it runs
+    requires:
+      vars: [DIR]
+    cmds:
+      - |
+        set -eu
+        name=zizmor-x86_64-unknown-linux-gnu.tar.gz
+        mkdir -p "{{.DIR}}"
+        curl -sSfL --proto '=https' --tlsv1.2 -o "{{.DIR}}/$name" \
+          "https://github.com/zizmorcore/zizmor/releases/download/v{{.ZIZMOR_VERSION}}/$name"
+        echo "{{.ZIZMOR_SHA256}}  {{.DIR}}/$name" | sha256sum -c -
+        tar -xzf "{{.DIR}}/$name" -C "{{.DIR}}" zizmor
+
+  workflows:scan:
+    desc: Scan the workflows and the Dependabot config with zizmor at ZIZMOR_VERSION, offline (DIR=<tree> scans another tree under .github/zizmor.yml)
+    vars:
+      DIR: '{{.DIR | default "."}}'
+    preconditions:
+      - sh: test "$(zizmor --version)" = "zizmor {{.ZIZMOR_VERSION}}"
+        msg: "zizmor is not {{.ZIZMOR_VERSION}} on PATH: run `task workflows:scan:install DIR=<a folder on PATH>` (linux amd64), or install that version"
+    cmds:
+      - zizmor --offline --no-progress "{{.DIR}}"
+
+  workflows:scan:test:
+    desc: Test .github/zizmor.yml, the scan and install tasks and the workflow files (offline)
+    cmds:
+      - bash .tasks/workflows-scan-test.sh
+
   cascade:wiring:check:
     desc: Check the release-cascade caller workflows offline (.github references/cascade-wiring-check.md; CI adds --pin-on-main)
     cmds:
@@ -274,7 +309,7 @@ tasks:
       - task: openspec:check
 
   check:
-    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the cite-lint rule, the api:diff tests, the consumer-build script tests and the strict OpenSpec check
+    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the workflow scanner tests and the workflow scan, the cite-lint rule, the api:diff tests, the consumer-build script tests and the strict OpenSpec check
     cmds:
       - task: fmt
       - task: vet
@@ -282,6 +317,8 @@ tasks:
       - task: test
       - task: docs:bundle:check
       - task: cascade:wiring:check
+      - task: workflows:scan:test
+      - task: workflows:scan
       - task: cite-lint
       - task: consumer-build:test
       - task: api:diff:test

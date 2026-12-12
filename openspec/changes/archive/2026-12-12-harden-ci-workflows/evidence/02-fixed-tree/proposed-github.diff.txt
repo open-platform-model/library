@@ -1,0 +1,76 @@
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+index 141c03c..ed62675 100644
+--- a/.github/dependabot.yml
++++ b/.github/dependabot.yml
+@@ -21,6 +21,8 @@ updates:
+     directory: "/"
+     schedule:
+       interval: "weekly"
++    cooldown:
++      default-days: 7
+     commit-message:
+       # "deps" is not a Conventional Commit type: pr-title.yml rejects it and
+       # release-please drops it from the changelog. Use "build(deps)".
+diff --git a/.github/workflows/pr-title.yml b/.github/workflows/pr-title.yml
+index 1dee1b4..36ab475 100644
+--- a/.github/workflows/pr-title.yml
++++ b/.github/workflows/pr-title.yml
+@@ -9,7 +9,7 @@ name: PR Title
+ # Commit, keeping main's history release-please-parseable.
+ 
+ on:
+-  pull_request_target:
++  pull_request:
+     types:
+       - opened
+       - edited
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+index 22273f7..8509d84 100644
+--- a/.github/workflows/test.yml
++++ b/.github/workflows/test.yml
+@@ -76,6 +76,21 @@ jobs:
+       - name: Verify the docs-kit pins agree
+         run: task docs:pins:check
+ 
++      # The workflow scanner (zizmor) at the version and the sha256 that
++      # Taskfile.yml pins: first the fixture tests of .github/zizmor.yml, then
++      # the workflows and the Dependabot config of this repository. Offline. A
++      # finding fails the job.
++      - name: Install the pinned workflow scanner
++        run: |
++          task workflows:scan:install DIR="$RUNNER_TEMP/zizmor"
++          echo "$RUNNER_TEMP/zizmor" >> "$GITHUB_PATH"
++
++      - name: Workflow scanner tests
++        run: task workflows:scan:test
++
++      - name: Scan the workflows
++        run: task workflows:scan
++
+       # Release PRs only (workspace RELEASING.md, section "Gates"): a release
+       # never ships a dev, pseudo-version or replaced pin. A step, not a job,
+       # so it cannot read as skipped-and-passed. head_ref || ref_name is the
+diff --git a/.github/zizmor.yml b/.github/zizmor.yml
+new file mode 100644
+index 0000000..f9011ba
+--- /dev/null
++++ b/.github/zizmor.yml
+@@ -0,0 +1,18 @@
++# The config of the workflow scanner (zizmor), read by `task workflows:scan`.
++# Every exception of this repository stands here, each with its reason.
++rules:
++  unpinned-uses:
++    config:
++      policies:
++        # docs-kit's publish.yml is pinned by docs-kit release tag, never a
++        # SHA: the signing certificate of a docs bundle names the workflow at
++        # that ref, and the site trusts only docs-kit's v* tags. The org
++        # ruleset tags-immutable refuses a moved or re-created tag. Every
++        # other action keeps the default, a full commit SHA.
++        "open-platform-model/docs-kit/*": ref-pin
++  dangerous-triggers:
++    ignore:
++      # cascade-gates.yml runs on pull_request_target by the cascade-wiring
++      # spec: it checks out no code, and the wiring check holds its triggers,
++      # grants and jobs to one fixed shape.
++      - cascade-gates.yml

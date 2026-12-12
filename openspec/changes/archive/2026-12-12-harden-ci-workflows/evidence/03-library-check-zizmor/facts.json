@@ -1,0 +1,30 @@
+{
+  "system": "cargo",
+  "name": "zizmor",
+  "version": "1.33.1",
+  "version_taken": false,
+  "checked": "2026-12-12",
+  "found": true,
+  "not_found_in": [],
+  "unknown_services": [],
+  "facts": {
+    "Registry": "not read: the script reads the registry of pypi, npm and go only",
+    "Source repository": "https://github.com/zizmorcore/zizmor",
+    "First release": "2024-10-27",
+    "Look-alike name": "for the reader",
+    "Last release": "2026-11-22",
+    "Release of this version": "2026-11-22",
+    "Maintainers": "not read: the script reads the maintainers from npm only",
+    "Withdrawn or deprecated": "no",
+    "Known vulnerabilities": "none known to OSV",
+    "Scorecard": "unknown",
+    "Security policy": "unknown",
+    "Licence": "MIT",
+    "Direct dependencies": "unknown",
+    "All dependencies": "unknown",
+    "Install scripts": "not read: the script reads the install scripts from npm only",
+    "Stars": "7268",
+    "Forks": "300"
+  },
+  "flags": []
+}

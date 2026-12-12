@@ -15,6 +15,7 @@ Router only. Facts and rules are in `AGENTS.md`.
 | Bump CUE, `cuelang.org/go` or apimachinery | `references/cue-toolchain.md` | `docs/design/` |
 | Adapt the Go code to a new core schema shape | `opm/schema/` | `opm/internal/renderstage/` |
 | Move the default core release, a `deps/cascade` PR or a workflow pin | `references/release-cascade.md` | `RELEASING.md` at the workspace root |
+| A red workflow scan step, or a workflow or Dependabot edit | `references/ci-gates.md` | `.github/zizmor.yml` |
 | A red `Consumer build` or `API diff` job | `references/ci-gates.md` | `.tasks/` |
 | Docs bundle, a site page or a doc comment on an exported symbol | `references/docs-bundle.md` | `docs/site/`, `docs-kit.cue` |
 | Choose a commit type, or fix a stalled release | `references/commit-style.md` | `migrations/` |
