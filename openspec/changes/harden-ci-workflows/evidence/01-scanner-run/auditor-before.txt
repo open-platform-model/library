@@ -1,0 +1,274 @@
+ INFO zizmor: 🌈 zizmor v1.33.1
+ INFO audit: zizmor: 🌈 completed ./.github/dependabot.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/api-diff.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/cascade-gates.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/cascade-task.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/consumer-build.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/cue.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/deps-cascade.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/docs.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/lint.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/pr-title.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/release.yml
+ INFO audit: zizmor: 🌈 completed ./.github/workflows/test.yml
+warning[dependabot-cooldown]: insufficient cooldown in Dependabot updates
+  --> ./.github/dependabot.yml:20:5
+   |
+20 |   - package-ecosystem: "gomod"
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ insufficient implicit default-days (less than 7)
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#dependabot-cooldown
+
+error[dangerous-triggers]: use of fundamentally insecure workflow trigger
+  --> ./.github/workflows/cascade-gates.yml:14:3
+   |
+14 |   pull_request_target:
+   |   ^^^^^^^^^^^^^^^^^^^ pull_request_target is almost always used insecurely
+   |
+   = note: audit confidence → Medium
+   = help: audit documentation → https://docs.zizmor.sh/audits/#dangerous-triggers
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/cascade-gates.yml:27:7
+   |
+27 |       statuses: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+28 |       actions: write
+   |       ^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/cascade-task.yml:9:1
+   |
+ 9 | / on:
+10 | |   pull_request:
+11 | |     paths:
+12 | |       - ".tasks/cascade/**"
+...  |
+22 | |   schedule:
+23 | |     - cron: "17 5 * * 1"
+   | |________________________^ workflow is missing concurrency setting
+...
+30 |       name: Cascade task (network)
+   |       ---------------------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/cue.yml:3:1
+   |
+ 3 | / on:
+ 4 | |   push:
+ 5 | |     branches: [main]
+ 6 | |   pull_request:
+ 7 | |
+ 8 | | # Read-only: no step pushes, publishes or calls the GitHub API, so a same-repo
+ 9 | | # PR (deps/cascade included) runs this code without a write token.
+   | |__________________________________________________________________^ workflow is missing concurrency setting
+...
+23 |       name: Validate CUE modules
+   |       -------------------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/deps-cascade.yml:56:7
+   |
+56 |       pull-requests: read
+   |       ^^^^^^^^^^^^^^^^^^^ needs an explanatory comment
+57 |       statuses: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/deps-cascade.yml:85:7
+   |
+85 |       pull-requests: read
+   |       ^^^^^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+error[unpinned-uses]: unpinned action reference
+  --> ./.github/workflows/docs.yml:66:11
+   |
+66 |     uses: open-platform-model/docs-kit/.github/workflows/publish.yml@v0.11.0
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+error[unpinned-uses]: unpinned action reference
+  --> ./.github/workflows/docs.yml:77:11
+   |
+77 |     uses: open-platform-model/docs-kit/.github/workflows/publish.yml@v0.11.0
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+error[unpinned-uses]: unpinned action reference
+  --> ./.github/workflows/docs.yml:88:11
+   |
+88 |     uses: open-platform-model/docs-kit/.github/workflows/publish.yml@v0.11.0
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/docs.yml:65:7
+   |
+65 |       packages: read
+   |       ^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/docs.yml:75:7
+   |
+75 |       packages: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+76 |       id-token: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/docs.yml:86:7
+   |
+86 |       packages: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+87 |       id-token: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/lint.yml:3:1
+   |
+ 3 | / on:
+ 4 | |   push:
+ 5 | |     branches: [main]
+ 6 | |   pull_request:
+ 7 | |
+ 8 | | # Read-only: no step pushes, publishes or calls the GitHub API, so a same-repo
+ 9 | | # PR (deps/cascade included) runs this code without a write token.
+   | |__________________________________________________________________^ workflow is missing concurrency setting
+...
+15 |       name: golangci-lint
+   |       ------------------- job affected by missing workflow concurrency
+...
+72 |       name: OpenSpec
+   |       -------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+error[dangerous-triggers]: use of fundamentally insecure workflow trigger
+  --> ./.github/workflows/pr-title.yml:12:3
+   |
+12 |   pull_request_target:
+   |   ^^^^^^^^^^^^^^^^^^^ pull_request_target is almost always used insecurely
+   |
+   = note: audit confidence → Medium
+   = help: audit documentation → https://docs.zizmor.sh/audits/#dangerous-triggers
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/pr-title.yml:20:3
+   |
+20 |   pull-requests: read
+   |   ^^^^^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/pr-title.yml:11:1
+   |
+11 | / on:
+12 | |   pull_request_target:
+13 | |     types:
+14 | |       - opened
+15 | |       - edited
+16 | |       - reopened
+17 | |       - synchronize
+   | |___________________^ workflow is missing concurrency setting
+...
+24 |       name: Validate Conventional Commit title
+   |       ---------------------------------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+error[unpinned-uses]: unpinned action reference
+  --> ./.github/workflows/release.yml:76:11
+   |
+76 |     uses: open-platform-model/docs-kit/.github/workflows/publish.yml@v0.11.0
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ action is not pinned to a hash (required by blanket policy)
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#unpinned-uses
+
+help[undocumented-permissions]: permissions without explanatory comments
+  --> ./.github/workflows/release.yml:74:7
+   |
+74 |       packages: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+75 |       id-token: write
+   |       ^^^^^^^^^^^^^^^ needs an explanatory comment
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#undocumented-permissions
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/release.yml:3:1
+   |
+ 3 | / on:
+ 4 | |   push:
+ 5 | |     branches:
+ 6 | |       - main
+ 7 | |
+ 8 | | # No workflow-wide grant: each job declares its own (security pass, owner
+ 9 | | # selection 30), so a read-only repo default breaks nothing.
+   | |____________________________________________________________^ workflow is missing concurrency setting
+...
+14 |       name: Release Please
+   |       -------------------- job affected by missing workflow concurrency
+...
+86 |       name: Notify downstream
+   |       ----------------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+help[concurrency-limits]: insufficient job-level concurrency limits
+  --> ./.github/workflows/test.yml:3:1
+   |
+ 3 | / on:
+ 4 | |   push:
+ 5 | |     branches: [main]
+ 6 | |   pull_request:
+...  |
+ 9 | | # wiring check's compare read of the public .github repo) needs no write, so
+10 | | # a same-repo PR (deps/cascade included) runs this code without a write token.
+   | |______________________________________________________________________________^ workflow is missing concurrency setting
+...
+22 |       name: Go tests
+   |       -------------- job affected by missing workflow concurrency
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#concurrency-limits
+
+21 findings (1 safe fixes): 0 informational, 14 low, 1 medium, 6 high
