@@ -199,6 +199,18 @@ The owner answered the two findings on past commits in the Plannotator Inbox on 
 - `gofmt -l opm/` prints nothing and `go build ./...` passes. The Go files changed in comments only.
 - No test file and no file under a `testdata` folder changed in the round.
 
+### The verify pass after the round
+
+One pass on `aa42e83d`. It held no finding on behaviour or on a test. It named the two answered past commits as answered. It held four findings on text and one on a past commit. By the owner's standing answer for text findings that are left after the extra round, the session corrected the text in one commit, ran the test command and the check command again, and started no further verify pass.
+
+- `docs/getting-started.md`: the example of the platform helper subscribed the catalog at `4.0.1`, while the same page now asks for `v4.9.0` or later. Outcome: the example names `4.9.0`.
+- `docs/site/embedding/embed-the-kernel.md`: the page brief built the tutorial on the catalog at `4.4.1`, which the kernel on core 1 cannot render. Outcome: the brief names `4.9.0`, says why, and tells the writer of the page to check that the module version renders with that catalog. No render of the tutorial was run for this.
+- `openspec/specs/schema-dispatch/spec.md`, the Purpose: it named `opmodel.dev/core@v2` as the one schema. A delta cannot change a Purpose. Outcome: the line names `opmodel.dev/core@v1`, by a direct edit.
+- The removed requirement of `single-build-render`, named again as still in the code. Route: no change, as in the round above. The owner sees it in the result review.
+- Past commit `aa42e83d`, the build report commit of the round: its title has 72 characters, and the rule asks for under 72. It was written by the session that runs the road. No record answers it yet: it waits for the owner at the result review.
+
+New leads of this pass, none changed: a test helper keeps a parameter that only one value reaches now (`writeParityCatalogDir` in `opm/catalog/provides_parity_test.go`); examples in four main specs still name a core 2 release.
+
 ### Leads of the first pass
 
 None was changed.
