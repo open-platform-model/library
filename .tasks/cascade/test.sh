@@ -145,14 +145,21 @@ check_stub() {
   else fail checksum "$STUB has sha256 $sum, not the contract §7 $STUB_SUM"; fi
 }
 
+# check_pins: two rows, the same from the working tree and from HEAD, each
+# under the key, display name, class and label the receiver contract names.
+# The core key is spelled out, not read from lib.sh, so a report under the
+# wrong core major fails here.
 check_pins() {
   sandbox pins
-  local w h
+  local w h want
   w=$(.tasks/cascade/pins.sh WORKTREE); h=$(.tasks/cascade/pins.sh HEAD)
+  want=$(printf 'opmodel.dev/core@v1\tcore\tshipped\tV\tneed-human-review\nopmodel.dev/catalogs/opm@v4\topm catalog\ttest\tV\t')
   if [ -z "$w" ] || [ "$(printf '%s\n' "$w" | wc -l)" != 2 ]; then
     fail pins "pins.sh WORKTREE printed $(printf '%s\n' "$w" | wc -l) rows, not 2"
   elif [ "$w" != "$h" ]; then
     fail pins "pins.sh WORKTREE and pins.sh HEAD differ on a clean copy"
+  elif [ "$(printf '%s\n' "$w" | awk -F'\t' -v OFS='\t' '{ $4 = "V"; print }')" != "$want" ]; then
+    fail pins "pins.sh WORKTREE printed rows other than the core@v1 and catalog@v4 rows: $(printf '%s' "$w" | tr '\t\n' '| ')"
   else pass pins; fi
 }
 
@@ -188,6 +195,15 @@ DOCS="docs/getting-started.md AGENTS.md"
 set_example() {
   local maj=${2%%.*}
   sed -i -E "s#(Module: \"opmodel\\.dev/core@)$maj\\.[0-9][^\"]*\"#\\1$2\"#g" "$1"
+  grep -qF "Module: \"opmodel.dev/core@$2\"" "$1" || { printf 'test.sh: %s has no core example to set to %s\n' "$1" "$2" >&2; exit 1; }
+}
+
+# set_example_any FILE VERSION: point every `Module: "opmodel.dev/core@…"`
+# example of FILE at VERSION, whatever major it names now; exit when the file
+# has none. A scenario whose tree holds no example of the loader's major yet
+# uses it to set up the lag it needs.
+set_example_any() {
+  sed -i -E "s#(Module: \"opmodel\\.dev/core@)v[0-9][^\"]*\"#\\1$2\"#g" "$1"
   grep -qF "Module: \"opmodel.dev/core@$2\"" "$1" || { printf 'test.sh: %s has no core example to set to %s\n' "$1" "$2" >&2; exit 1; }
 }
 
@@ -277,7 +293,7 @@ s8_catalog_needs_core() {
   sandbox s8
   setup_commit
   table "" v4.999.0
-  printf 'pin-of\t%s\tv4.999.0\t%s\tv2.999.0\n' "$CATALOG_KEY" "$CORE_KEY" >>"$SB/table.tsv"
+  printf 'pin-of\t%s\tv4.999.0\t%s\tv1.999.0\n' "$CATALOG_KEY" "$CORE_KEY" >>"$SB/table.tsv"
   run_cascade
   if [ "$RC" != 3 ]; then fail S8 "exit $RC, not 3: $(tail -n3 "$SB/out")"
   elif [ -n "$(status)" ]; then fail S8 "the tree changed: $(status | head -n3)"
@@ -294,9 +310,9 @@ s9_frozen_loader() {
   printf '  - path: %s\n    pins: ["%s"]\n    reason: "cascade test S9"\n' \
     "$LOADER" "$CORE_KEY" >>.cascade-frozen
   setup_commit
-  table v2.999.0 v4.999.0
-  printf 'pin-of\t%s\tv4.999.0\t%s\tv2.999.0\n' "$CATALOG_KEY" "$CORE_KEY" >>"$SB/table.tsv"
-  printf 'language-of\t%s\tv2.999.0\tv0.99.0\n' "$CORE_KEY" >>"$SB/table.tsv"
+  table v1.999.0 v4.999.0
+  printf 'pin-of\t%s\tv4.999.0\t%s\tv1.999.0\n' "$CATALOG_KEY" "$CORE_KEY" >>"$SB/table.tsv"
+  printf 'language-of\t%s\tv1.999.0\tv0.99.0\n' "$CORE_KEY" >>"$SB/table.tsv"
   run_cascade
   if [ "$RC" != 3 ]; then fail S9 "exit $RC, not 3: $(tail -n3 "$SB/out")"
   elif [ -n "$(status)" ]; then fail S9 "the tree changed: $(status | head -n3)"
@@ -346,7 +362,7 @@ s10_frozen_lag_needs_no_cue() {
 # design.md D2).
 s11_lagging_docs() {
   sandbox s11
-  set_example docs/getting-started.md "$(older "$CORE_KEY")"
+  set_example_any docs/getting-started.md "$(older "$CORE_KEY")"
   setup_commit
   table
   run_cascade
@@ -363,8 +379,8 @@ s11_lagging_docs() {
 
 S2_DIR=""; S2_BASE=""
 # Older than older.tsv's core; check_older does not cover it, so keep it a
-# real v2 release below that one.
-S2_DOC_CORE=v2.0.0-alpha.12
+# real v1 release below that one.
+S2_DOC_CORE=v1.0.0-alpha.1
 
 s2_older_pins() {
   sandbox s2
@@ -381,6 +397,8 @@ s2_older_pins() {
   run_cascade
   if [ "$RC" != 0 ]; then fail S2 "exit $RC, not 0: $(tail -n5 "$SB/out")"; return; fi
   # shellcheck disable=SC2016 # the backticks are message text
+  if ! warnings | grep -qF "$CORE_KEY"$'\t''`DefaultSchemaModule` moved from `'"$(older "$CORE_KEY")"'` to `'"$(tree_pin "$CORE_KEY")"'`; need-human-review'; then fail S2 "no warning names the core move and need-human-review"; return; fi
+  # shellcheck disable=SC2016 # the backticks are message text
   if ! warnings | grep -q 'declares `language.version` `v0.99.0`'; then fail S2 "no language.version warning for the moved catalog"; return; fi
   if [ -n "$(docs_warned)" ]; then fail S2 "a warning names a docs file: $(docs_warned | head -n2 | tr '\n' ' ')"; return; fi
   # The library has no version-advance paths: the golden list is empty, so
@@ -394,15 +412,15 @@ s2_older_pins() {
   else pass S2; S2_DIR="$SB"; S2_BASE="$CASCADE_BASE"; fi
 }
 
-# S4_PROSE: a prose line in AGENTS.md naming another major and an older v2
+# S4_PROSE: a prose line in AGENTS.md naming another major and an older v1
 # release outside any `Module: "…"` example; the run must leave it and warn.
 # S4 also freezes docs/getting-started.md for core, so its older example
 # must stay byte-unchanged and be warned about.
 # shellcheck disable=SC2016 # the backticks are prose text
-S4_PROSE='Cascade test S4 prose: `opmodel.dev/core@v1.0.0` and `opmodel.dev/core@v2.0.0-alpha.12`.'
+S4_PROSE='Cascade test S4 prose: `opmodel.dev/core@v2.0.0-beta.4` and `opmodel.dev/core@v1.0.0-alpha.1`.'
 # S4_OTHER_MAJOR: an anchored example of another major; the run must leave
 # it byte-unchanged (only the loader's major moves) and warn.
-S4_OTHER_MAJOR='    Module: "opmodel.dev/core@v1.0.0",'
+S4_OTHER_MAJOR='    Module: "opmodel.dev/core@v2.0.0-beta.4",'
 
 s4_frozen() {
   sandbox s4
@@ -424,24 +442,25 @@ s4_frozen() {
   local other w1 w2 w3
   other=$(git diff --name-only "$BASE0" | grep -v -x -e "$S4_FILE" -e .cascade-frozen -e AGENTS.md -e docs/getting-started.md || [ $? -eq 1 ])
   # shellcheck disable=SC2016 # the backticks are message text
-  w1='`AGENTS.md` still names `opmodel.dev/core@v1.0.0`' w2='`AGENTS.md` still names `opmodel.dev/core@v2.0.0-alpha.12`'
+  w1='`AGENTS.md` still names `opmodel.dev/core@v2.0.0-beta.4`' w2='`AGENTS.md` still names `opmodel.dev/core@v1.0.0-alpha.1`'
   w3="\`docs/getting-started.md\` still names \`opmodel.dev/core@$(older "$CORE_KEY")\`"
   if [ "$RC" != 0 ]; then fail S4 "exit $RC, not 0: $(tail -n5 "$SB/out")"
   elif ! cmp -s "$S4_FILE" "$SB/frozen.before"; then fail S4 "the frozen $S4_FILE changed"
   elif [ -n "$other" ]; then fail S4 "other files differ from the original tree: $(printf '%s' "$other" | head -n5 | tr '\n' ' ')"
   elif ! cmp -s AGENTS.md "$SB/agents.want"; then fail S4 "AGENTS.md is not its setup copy with the example current: $(diff "$SB/agents.want" AGENTS.md | head -n4 | tr '\n' ' ')"
   elif ! cmp -s docs/getting-started.md "$SB/gs.want"; then fail S4 "the frozen docs/getting-started.md changed: $(diff "$SB/gs.want" docs/getting-started.md | head -n4 | tr '\n' ' ')"
-  elif ! warnings | grep -qF "$w1"; then fail S4 "no warning for the v1 release in AGENTS.md"
-  elif ! warnings | grep -qF "$w2"; then fail S4 "no warning for the older v2 release in AGENTS.md prose"
+  elif ! warnings | grep -qF "$w1"; then fail S4 "no warning for the v2 release in AGENTS.md"
+  elif ! warnings | grep -qF "$w2"; then fail S4 "no warning for the older v1 release in AGENTS.md prose"
   elif ! warnings | grep -qF "$w3"; then fail S4 "no warning for the frozen docs/getting-started.md example"
   else pass S4; fi
 }
 
 # S4b: a key frozen for one module, and tidy raises it by MVS when the other
 # key moves. The task must refuse (contract §5.2 rule 8), naming the key.
-# web_app's core is frozen at v2.0.0-alpha.12 and its catalog is older.tsv's,
-# whose core (v2.0.0-beta.1) is newer, so moving the catalog raises core.
-S4B_CORE=v2.0.0-alpha.12
+# web_app's core is frozen at v1.1.0 and its catalog is older.tsv's; the
+# catalog the tree pins needs a newer core, so moving the catalog to it
+# raises core.
+S4B_CORE=v1.1.0
 
 s4b_tidy_raises_frozen() {
   sandbox s4b

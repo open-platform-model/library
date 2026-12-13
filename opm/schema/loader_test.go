@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/modversion"
 	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/internal/schematest"
 	"github.com/open-platform-model/library/opm/schema"
@@ -87,21 +88,75 @@ func newCleanableCacheDir(t *testing.T) string {
 	return dir
 }
 
-// TestOCILoader_ModuleOverride asserts that an explicit Module value
-// pinned to a specific patch version resolves through the loader without
-// falling back to the default identifier.
+// TestOCILoader_ModuleOverride pins the schema-dispatch scenario "A bare
+// major resolves within its major (opt-in)": an explicit bare-major Module
+// expands to the newest published release of that major, and the resolved
+// value still exposes the schema. The newest release of the major is never
+// below the release the default pins, which is published on that major, and
+// it is a release: a -0.dev. snapshot never outranks one.
 func TestOCILoader_ModuleOverride(t *testing.T) {
 	schematest.SetEnv(t)
-	ctx := cuecontext.New()
+	cache := &schema.Cache{Loader: schema.OCILoader{Module: "opmodel.dev/core@v1"}}
 
-	// Pin to the major-only form — the loader expands it to vN.latest
-	// internally; the resolved value should still expose the schema.
-	val, err := schema.OCILoader{
-		Module: "opmodel.dev/core@v2",
-	}.Load(ctx)
+	val, err := cache.Get()
 	require.NoError(t, err)
 	require.True(t, val.Exists())
 	require.True(t, val.LookupPath(cue.ParsePath("#ModuleInstance")).Exists())
+
+	resolved := cache.ResolvedVersion()
+	if resolved == "" {
+		t.Skip("CUE SDK did not surface a parseable version in build.Instance.Root; " +
+			"ResolvedVersion is diagnostic-only, skip when unavailable")
+	}
+	assert.True(t, strings.HasPrefix(resolved, "v1."), "the bare major resolves within v1, got %q", resolved)
+	assert.NotContains(t, resolved, "-0.dev.", "a snapshot never outranks a release")
+	cmp, err := modversion.Compare(resolved, schema.DefaultSchemaVersion())
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, cmp, 0,
+		"the newest v1 release %s must not be below the published default %s", resolved, schema.DefaultSchemaVersion())
+}
+
+// schema-dispatch spec, "Caller-pinned earlier major still loads": a caller
+// pin of an exact release resolves exactly that release, and no code path
+// upgrades or rewrites it to the default or to the newest release.
+func TestOCILoader_CallerPinnedReleaseLoadsExactly(t *testing.T) {
+	schematest.SetEnv(t)
+	const pinned = "v1.0.0-alpha.1"
+	cache := &schema.Cache{Loader: schema.OCILoader{Module: "opmodel.dev/core@" + pinned}}
+
+	val, err := cache.Get()
+	require.NoError(t, err)
+	require.True(t, val.Exists(), "the pinned release returns its schema value")
+
+	resolved := cache.ResolvedVersion()
+	if resolved == "" {
+		t.Skip("CUE SDK did not surface a parseable version in build.Instance.Root; " +
+			"ResolvedVersion is diagnostic-only, skip when unavailable")
+	}
+	assert.Equal(t, pinned, resolved, "the caller's pin is loaded as it is")
+}
+
+// test-fixture-registry spec, "Schema cache test": a schema test configured
+// with the shared-cache helper loads the default core, on major 1, from the
+// shared workspace cache, and no private cache is created for it.
+func TestOCILoader_DefaultResolvesFromSharedCache(t *testing.T) {
+	schematest.SetEnv(t)
+	shared := schematest.WorkspaceCacheDir(t)
+	require.Equal(t, shared, os.Getenv("CUE_CACHE_DIR"), "the shared-cache helper points CUE_CACHE_DIR at the workspace cache")
+
+	cache := &schema.Cache{Loader: schema.OCILoader{}}
+	_, err := cache.Get()
+	require.NoError(t, err)
+
+	resolved := cache.ResolvedVersion()
+	if resolved == "" {
+		t.Skip("CUE SDK did not surface a parseable version in build.Instance.Root; " +
+			"ResolvedVersion is diagnostic-only, skip when unavailable")
+	}
+	assert.True(t, strings.HasPrefix(resolved, "v1."), "the default loads opmodel.dev/core@v1, got %q", resolved)
+	extracted := filepath.Join(shared, "mod", "extract", "opmodel.dev", "core@"+resolved)
+	assert.DirExists(t, extracted, "the default resolves from the shared workspace cache")
+	assert.Equal(t, shared, os.Getenv("CUE_CACHE_DIR"), "no private cache replaced the shared one")
 }
 
 // TestOCILoader_LoadFailureWrapped asserts that a load failure surfaces
@@ -184,28 +239,53 @@ func TestPublicRegistry_Value(t *testing.T) {
 }
 
 // TestDefaultSchemaModule_PinsVerifiedRelease asserts the shape of the
-// default schema identifier (spec schema-dispatch, "DefaultSchemaModule names
-// an exact core release"): an exact core release on the v2 major, never the floating
-// major. It does not repeat the release as a literal, so advancing the
-// default edits only the constant; the deliberate re-verification of the
-// glue and the fixtures is the review of the change that advances it.
+// default schema identifier (spec schema-dispatch, "The default is on core
+// major 1" and "The pin assertion checks shape, not the release"): an exact
+// core release on the v1 major, never the floating major. It does not repeat
+// the release as a literal, so advancing the default edits only the
+// constant; the deliberate re-verification of the glue and the fixtures is
+// the review of the change that advances it.
 func TestDefaultSchemaModule_PinsVerifiedRelease(t *testing.T) {
-	assert.True(t, strings.HasPrefix(schema.DefaultSchemaModule, "opmodel.dev/core@v2."),
-		"the default must name a release on the v2 major: %s", schema.DefaultSchemaModule)
-	assert.False(t, strings.HasSuffix(schema.DefaultSchemaModule, "@v2"),
+	path, version, ok := strings.Cut(schema.DefaultSchemaModule, "@")
+	require.True(t, ok, "the default names a version: %s", schema.DefaultSchemaModule)
+	assert.Equal(t, "opmodel.dev/core", path, "the default names the core module")
+	assert.True(t, strings.HasPrefix(version, "v1."),
+		"the default must name a release on the v1 major: %s", schema.DefaultSchemaModule)
+	assert.False(t, strings.HasSuffix(schema.DefaultSchemaModule, "@v1"),
 		"the default must name an exact release, never the floating major")
-	version, pinned := schema.OCILoader{}.PinnedVersion()
+	pinnedVersion, pinned := schema.OCILoader{}.PinnedVersion()
 	assert.True(t, pinned, "the default must be a full release: %s", schema.DefaultSchemaModule)
-	assert.Equal(t, schema.DefaultSchemaVersion(), version)
+	assert.Equal(t, schema.DefaultSchemaVersion(), pinnedVersion)
 }
 
 // TestDefaultSchemaVersion_IsTheDefaultModulesVersion pins the accessor to
 // the version suffix of DefaultSchemaModule: a generated platform module
 // (opm/helper/platformmodule) pins core at exactly this release by default.
 func TestDefaultSchemaVersion_IsTheDefaultModulesVersion(t *testing.T) {
-	assert.True(t, strings.HasPrefix(schema.DefaultSchemaVersion(), "v2."),
-		"the default version is a v2 release: %s", schema.DefaultSchemaVersion())
+	assert.True(t, strings.HasPrefix(schema.DefaultSchemaVersion(), "v1."),
+		"the default version is a v1 release: %s", schema.DefaultSchemaVersion())
 	assert.Equal(t, "opmodel.dev/core@"+schema.DefaultSchemaVersion(), schema.DefaultSchemaModule)
+}
+
+// schema-dispatch spec, "The constants name release 1.2.0": the first core
+// release of each field the kernel reads is 1.2.0 on core major 1, for the
+// provider count and for the provider set of a catalog alike.
+func TestSinceConstants_NameRelease120(t *testing.T) {
+	assert.Equal(t, "1.2.0", schema.ProvidedBySince)
+	assert.Equal(t, "1.2.0", schema.ProvidesSince)
+}
+
+// schema-dispatch spec, "A platform between the floor and the default
+// renders": the floor is a release of the default's major and never above
+// the release the default pins, so a platform pinning the floor is accepted
+// by a kernel on the default.
+func TestProvidedBySince_IsNotAboveTheDefault(t *testing.T) {
+	floor := "v" + schema.ProvidedBySince
+	assert.Equal(t, modversion.Major(schema.DefaultSchemaVersion()), modversion.Major(floor),
+		"the floor %s is on the major of the default %s", floor, schema.DefaultSchemaVersion())
+	cmp, err := modversion.Compare(floor, schema.DefaultSchemaVersion())
+	require.NoError(t, err)
+	assert.LessOrEqual(t, cmp, 0, "the floor %s must not be above the default %s", floor, schema.DefaultSchemaVersion())
 }
 
 // TestOCILoader_PinnedVersion pins the schema-dispatch requirement "OCILoader

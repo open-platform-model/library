@@ -62,7 +62,7 @@ debugValues: catalogModulePath: cat.metadata.modulePath
 	var modFile strings.Builder
 	fmt.Fprintf(&modFile, "package %s\n\n", snake)
 	modFile.WriteString("import (\n")
-	modFile.WriteString("\tcore \"opmodel.dev/core@v2\"\n")
+	modFile.WriteString("\tcore \"opmodel.dev/core@v1\"\n")
 	fmt.Fprintf(&modFile, "\tcat %q\n", catPath+"@v0")
 	modFile.WriteString(")\n\n")
 	modFile.WriteString("core.#Module\n")

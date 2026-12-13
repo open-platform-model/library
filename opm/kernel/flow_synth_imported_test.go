@@ -61,7 +61,7 @@ debugValues: {}
 
 	var modFile strings.Builder
 	fmt.Fprintf(&modFile, "package %s\n\n", snake)
-	modFile.WriteString("import core \"opmodel.dev/core@v2\"\n\n")
+	modFile.WriteString("import core \"opmodel.dev/core@v1\"\n\n")
 	modFile.WriteString("core.#Module\n")
 	fmt.Fprintf(&modFile, "metadata: {\n\tname:       %q\n\tmodulePath: %q\n\tversion:    %q\n}\n", snake, modPath+"@v0", version)
 	modFile.WriteString(modBody)

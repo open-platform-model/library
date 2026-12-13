@@ -27,7 +27,7 @@ func servedModule(t *testing.T) (*module.Module, loader.Options) {
 	modPath := registrytest.UniquePath(t, "modules") + "/demo"
 	fixture := registrytest.ModuleFixture{
 		Path: modPath, Version: "0.1.0",
-		File: "package demo\n\nimport core \"opmodel.dev/core@v2\"\n\ncore.#Module\n" +
+		File: "package demo\n\nimport core \"opmodel.dev/core@v1\"\n\ncore.#Module\n" +
 			"metadata: {\n\tname:       \"demo\"\n\tmodulePath: \"" + modPath + "@v0\"\n\tversion:    \"0.1.0\"\n}\n" +
 			"#components: {}\n#config: {}\ndebugValues: {}\n",
 	}

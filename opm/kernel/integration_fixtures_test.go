@@ -110,7 +110,7 @@ func acquireCatalogPlatform(t *testing.T, k *kernel.Kernel, mapping, catPath, ve
 func writeImportedInstance(t *testing.T, root, modulePath, modPath, version, name, namespace, values string, extraDeps map[string]string) string {
 	t.Helper()
 	var deps strings.Builder
-	fmt.Fprintf(&deps, "\t\"opmodel.dev/core@v2\": v: %q\n", registrytest.DefaultCoreVersion)
+	fmt.Fprintf(&deps, "\t\"opmodel.dev/core@v1\": v: %q\n", registrytest.DefaultCoreVersion)
 	fmt.Fprintf(&deps, "\t%q: v: %q\n", modPath+"@"+modversion.Major(version), "v"+version)
 	for p, v := range extraDeps {
 		fmt.Fprintf(&deps, "\t%q: v: %q\n", p, "v"+strings.TrimPrefix(v, "v"))
@@ -123,7 +123,7 @@ deps: {
 	writeFile(t, filepath.Join(root, "instance", "instance.cue"), fmt.Sprintf(`package instance
 
 import (
-	core "opmodel.dev/core@v2"
+	core "opmodel.dev/core@v1"
 	opmModule %q
 )
 
@@ -169,7 +169,7 @@ func twoComponentModuleFile(modPath, catPath, version string) string {
 	configFQN := resFQN(catPath, "config-maps")
 	return fmt.Sprintf(`package two_app
 
-import core "opmodel.dev/core@v2"
+import core "opmodel.dev/core@v1"
 
 core.#Module
 metadata: {

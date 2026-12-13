@@ -541,7 +541,7 @@ func TestKernel_AcquireInstanceFromDir_ReadRequiredConfigUnset(t *testing.T) {
 const needyModule = `package needy
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	cat "testing.opmodel.dev/library-render/cat@v0"
 )
 
@@ -594,7 +594,7 @@ func TestKernel_SynthesizeInstance_UnsetValueReadByCatalogResource(t *testing.T)
 		"module: \"testing.opmodel.dev/library-render/needy@v0\"\n"+
 			"language: version: \"v0.17.0\"\n"+
 			"deps: {\n"+
-			"\t\"opmodel.dev/core@v2\": v: \""+corePin+"\"\n"+
+			"\t\"opmodel.dev/core@v1\": v: \""+corePin+"\"\n"+
 			"\t\"testing.opmodel.dev/library-render/cat@v0\": v: \"v0.1.0\"\n"+
 			"}\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(modDir, "module.cue"), []byte(needyModule), 0o600))

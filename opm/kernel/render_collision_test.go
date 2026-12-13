@@ -3,23 +3,14 @@ package kernel_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/cuecontext"
-	"cuelang.org/go/cue/load"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
-	"github.com/open-platform-model/library/opm/internal/corepath"
-	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/kernel"
-	"github.com/open-platform-model/library/opm/module"
-	"github.com/open-platform-model/library/opm/platform"
 )
 
 // The colliding-majors fixtures (testdata/render): maj 0.1.0 and maj 1.4.0
@@ -149,93 +140,4 @@ func TestRender_CollidingUnresolvedRowNamesItsEntries(t *testing.T) {
 	assert.Equal(t, re.Diagnostics.Unresolved, unresolved.Demands)
 	assert.Contains(t, unresolved.Error(), "defined by more than one enabled registry entry")
 	assert.NotContains(t, unresolved.Error(), "no enabled catalog defines")
-}
-
-// single-build-render spec, "A platform pinning a core without the report
-// renders unchanged": the healthy platform re-pinned to core 2.0.0-alpha.12,
-// whose #contracts carries no collision report. The guarded glue row reads
-// empty and the render succeeds as before.
-func TestRender_OlderCoreWithoutCollisionReportRendersUnchanged(t *testing.T) {
-	k := newRenderKernel(t)
-	dir := t.TempDir()
-	copyTree(t, renderFixtureDir(t, "platform"), dir)
-	modFile := filepath.Join(dir, "cue.mod", "module.cue")
-	data, err := os.ReadFile(modFile)
-	require.NoError(t, err)
-	pin := `v: "` + registrytest.DefaultCoreVersion + `"`
-	require.Contains(t, string(data), pin)
-	require.NoError(t, os.WriteFile(modFile, []byte(strings.Replace(string(data), pin, `v: "v2.0.0-alpha.12"`, 1)), 0o644))
-	plat, err := k.AcquirePlatformFromDir(context.Background(), dir)
-	require.NoError(t, err)
-	require.False(t, plat.Package.LookupPath(corepath.ContractsCollisions).Exists(),
-		"precondition: core 2.0.0-alpha.12 carries no collision report")
-
-	inst := acquireRenderInstance(t, k, "instance")
-	built, res, err := k.RenderForTest(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})
-	require.NoError(t, err)
-	assertGateAgrees(t, built, false)
-	assert.Empty(t, res.Diagnostics.Collisions, "no collision row")
-	assert.True(t, res.Diagnostics.Routable)
-	assert.Equal(t, []string{
-		"config :: configmap-transformer@0.1.0",
-		"web :: deployment-transformer@0.1.0",
-		"web :: service-transformer@0.1.0",
-	}, renderPairSet(res.Diagnostics.Pairs), "the same pairs as on the default core")
-}
-
-// A hand-built platform (NewPlatformFromValue plus a Source, no
-// AcquirePlatformFromDir) over platform_collide re-pinned to core
-// 2.0.0-alpha.12, a core without the collision report: the one value outside
-// the absent-means-empty proof, since no loader checked it. Measured: the
-// loader refuses the directory (the definedBy fold conflicts), the hand-built
-// value still carries metadata and #contracts.providedBy so it passes
-// construction (which records the contracts refusal and does not return it)
-// and the render's core floor, and the render build then fails
-// on the same definedBy conflict when the diagnostics are decoded. It is a
-// plain error, never a render: the collision is not detected as a collision,
-// but it is not rendered either.
-func TestRender_HandBuiltOlderCoreCollidingPlatformNeverRenders(t *testing.T) {
-	k := newRenderKernel(t)
-	dir := t.TempDir()
-	copyTree(t, renderFixtureDir(t, "platform_collide"), dir)
-	modFile := filepath.Join(dir, "cue.mod", "module.cue")
-	data, err := os.ReadFile(modFile)
-	require.NoError(t, err)
-	pin := `v: "` + registrytest.DefaultCoreVersion + `"`
-	require.Contains(t, string(data), pin)
-	require.NoError(t, os.WriteFile(modFile, []byte(strings.Replace(string(data), pin, `v: "v2.0.0-alpha.12"`, 1)), 0o644))
-
-	_, acqErr := k.AcquirePlatformFromDir(context.Background(), dir)
-	require.Error(t, acqErr, "the loader refuses the old-core colliding platform")
-	assert.Contains(t, acqErr.Error(), "conflicting values")
-
-	// The same value built by hand, bypassing the loader's error check.
-	pkg := buildPlatformValue(t, dir)
-	plat, err := platform.NewPlatformFromValue(pkg)
-	require.NoError(t, err, "construction records the contracts refusal and does not return it")
-	require.True(t, plat.Package.LookupPath(corepath.ContractsProvidedBy).Exists(), "the value carries providedBy")
-	require.NoError(t, plat.CoreFloor(), "the value passes the core floor")
-	_, contractsErr := plat.Contracts()
-	require.Error(t, contractsErr, "the recorded inventory refusal is returned later")
-	assert.Contains(t, contractsErr.Error(), "conflicting values")
-	require.False(t, plat.Package.LookupPath(corepath.ContractsCollisions).Exists(), "and carries no collision report")
-	plat.Source = &module.Source{Root: dir}
-
-	inst := acquireRenderInstance(t, k, "instance_maj0")
-	_, res, rerr := k.RenderForTest(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})
-	logCompiled(t, res)
-	require.Error(t, rerr, "a hand-built old-core colliding platform never renders")
-	assert.Nil(t, res)
-	assert.Contains(t, rerr.Error(), "conflicting values", "the build fails on the definedBy conflict")
-}
-
-// buildPlatformValue builds the platform package at dir the way a caller
-// holding its own value would, with no loader gate: the value is returned
-// whether or not it evaluated, under the test's registry mapping.
-func buildPlatformValue(t *testing.T, dir string) cue.Value {
-	t.Helper()
-	insts := load.Instances([]string{"."}, &load.Config{Dir: dir, Env: os.Environ()})
-	require.Len(t, insts, 1)
-	require.NoError(t, insts[0].Err, "loading the platform package")
-	return cuecontext.New().BuildInstance(insts[0])
 }

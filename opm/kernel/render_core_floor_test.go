@@ -3,31 +3,30 @@ package kernel_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
-	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/kernel"
 	"github.com/open-platform-model/library/opm/platform"
 )
 
 // single-build-render spec, "An older-core platform is refused before
-// staging": the served healthy platform, re-pinned to core 2.0.0-alpha.10
-// (before #contracts.providedBy), acquires, but Render refuses it with the
-// typed core-floor error before staging anything. Not a
+// staging" and "An older core raises the typed error": a platform built with
+// NewPlatformFromValue from a value whose #contracts carries no providedBy,
+// with the Source of the served fixture, is refused by Render with the typed
+// core-floor error naming release 1.2.0, before staging anything. Not a
 // *RenderError: the build never runs, and no provider count of the kernel's
 // own stands in for core's.
 func TestRender_OlderCorePlatformRefusedBeforeStaging(t *testing.T) {
 	k := newRenderKernel(t)
-	plat := acquireOlderCorePlatform(t, k)
+	plat := handBuiltOlderCorePlatform(t, k)
 	inst := acquireRenderInstance(t, k, "instance")
 
 	root := privateTempDir(t)
@@ -40,9 +39,10 @@ func TestRender_OlderCorePlatformRefusedBeforeStaging(t *testing.T) {
 	require.True(t, errors.As(err, &old), "the refusal is the typed core-floor error, got: %v", err)
 	assert.Equal(t, "render-fixture", old.Platform)
 	assert.Equal(t, "providedBy", old.Field)
-	assert.Equal(t, "2.0.0-alpha.12", old.Since)
-	assert.Equal(t, "2.0.0-alpha.12", old.Require)
+	assert.Equal(t, "1.2.0", old.Since)
+	assert.Equal(t, "1.2.0", old.Require)
 	assert.True(t, strings.HasPrefix(err.Error(), "render refused before staging: "), err.Error())
+	assert.Contains(t, err.Error(), "re-pin opmodel.dev/core in the platform module to v1.2.0 or later")
 
 	var rerr *kernel.RenderError
 	assert.False(t, errors.As(err, &rerr), "the floor refuses before the build, not through the gate")
@@ -50,36 +50,50 @@ func TestRender_OlderCorePlatformRefusedBeforeStaging(t *testing.T) {
 	assertNoStagingFile(t, root)
 }
 
-// acquireOlderCorePlatform acquires the served healthy platform re-pinned to
-// core 2.0.0-alpha.10, before #contracts.providedBy. Acquisition records the
-// refusal and does not return it, so it succeeds.
-func acquireOlderCorePlatform(t *testing.T, k *kernel.Kernel) *platform.Platform {
-	t.Helper()
-	dir := t.TempDir()
-	copyTree(t, renderFixtureDir(t, "platform"), dir)
-	modFile := filepath.Join(dir, "cue.mod", "module.cue")
-	data, err := os.ReadFile(modFile)
-	require.NoError(t, err)
-	pin := `v: "` + registrytest.DefaultCoreVersion + `"`
-	require.Contains(t, string(data), pin)
-	require.NoError(t, os.WriteFile(modFile,
-		[]byte(strings.Replace(string(data), pin, `v: "v2.0.0-alpha.10"`, 1)), 0o644))
+// olderCorePlatformSrc is a platform value of an older schema, built by
+// hand: its #contracts carries every report field but providedBy. No release
+// of core major 1 lacks providedBy, so no platform module reaches the floor
+// through a build; the value stands in for one.
+const olderCorePlatformSrc = `
+kind: "Platform"
+metadata: name: "render-fixture"
+type: "kubernetes"
+#contracts: {
+	definedBy: {}
+	requiredBy: {}
+	unfulfilled: []
+	overSubscribed: []
+	comparable: []
+	fulfilled:     true
+	routable:      true
+	discriminated: true
+}
+`
 
-	plat, err := k.AcquirePlatformFromDir(context.Background(), dir)
-	require.NoError(t, err, "acquisition records the refusal and does not return it")
+// handBuiltOlderCorePlatform builds the older-core platform with
+// NewPlatformFromValue and gives it the Source of the served healthy
+// platform, so Render reaches its core floor with a stageable platform.
+// Construction records the refusal and does not return it, so it succeeds.
+func handBuiltOlderCorePlatform(t *testing.T, k *kernel.Kernel) *platform.Platform {
+	t.Helper()
+	v := cuecontext.New().CompileString(olderCorePlatformSrc)
+	require.NoError(t, v.Err())
+	plat, err := platform.NewPlatformFromValue(v)
+	require.NoError(t, err, "construction records the refusal and does not return it")
+	plat.Source = acquireRenderPlatform(t, k, "platform").Source
 	return plat
 }
 
 // Render and Contracts() refuse the same unnamed older-core platform with
 // the same message: both pass the raw metadata name (empty) and the error
 // words it as <unnamed>, whether no metadata was decoded or the name is
-// empty. The re-pin target is the floor the kernel enforces. The struct
-// literal is also the pin for platform-artifact "A hand-built platform keeps
-// its results": it decodes Package on its first call, and Render refuses it
-// with the error its CoreFloor returns.
+// empty. The re-pin target is the floor the kernel enforces, release 1.2.0.
+// The struct literal is also the pin for platform-artifact "A hand-built
+// platform keeps its results": it decodes Package on its first call, and
+// Render refuses it with the error its CoreFloor returns.
 func TestRender_UnnamedOlderCorePlatformSameMessageAsContracts(t *testing.T) {
 	k := newRenderKernel(t)
-	acquired := acquireOlderCorePlatform(t, k)
+	acquired := handBuiltOlderCorePlatform(t, k)
 	inst := acquireRenderInstance(t, k, "instance")
 
 	for name, md := range map[string]*platform.PlatformMetadata{
@@ -102,7 +116,7 @@ func TestRender_UnnamedOlderCorePlatformSameMessageAsContracts(t *testing.T) {
 			assert.Empty(t, fromRender.Platform)
 			assert.Equal(t, fromContracts.Error(), fromRender.Error())
 			assert.Equal(t,
-				`platform <unnamed> carries no "providedBy" (core derives it from release 2.0.0-alpha.12 on): re-pin opmodel.dev/core in the platform module to v2.0.0-alpha.12 or later`,
+				`platform <unnamed> carries no "providedBy" (core derives it from release 1.2.0 on): re-pin opmodel.dev/core in the platform module to v1.2.0 or later`,
 				fromRender.Error())
 		})
 	}
@@ -187,12 +201,12 @@ func TestRender_SharedPlatformConcurrentRendersCold(t *testing.T) {
 }
 
 // platform-artifact spec, "An older-core platform constructs and is refused
-// later": the alpha.10-pinned platform acquires; Contracts() and CoreFloor()
-// return the typed providedBy refusal, and Render's unwrapped cause equals
-// CoreFloor()'s.
+// later": the hand-built older-core platform constructs; Contracts() and
+// CoreFloor() return the typed providedBy refusal naming release 1.2.0, and
+// Render's unwrapped cause equals CoreFloor()'s.
 func TestRender_OlderCorePlatformFloorMatchesCoreFloor(t *testing.T) {
 	k := newRenderKernel(t)
-	plat := acquireOlderCorePlatform(t, k)
+	plat := handBuiltOlderCorePlatform(t, k)
 	inst := acquireRenderInstance(t, k, "instance")
 
 	inv, contractsErr := plat.Contracts()
@@ -204,7 +218,7 @@ func TestRender_OlderCorePlatformFloorMatchesCoreFloor(t *testing.T) {
 	floorErr := plat.CoreFloor()
 	var fromFloor *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(floorErr, &fromFloor), "got: %v", floorErr)
-	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "render-fixture", Field: "providedBy", Since: "2.0.0-alpha.12", Require: "2.0.0-alpha.12"}, *fromFloor)
+	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "render-fixture", Field: "providedBy", Since: "1.2.0", Require: "1.2.0"}, *fromFloor)
 	assert.Equal(t, *fromContracts, *fromFloor)
 
 	_, renderErr := k.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})

@@ -36,7 +36,7 @@ func TestRender_WritesNoStagingFile(t *testing.T) {
 
 	t.Run("older-core refusal", func(t *testing.T) {
 		k := newRenderKernel(t)
-		plat := acquireOlderCorePlatform(t, k)
+		plat := handBuiltOlderCorePlatform(t, k)
 		inst := acquireRenderInstance(t, k, "instance")
 		root := privateTempDir(t)
 		_, err := k.Render(ctx, kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})

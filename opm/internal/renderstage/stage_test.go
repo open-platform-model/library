@@ -343,14 +343,14 @@ func instanceImportingLib(t *testing.T, fixture, libDir string) string {
 		"cue.mod/module.cue": `module: "testing.opmodel.dev/library-render/instance@v0"
 language: version: "v0.17.0"
 deps: {
-	"opmodel.dev/core@v2": v: "` + registrytest.DefaultCoreVersion + `"
+	"opmodel.dev/core@v1": v: "` + registrytest.DefaultCoreVersion + `"
 	"` + libModulePath + `": {}
 	"testing.opmodel.dev/library-render/cat@v0": v: "v0.1.0"
 	"testing.opmodel.dev/library-render/web_app@v0": v: "v0.1.0"
 }
 `,
 		"cue.mod/local-module.cue": `deps: {
-	"opmodel.dev/core@v2": {}
+	"opmodel.dev/core@v1": {}
 	"` + libModulePath + `": replaceWith: "` + libDir + `"
 	"testing.opmodel.dev/library-render/cat@v0": {}
 	"testing.opmodel.dev/library-render/web_app@v0": {}
@@ -359,7 +359,7 @@ deps: {
 		"instance.cue": `package instance
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	lib "test.example/lib@v0"
 	webapp "testing.opmodel.dev/library-render/web_app@v0"
 )
@@ -559,7 +559,7 @@ func TestStageBuild_LocalReplacementsResolveInOneBuild(t *testing.T) {
 		"cue.mod/module.cue": `module: "` + RenderModulePath + `"
 language: version: "v0.17.0"
 deps: {
-	"opmodel.dev/core@v2": v: "` + registrytest.DefaultCoreVersion + `"
+	"opmodel.dev/core@v1": v: "` + registrytest.DefaultCoreVersion + `"
 	"` + libModulePath + `": v: "v0.0.0"
 	"testing.opmodel.dev/library-render/cat@v0": v: "v0.1.0"
 	"testing.opmodel.dev/library-render/instance@v0": {v: "v0.0.0", default: true}
@@ -730,7 +730,7 @@ func TestStageBuild_LocalReplacementsServedFromMemory(t *testing.T) {
 		filepath.Join(RenderRoot, "cue.mod", "module.cue"): []byte(`module: "` + RenderModulePath + `"
 language: version: "v0.17.0"
 deps: {
-	"opmodel.dev/core@v2": v: "` + registrytest.DefaultCoreVersion + `"
+	"opmodel.dev/core@v1": v: "` + registrytest.DefaultCoreVersion + `"
 	"` + libModulePath + `": v: "v0.0.0"
 	"testing.opmodel.dev/library-render/cat@v0": v: "v0.1.0"
 	"testing.opmodel.dev/library-render/instance@v0": {v: "v0.0.0", default: true}
