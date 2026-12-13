@@ -19,7 +19,7 @@
 package cat
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 )
 
 c.#Catalog

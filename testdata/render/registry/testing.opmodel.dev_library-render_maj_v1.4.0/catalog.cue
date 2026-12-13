@@ -11,7 +11,7 @@
 package maj
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	old "testing.opmodel.dev/library-render/maj@v0"
 )
 

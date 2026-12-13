@@ -6,7 +6,7 @@
 package web_app
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	cat "testing.opmodel.dev/library-render/cat@v0"
 
 	id "testing.opmodel.dev/library-render/web_app/identity"

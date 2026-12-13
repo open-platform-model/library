@@ -8,7 +8,7 @@
 package platform
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	catv0 "testing.opmodel.dev/library-render/cat@v0"
 	catv1 "testing.opmodel.dev/library-render/cat@v1"
 )

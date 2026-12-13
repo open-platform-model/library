@@ -12,7 +12,7 @@
 package cat
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	cat0 "testing.opmodel.dev/library-render/cat@v0"
 )
 

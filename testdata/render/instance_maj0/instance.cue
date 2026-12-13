@@ -4,7 +4,7 @@
 package instance
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	m "testing.opmodel.dev/library-render/app_maj0@v0"
 )
 

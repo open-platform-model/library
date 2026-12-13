@@ -8,7 +8,7 @@
 package platform
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	majv0 "testing.opmodel.dev/library-render/maj@v0"
 	majv1 "testing.opmodel.dev/library-render/maj@v1"
 	bprov0 "testing.opmodel.dev/library-render/bprov@v0"

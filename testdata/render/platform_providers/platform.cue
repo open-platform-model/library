@@ -7,7 +7,7 @@
 package platform
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	cat "testing.opmodel.dev/library-render/cat@v0"
 	providers "testing.opmodel.dev/library-render/providers@v0"
 )

@@ -1,6 +1,6 @@
 package empty
 
-import c "opmodel.dev/core@v2"
+import c "opmodel.dev/core@v1"
 
 c.#ModuleInstance
 
