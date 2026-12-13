@@ -9,7 +9,7 @@
 # A full v-prefixed SemVer (contract §2.2).
 SEMVER_RE='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
 
-CORE_KEY='opmodel.dev/core@v2'
+CORE_KEY='opmodel.dev/core@v1'
 CATALOG_KEY='opmodel.dev/catalogs/opm@v4'
 LOADER=opm/schema/loader.go
 PARITY_MOD=testdata/parity/cue.mod/module.cue
@@ -27,20 +27,28 @@ dep_v() {
   '
 }
 
-# set_dep_v FILE KEY NEWV: rewrite only the v: inside the `"KEY": {` block of
-# FILE, leaving every other byte alone. Returns 1 when the block or its v:
-# line is missing. Writes through the existing inode (mode kept).
+# set_dep_v FILE KEY NEWV [NEWKEY]: rewrite only the v: inside the `"KEY": {`
+# block of FILE, leaving every other byte alone. With NEWKEY, the key of the
+# block becomes NEWKEY too. Returns 1 when the block or its v: line is
+# missing. Writes through the existing inode (mode kept).
 set_dep_v() {
-  local f="$1" key="$2" nv="$3" out
-  out=$(awk -v key="\"$key\": {" -v nv="$nv" '
+  local f="$1" key="$2" nv="$3" nk="${4:-$2}" out
+  out=$(awk -v key="\"$key\": {" -v nk="\"$nk\": {" -v nv="$nv" '
     { t = $0; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t) }
-    t == key { inb = 1; print; next }
+    t == key { inb = 1; i = index($0, key); print substr($0, 1, i - 1) nk substr($0, i + length(key)); next }
     inb && t ~ /^v:[ \t]*"/ { sub(/"[^"]*"/, "\"" nv "\""); inb = 0; done = 1; print; next }
     inb && t ~ /^}/ { inb = 0 }
     { print }
     END { exit done ? 0 : 1 }
   ' "$f" && printf x) || return 1
   printf '%s' "${out%x}" >"$f"
+}
+
+# other_core_key: print the first dependency key that names opmodel.dev/core
+# at another major than CORE_KEY, read from stdin, or nothing.
+other_core_key() {
+  { grep -oP '^\s*"\Kopmodel\.dev/core@v[0-9]+(?=":\s*\{\s*$)' || [ $? -eq 1 ]; } |
+    { grep -vxF "$CORE_KEY" || [ $? -eq 1 ]; } | head -n1
 }
 
 # loader_core: print the core version DefaultSchemaModule names, read from

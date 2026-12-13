@@ -59,7 +59,7 @@ func (c *Catalog) Provides() ([]string, error) {
 		return nil, fmt.Errorf("catalog is nil")
 	}
 	// ADR-012: the per-catalog provider set is the second derived rule moved
-	// into core (core v2.0.0-beta.3), after #Platform.#contracts.providedBy.
+	// into core (core v1.2.0), after #Platform.#contracts.providedBy.
 	// The fold stays only for catalogs published against an older core.
 
 	// Shared by both paths: core guards each demand map with `!= _|_`, so a

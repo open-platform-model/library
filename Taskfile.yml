@@ -429,10 +429,10 @@ tasks:
       tidy raises one only as far as an OPM dependency requires. Getting deps one at a time silently no-ops when
       a stale sibling blocks the resolution; one call resolves them together.
 
-      opmodel.dev/core@v2 is held at the release schema.DefaultSchemaModule
+      opmodel.dev/core@v1 is held at the release schema.DefaultSchemaModule
       pins (read from opm/schema/loader.go), never at the newest published
       core: the kernel renders only against that release. Set DEFAULT_CORE
-      (e.g. DEFAULT_CORE=v2.0.0-beta.2) to hold another release, such as a
+      (e.g. DEFAULT_CORE=v1.1.0) to hold another release, such as a
       default about to be committed.
 
       Fails loudly: a failing get or tidy prints the module directory and
@@ -444,7 +444,7 @@ tasks:
 
       Usage:
         task cue:deps:update
-        DEFAULT_CORE=v2.0.0-beta.2 task cue:deps:update
+        DEFAULT_CORE=v1.1.0 task cue:deps:update
     vars:
       DEFAULT_CORE: '{{.DEFAULT_CORE | default ""}}'
     env:
@@ -472,11 +472,11 @@ tasks:
             exit 1
           fi
         fi
-        printf "${DIM}holding opmodel.dev/core@v2 at %s${RESET}\n" "$default_core"
+        printf "${DIM}holding opmodel.dev/core@v1 at %s${RESET}\n" "$default_core"
         cache_dir=${CUE_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cue}
 
         # newer A B: true when A sorts after B as SemVer. A prerelease '-'
-        # becomes '~' so GNU sort -V orders v2.0.0-beta.1 before v2.0.0.
+        # becomes '~' so GNU sort -V orders v1.2.0-beta.1 before v1.2.0.
         newer() {
           local a=${1/-/\~} b=${2/-/\~}
           [ "$a" != "$b" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)" = "$a" ]
@@ -503,7 +503,7 @@ tasks:
               [ -z "$dep" ] && continue
               OLD["$dep"]=$(echo "$mod_json" | jq -r --arg d "$dep" '.deps[$d].v // ""')
               case "$dep" in
-                opmodel.dev/core@v2) args+=("opmodel.dev/core@${default_core}") ;;
+                opmodel.dev/core@v1) args+=("opmodel.dev/core@${default_core}") ;;
                 opmodel.dev/*) args+=("$dep"); others+=("$dep") ;;
                 # Third-party pins are never named: tidy raises one only as
                 # far as an OPM dependency requires.
@@ -535,7 +535,7 @@ tasks:
                       printf "    %s@%s: module file not in cache (%s)\n" "${dep%@*}" "$new" "$mf" >&2
                       continue
                     fi
-                    if ! req=$(cue export cue: "$mf" --out json | jq -r '.deps["opmodel.dev/core@v2"].v // empty'); then
+                    if ! req=$(cue export cue: "$mf" --out json | jq -r '.deps["opmodel.dev/core@v1"].v // empty'); then
                       printf "    %s@%s: cannot read %s\n" "${dep%@*}" "$new" "$mf" >&2
                       continue
                     fi

@@ -43,7 +43,7 @@ type ModFile struct {
 	// Language is the declared language.version ("v0.17.0").
 	Language string
 
-	// Deps maps major-qualified dependency paths ("opmodel.dev/core@v2") to
+	// Deps maps major-qualified dependency paths ("opmodel.dev/core@v1") to
 	// their entries. A dependency may carry no version: cue accepts the
 	// shape for a path a local replacement serves, and promotion refuses it
 	// when no promoted replacement covers the path.

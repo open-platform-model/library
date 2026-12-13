@@ -16,7 +16,7 @@ import (
 // The fixed coordinates and file names of a generated platform module.
 const (
 	// CorePath is the major-qualified module path of the core schema the
-	// generated module embeds: "opmodel.dev/core@v2".
+	// generated module embeds: "opmodel.dev/core@v1".
 	CorePath = modversion.CorePath
 
 	// LanguageVersion is the generated module's declared CUE language

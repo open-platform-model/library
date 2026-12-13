@@ -19,8 +19,8 @@ const (
 	// qualifier.
 	CoreModule = "opmodel.dev/core"
 
-	// CorePath is the major-qualified core path the v2 kernel builds against.
-	CorePath = CoreModule + "@v2"
+	// CorePath is the major-qualified core path the kernel builds against.
+	CorePath = CoreModule + "@v1"
 
 	// LanguageFloor is the lowest CUE language version a generated or render
 	// module declares: v0.17.0 introduced cue.mod/local-module.cue.

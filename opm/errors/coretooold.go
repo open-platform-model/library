@@ -21,7 +21,7 @@ type PlatformCoreTooOldError struct {
 	Field string
 
 	// Since is the first core release deriving Field, without the "v"
-	// prefix, e.g. "2.0.0-alpha.12".
+	// prefix, e.g. "1.2.0".
 	Since string
 
 	// Require is the oldest core release the kernel accepts today, without

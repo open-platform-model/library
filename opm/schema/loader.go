@@ -18,11 +18,11 @@ import (
 // DefaultSchemaModule is the module identifier used by [OCILoader.Load] when
 // [OCILoader.Module] is empty.
 //
-// It names an exact core release, never the floating "opmodel.dev/core@v2"
+// It names an exact core release, never the floating "opmodel.dev/core@v1"
 // major: the release the kernel's render glue, fixtures and parity oracle
 // were verified against. The constant's value below names that release,
 // and doc comments cite it by the constant's name. Core
-// 2.0.0-alpha.13 is the first release reporting contract collisions on
+// 1.2.0 is the first release reporting contract collisions on
 // the derived #Platform.#contracts inventory (`collisions` and
 // `collidingEntries`, with `routable` false while any exist, and `defined`
 // and `definedBy` folding only keys with exactly one enabled definer), on
@@ -35,13 +35,13 @@ import (
 //
 // The default is not the render floor: Kernel.Render and Platform.Contracts
 // accept every core from [ProvidedBySince] on, and a platform pinning a
-// release between the floor and 2.0.0-alpha.13 decodes an absent collision
+// release between the floor and 1.2.0 decodes an absent collision
 // report as no collision (such a core cannot evaluate a colliding platform
 // at all). The constant advances only by a deliberate change that
 // re-verifies the glue and the fixtures against the new release; a default
 // that floats ahead of the glue breaks every synthesized artifact on a cold
 // cache.
-const DefaultSchemaModule = "opmodel.dev/core@v2.0.0-beta.4"
+const DefaultSchemaModule = "opmodel.dev/core@v1.2.0"
 
 // DefaultSchemaVersion returns the exact core release [DefaultSchemaModule]
 // pins, in the canonical "v"-prefixed form a cue.mod dependency carries
@@ -107,8 +107,8 @@ type OCILoader struct {
 // PinnedVersion reports, without any I/O, the exact core release the
 // loader's module identifier names: the version suffix of [OCILoader.Module]
 // (or of [DefaultSchemaModule] when Module is empty) and true when that
-// suffix is a full release ("v2.0.0-beta.1"), or ("", false) when the
-// identifier names a bare major ("opmodel.dev/core@v2", resolved to
+// suffix is a full release ("v1.2.0"), or ("", false) when the
+// identifier names a bare major ("opmodel.dev/core@v1", resolved to
 // ".latest" only by a load) or is not a module identifier at all.
 //
 // A kernel whose loader pins a release reads the core release its
