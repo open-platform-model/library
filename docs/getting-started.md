@@ -171,7 +171,7 @@ The shape gate refuses a `#registry` entry that embeds no catalog (the pre-0019 
 import "github.com/open-platform-model/library/opm/helper/platformmodule"
 
 entries := []platformmodule.Entry{
-    {Path: "opmodel.dev/catalogs/opm@v4", Version: "4.0.1", Enable: true},
+    {Path: "opmodel.dev/catalogs/opm@v4", Version: "4.9.0", Enable: true},
 }
 src, err := platformmodule.NewRegistry(platformmodule.RegistryConfig{
     Registry:   registry,      // CUE_REGISTRY syntax

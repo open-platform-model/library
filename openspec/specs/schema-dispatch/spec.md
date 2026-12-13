@@ -1,7 +1,7 @@
 # schema-dispatch Specification
 
 ## Purpose
-Defines the single-schema dispatch surface that replaces the retired multi-`apiVersion` binding registry. The library consumes exactly one OPM CUE schema (`opmodel.dev/core@v2`) resolved at runtime via CUE's module system and exposes its paths, metadata decoders, transformer-context builder, and a caller-configurable `Loader` plus per-Kernel `*schema.Cache` in `opm/schema`. Callers no longer detect schema versions, look up bindings, or carry `APIVersion` on artifact structs.
+Defines the single-schema dispatch surface that replaces the retired multi-`apiVersion` binding registry. The library consumes exactly one OPM CUE schema (`opmodel.dev/core@v1`) resolved at runtime via CUE's module system and exposes its paths, metadata decoders, transformer-context builder, and a caller-configurable `Loader` plus per-Kernel `*schema.Cache` in `opm/schema`. Callers no longer detect schema versions, look up bindings, or carry `APIVersion` on artifact structs.
 
 ## Requirements
 
