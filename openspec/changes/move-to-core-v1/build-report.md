@@ -164,3 +164,48 @@ None. No writer disputed a test, fixed a bug or left a bug. The build has no fix
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 
 Check command: `task check:commit`, exit 0 before each commit that is not a tests commit; not run before a tests commit.
+
+## Fix round
+
+The first verify pass, on `d91a7e7f`, held no finding on behaviour or on a test. It held findings on text and two findings on past commits. This round corrects the text. One writer changed text only, and the session that runs the road checked each sentence and changed three of them. No test file, pin, workflow or cascade file changed.
+
+### Findings
+
+- `docs/getting-started.md` gave the error text of `Kernel.SynthesizeInstance`. The repo rule gives a runtime contract one home, the godoc, and this page links to it. A task of the plan asked for the error on the page; the repo rule wins. Outcome: the page keeps what a module must list and links to the function.
+- The delta of `single-build-render` removes the requirement "The glue emits no collision row when the platform carries no collision report" while the guard stays in the code. Route: no change of form. The kept requirement "The glue emits collision rows only with a collision report" already says that the glue emits none without the report, and no platform module on core major 1 reaches the path, so a requirement of its own would hold a scenario that cannot run. Outcome: the Reason of the removal says so in two more sentences. The writer first rewrote it as a modified requirement; that was taken back for this reason.
+- The docs list of the design names `references/testing.md` for how a test gets the value of an older schema, and the file held no such text. Outcome: one bullet says that core major 1 has no older core to pin a fixture to, and that such a test compiles a platform value by hand and gives it to `platform.NewPlatformFromValue`.
+- Comments that the move made false. Checked against the core releases in the CUE cache: the core 1 releases before 1.2.0 hold no `#contracts`; core 1.2.0 holds it with the collision report; the core 2 prereleases before alpha.13 hold it without the report and fold `definedBy` over every enabled entry. Outcome:
+  - `opm/platform/contracts.go`, the `Collisions` field: empty when no enabled entries collide, and when the value carries no collision report.
+  - `opm/platform/contracts.go`, `Contracts`: an absent report comes only from a hand-built value or from a platform on a core 2 prerelease before alpha.13, which fails to evaluate a colliding platform.
+  - `opm/schema/loader.go`: a platform on a core 1 release before 1.2.0 holds no `#contracts` and is refused; an absent collision report decodes as no collision.
+  - `docs/site/diagnostics/colliding-contracts.md`, the page comment: such a platform has no contract inventory, and the render refuses it before this error.
+  - `opm/internal/registrytest/registrytest.go`: the kernel builds on one core major, so no fixture pins another line.
+- The delta of `deps-cascade` said that the task rewrites only the `v:` inside the `core@v1` block, which did not agree with the added requirement on the crossing. Outcome: the sentence holds for a file that already has that block.
+- `README.md`, the beta promise: the docs pass had taken `opmodel.dev/core@v2` out of the list of prerelease lines. Nothing asked for it, and `CONSTITUTION.md` and `openspec/config.yaml` still list it. Outcome: the sentence reads as on the default branch again.
+
+### Answers
+
+The owner answered the two findings on past commits in the Plannotator Inbox on 2026-12-13: "Keep them, here and for the same finding in the later V1 changes".
+
+- Answer: past | dd0418b28908d9b795a9a287557bfefdefec61fb | keep | moves the shipped core default and the test pins under modules/ in one commit | 2026-12-13T21:17Z
+- Answer: past | 1dd527a9fd4292f5b1fa1e0bc318f3d60737efa9 | keep | carries the test pin of catalog 4.9.0 under the type ci(deps) | 2026-12-13T21:17Z
+
+### Checks of the round
+
+- `task test`: exit 0, 23 packages `ok`, none failed.
+- `task check:commit`: exit 0, `0 issues.`, `Totals: 28 passed, 0 failed (28 items)`.
+- `openspec validate move-to-core-v1 --strict`: the change is valid.
+- `task docs:bundle:check`: `opm-docs check: library OK (23 pages)`. `task cite-lint`: 0 findings.
+- `gofmt -l opm/` prints nothing and `go build ./...` passes. The Go files changed in comments only.
+- No test file and no file under a `testdata` folder changed in the round.
+
+### Leads of the first pass
+
+None was changed.
+
+- A comment in `opm/platform/contracts_test.go` says that a schema without the report cannot evaluate a colliding platform. It holds for the core 2 prereleases only. It is in a test file, which this round does not touch.
+- `Taskfile.yml` gives `DEFAULT_CORE=v1.1.0` as an example, a core that builds no fixture.
+- `opm/platform/contracts.go` holds the literal `1.2.0` nine times beside `schema.ProvidedBySince`.
+- The words "core v2's shape" stay in a few comments. They name the schema generation, which core major 1 now publishes.
+- The record of equal bytes was made on the catalog dev build, not again on 4.9.0. The flow test passes on 4.9.0.
+- Scenarios with no test, as the seam map of the plan says: the two of `cue:deps:update` and the record of equal bytes.
