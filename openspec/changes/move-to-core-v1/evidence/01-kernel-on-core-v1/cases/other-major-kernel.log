@@ -1,0 +1,2 @@
+    zz_proto_major_test.go:22: RESULT: Kernel.SynthesizeInstance: instance synthesis: loading instance package from <scratch>/wt/testdata/modules/web_app (./opm-synth-instance): import failed: <scratch>/wt/testdata/modules/web_app/opm-synth-instance/instance.cue:4:2: cannot find package "opmodel.dev/core@v2": cannot find module providing package opmodel.dev/core@v2
+ok  	github.com/open-platform-model/library/opm/kernel	0.033s

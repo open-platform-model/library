@@ -1,0 +1,93 @@
+package kernel_test
+
+// PROTOTYPE, never committed: renders one module directory against one
+// platform directory with a synthesized instance, and prints what the kernel
+// returns. The two directories come from PROTO_MODULE_DIR and
+// PROTO_PLATFORM_DIR.
+
+import (
+	"context"
+	"os"
+	"sort"
+	"testing"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/format"
+
+	"github.com/open-platform-model/library/opm/kernel"
+	"github.com/open-platform-model/library/opm/schema"
+)
+
+func TestProtoCase(t *testing.T) {
+	moduleDir := os.Getenv("PROTO_MODULE_DIR")
+	platformDir := os.Getenv("PROTO_PLATFORM_DIR")
+	if moduleDir == "" || platformDir == "" {
+		t.Skip("PROTO_MODULE_DIR and PROTO_PLATFORM_DIR are not set")
+	}
+	registry := flowRegistry()
+	t.Setenv("CUE_REGISTRY", registry)
+	t.Logf("kernel default schema module: %s", schema.DefaultSchemaModule)
+
+	k := kernel.New(kernel.WithRegistry(registry))
+	ctx := context.Background()
+
+	mod, err := k.AcquireModuleFromDir(ctx, moduleDir)
+	if err != nil {
+		t.Fatalf("STEP acquire module: %v", err)
+	}
+	t.Logf("STEP acquire module: ok (%s)", mod.Metadata.Name)
+
+	plat, err := k.AcquirePlatformFromDir(ctx, platformDir)
+	if err != nil {
+		t.Fatalf("STEP acquire platform: %v", err)
+	}
+	t.Logf("STEP acquire platform: ok")
+
+	rendered, err := format.Node(mod.DebugValues().Syntax(cue.Final(), cue.Concrete(false)))
+	if err != nil {
+		t.Fatalf("STEP debug values: %v", err)
+	}
+	src, err := k.LoadSourceFromBytes(moduleDir, rendered)
+	if err != nil {
+		t.Fatalf("STEP values source: %v", err)
+	}
+
+	inst, err := k.SynthesizeInstance(ctx, kernel.InstanceInput{
+		Module:    mod,
+		Name:      "web-app-demo",
+		Namespace: "default",
+		Values:    []kernel.Source{src},
+	})
+	if err != nil {
+		t.Fatalf("STEP synthesize instance: %v", err)
+	}
+	t.Logf("STEP synthesize instance: ok (uuid %s)", inst.Metadata.UUID)
+
+	res, err := k.Render(ctx, kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "opm-test"})
+	if err != nil {
+		t.Fatalf("STEP render: %v", err)
+	}
+	var lines []string
+	for _, c := range res.Compiled {
+		b, err := c.Value.MarshalJSON()
+		if err != nil {
+			t.Fatalf("STEP marshal: %v", err)
+		}
+		kind, _ := c.Value.LookupPath(cue.ParsePath("kind")).String()
+		name, _ := c.Value.LookupPath(cue.ParsePath("metadata.name")).String()
+		lines = append(lines, kind+"/"+name+" "+string(b))
+	}
+	sort.Strings(lines)
+	t.Logf("STEP render: ok, %d objects, unmatched %d, unresolved %d",
+		len(res.Compiled), len(res.Diagnostics.Unmatched), len(res.Diagnostics.Unresolved))
+	if out := os.Getenv("PROTO_OUT"); out != "" {
+		var all []byte
+		for _, l := range lines {
+			all = append(all, l...)
+			all = append(all, '\n')
+		}
+		if err := os.WriteFile(out, all, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

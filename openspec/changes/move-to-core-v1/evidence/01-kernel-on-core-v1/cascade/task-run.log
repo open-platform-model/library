@@ -1,0 +1,3 @@
+cascade-resolve: warning: new major available: `v2.0.0-beta.4` (prerelease)
+cascade: warning: `docs/getting-started.md` still names `opmodel.dev/core@v2.0.0-beta.4`
+cascade: warning: `AGENTS.md` still names `opmodel.dev/core@v2.0.0-beta.4`

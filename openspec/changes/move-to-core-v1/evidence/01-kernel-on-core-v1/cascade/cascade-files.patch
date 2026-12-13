@@ -1,0 +1,79 @@
+diff --git a/.tasks/cascade/cascade.sh b/.tasks/cascade/cascade.sh
+index 56a0cd03..fe1d2f75 100755
+--- a/.tasks/cascade/cascade.sh
++++ b/.tasks/cascade/cascade.sh
+@@ -239,15 +239,22 @@ fi
+ 
+ # C2. Text re-pin of the trees cue cannot resolve (contract §6.2 step 2): the
+ # testdata module root and every render tree a walk finds. Runs on every run,
+-# so a lagging tree catches up; never runs cue there.
++# so a lagging tree catches up; never runs cue there. A tree that names core
++# only at another major crosses to CORE_KEY here, key and version together.
+ [ -d testdata/render ] || die "testdata/render is missing"
+ trees=$(find testdata/render -path '*/cue.mod/module.cue' | LC_ALL=C sort)
+ while IFS= read -r f; do
+   [ -n "$f" ] || continue
+   v=$(dep_v "$CORE_KEY" <"$f")
+-  if [ -z "$v" ] || [ "$v" = "$D" ]; then continue; fi
++  if [ "$v" = "$D" ]; then continue; fi
++  key="$CORE_KEY"
++  if [ -z "$v" ]; then
++    key=$(other_core_key <"$f")
++    [ -n "$key" ] || continue
++    if frozen "$f" "$key"; then continue; fi
++  fi
+   if frozen "$f" "$CORE_KEY"; then continue; fi
+-  set_dep_v "$f" "$CORE_KEY" "$D" || die "cannot rewrite the $CORE_KEY block in $f"
++  set_dep_v "$f" "$key" "$D" "$CORE_KEY" || die "cannot rewrite the $key block in $f"
+ done <<<"$(printf '%s\n%s\n' testdata/cue.mod/module.cue "$trees")"
+ 
+ # dep_keys FILE: every dependency key in a cue.mod/module.cue.
+diff --git a/.tasks/cascade/lib.sh b/.tasks/cascade/lib.sh
+index f5e9037e..a463d316 100644
+--- a/.tasks/cascade/lib.sh
++++ b/.tasks/cascade/lib.sh
+@@ -9,7 +9,7 @@
+ # A full v-prefixed SemVer (contract §2.2).
+ SEMVER_RE='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+ 
+-CORE_KEY='opmodel.dev/core@v2'
++CORE_KEY='opmodel.dev/core@v1'
+ CATALOG_KEY='opmodel.dev/catalogs/opm@v4'
+ LOADER=opm/schema/loader.go
+ PARITY_MOD=testdata/parity/cue.mod/module.cue
+@@ -27,14 +27,15 @@ dep_v() {
+   '
+ }
+ 
+-# set_dep_v FILE KEY NEWV: rewrite only the v: inside the `"KEY": {` block of
+-# FILE, leaving every other byte alone. Returns 1 when the block or its v:
+-# line is missing. Writes through the existing inode (mode kept).
++# set_dep_v FILE KEY NEWV [NEWKEY]: rewrite only the v: inside the `"KEY": {`
++# block of FILE, leaving every other byte alone. With NEWKEY, the key of the
++# block becomes NEWKEY too. Returns 1 when the block or its v: line is
++# missing. Writes through the existing inode (mode kept).
+ set_dep_v() {
+-  local f="$1" key="$2" nv="$3" out
+-  out=$(awk -v key="\"$key\": {" -v nv="$nv" '
++  local f="$1" key="$2" nv="$3" nk="${4:-$2}" out
++  out=$(awk -v key="\"$key\": {" -v nk="\"$nk\": {" -v nv="$nv" '
+     { t = $0; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t) }
+-    t == key { inb = 1; print; next }
++    t == key { inb = 1; i = index($0, key); print substr($0, 1, i - 1) nk substr($0, i + length(key)); next }
+     inb && t ~ /^v:[ \t]*"/ { sub(/"[^"]*"/, "\"" nv "\""); inb = 0; done = 1; print; next }
+     inb && t ~ /^}/ { inb = 0 }
+     { print }
+@@ -43,6 +44,13 @@ set_dep_v() {
+   printf '%s' "${out%x}" >"$f"
+ }
+ 
++# other_core_key: print the first dependency key that names opmodel.dev/core
++# at another major than CORE_KEY, read from stdin, or nothing.
++other_core_key() {
++  { grep -oP '^\s*"\Kopmodel\.dev/core@v[0-9]+(?=":\s*\{\s*$)' || [ $? -eq 1 ]; } |
++    { grep -vxF "$CORE_KEY" || [ $? -eq 1 ]; } | head -n1
++}
++
+ # loader_core: print the core version DefaultSchemaModule names, read from
+ # stdin, or nothing when the constant is absent (the Taskfile.yml idiom).
+ loader_core() {
