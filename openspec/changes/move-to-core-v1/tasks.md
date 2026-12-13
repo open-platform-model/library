@@ -21,8 +21,8 @@
 
 ## 2. The cascade suite proves the crossing
 
-- [ ] 2.1 `.tasks/cascade/test.sh`: add two scenarios to the offline set. They cover the scenarios "A tree on another core major crosses to the core key" and "A frozen tree does not cross".
-- [ ] 2.2 Gates: `CASCADE_TEST_SET=offline task -x deps:cascade:test` and `task check` pass.
+- [x] 2.1 `.tasks/cascade/test.sh`: add two scenarios to the offline set. They cover the scenarios "A tree on another core major crosses to the core key" and "A frozen tree does not cross".
+- [x] 2.2 Gates: `CASCADE_TEST_SET=offline task -x deps:cascade:test` and `task check` pass.
 
 ## 3. The docs name core 1
 
