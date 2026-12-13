@@ -8,7 +8,14 @@ The recommended entry point is the `kernel.Kernel` struct, which owns the schema
 
 - Go 1.22+
 - A CUE module containing a `Module` artifact, a `ModuleInstance` package (or the typed inputs to synthesize one), and a Platform module: a CUE module whose `#registry` entries import their catalogs.
-- `CUE_REGISTRY` configured. The kernel resolves the OPM core schema (`opmodel.dev/core@v2`) at runtime through CUE's module system, and your own modules and catalogs go through the same mechanism. The library does NOT auto-set `CUE_REGISTRY`; configure it explicitly before constructing the Kernel.
+- `CUE_REGISTRY` configured. The kernel resolves the OPM core schema (`opmodel.dev/core@v1`) at runtime through CUE's module system, and your own modules and catalogs go through the same mechanism. The library does NOT auto-set `CUE_REGISTRY`; configure it explicitly before constructing the Kernel.
+
+## What the kernel needs from your modules and catalogs
+
+The kernel builds on core major 1, `opmodel.dev/core@v1`. Two things follow for what you feed it:
+
+- **A catalog built on core 1.** Pin `opmodel.dev/catalogs/opm` at `v4.9.0` or later. A render with a catalog built on core 2 (4.8.0 or older) fails in a transformer with `output is not concrete`.
+- **`opmodel.dev/core@v1` in the dependency list of each module.** List it directly, or take it through a catalog on core 1. When it is missing, `Kernel.SynthesizeInstance` fails with `cannot find module providing package opmodel.dev/core@v1`.
 
 ## Configure CUE_REGISTRY
 
@@ -26,7 +33,7 @@ os.Setenv("CUE_REGISTRY", schema.PublicRegistry)
 // → "opmodel.dev=ghcr.io/open-platform-model,registry.cue.works"
 ```
 
-Operators in air-gapped environments set `CUE_REGISTRY` to an internal mirror, or pre-seed `$CUE_CACHE_DIR` with the extracted `opmodel.dev/core@v2` module and the catalogs the platform imports (run any schema-touching command and one render once with registry access, then ship the populated cache directory).
+Operators in air-gapped environments set `CUE_REGISTRY` to an internal mirror, or pre-seed `$CUE_CACHE_DIR` with the extracted `opmodel.dev/core@v1` module and the catalogs the platform imports (run any schema-touching command and one render once with registry access, then ship the populated cache directory).
 
 ## Construct a kernel
 
@@ -48,7 +55,7 @@ Each Kernel owns one schema cache for its lifetime; the godoc of [`kernel.New`](
 import "github.com/open-platform-model/library/opm/schema"
 
 k := kernel.New(kernel.WithSchemaLoader(schema.OCILoader{
-    Module: "opmodel.dev/core@v2.0.0-beta.4",
+    Module: "opmodel.dev/core@v1.2.0",
 }))
 
 // After a schema load (SchemaCache().Get(); no verb runs one on a pinned kernel):

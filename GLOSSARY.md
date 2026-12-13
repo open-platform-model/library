@@ -131,7 +131,7 @@ _Avoid_: Manifest, output, resource
 ### Schema
 
 **Core schema**:
-The `opmodel.dev/core@v2` CUE module that defines the artifact shapes, resolved at runtime through `CUE_REGISTRY` and memoized per Kernel in a `*schema.Cache`. The default loader pins an exact release.
+The `opmodel.dev/core@v1` CUE module that defines the artifact shapes, resolved at runtime through `CUE_REGISTRY` and memoized per Kernel in a `*schema.Cache`. The default loader pins an exact release.
 _Avoid_: Spec, API, types
 
 ### Kubernetes tier

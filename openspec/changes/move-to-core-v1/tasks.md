@@ -26,10 +26,10 @@
 
 ## 3. The docs name core 1
 
-- [ ] 3.1 `README.md` and `AGENTS.md`: the schema of the artifact types and the default core are `opmodel.dev/core@v1`, and the `OCILoader` example names `opmodel.dev/core@v1.2.0`. They cover the scenarios "No front-door list names three kinds", "The schema is named by its module", "The API stability section says pinned by default" and "The schema versioning section says pinned by default".
-- [ ] 3.2 `docs/getting-started.md`: the example and the text name core 1, and one short part says what the kernel needs after the move: a catalog built on core 1, and `opmodel.dev/core@v1` in the dependency list of each module, with the two errors.
-- [ ] 3.3 `GLOSSARY.md`, `references/testing.md`, `references/release-cascade.md` and the two pages under `docs/site/diagnostics/`: work through the lists Changed and Retired of the design. Decision records and the changelog stay as they are.
-- [ ] 3.4 Gates: `task docs:bundle:check`, `task cite-lint` and `task check` pass.
+- [x] 3.1 `README.md` and `AGENTS.md`: the schema of the artifact types and the default core are `opmodel.dev/core@v1`, and the `OCILoader` example names `opmodel.dev/core@v1.2.0`. They cover the scenarios "No front-door list names three kinds", "The schema is named by its module", "The API stability section says pinned by default" and "The schema versioning section says pinned by default".
+- [x] 3.2 `docs/getting-started.md`: the example and the text name core 1, and one short part says what the kernel needs after the move: a catalog built on core 1, and `opmodel.dev/core@v1` in the dependency list of each module, with the two errors.
+- [x] 3.3 `GLOSSARY.md`, `references/testing.md`, `references/release-cascade.md` and the two pages under `docs/site/diagnostics/`: work through the lists Changed and Retired of the design. Decision records and the changelog stay as they are.
+- [x] 3.4 Gates: `task docs:bundle:check`, `task cite-lint` and `task check` pass.
 
 ## 4. The released catalog and the pin of the org workflows
 

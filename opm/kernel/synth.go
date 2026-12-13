@@ -102,6 +102,10 @@ type InstanceInput struct {
 // kernel's schema cache when the loader pins no exact release (a bare-major
 // OCILoader, or any other [schema.Loader]). The release the import
 // resolves to inside the build is the one the module's own cue.mod pins.
+// A module whose dependency list holds no core at that major fails the
+// build with "cannot find module providing package opmodel.dev/core@vN"
+// (N is the kernel's core major), so the module must list core at the
+// kernel's major, directly or through a catalog built on it.
 //
 // The build runs in a [cue.Context] created for the call and reads only the
 // module's Metadata and Source, never its Package, so a module acquired by

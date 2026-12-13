@@ -61,7 +61,7 @@ the frontends.
 
 ## Four artifact types, and nothing else
 
-| Artifact         | Schema (`opmodel.dev/core@v2`) | Go type              |
+| Artifact         | Schema (`opmodel.dev/core@v1`) | Go type              |
 | ---------------- | ------------------------------ | -------------------- |
 | `Module`         | `#Module`                      | `*module.Module`     |
 | `ModuleInstance` | `#ModuleInstance`              | `*module.Instance`   |
@@ -77,13 +77,13 @@ layers it into the values stack is helper-layer policy.
 
 The schema lives in the `opmodel.dev/core` CUE module, resolved at runtime through `CUE_REGISTRY` and
 cached per Kernel in `*schema.Cache`. Versioning is per OCI module version. The default loader pins an
-exact release, `opmodel.dev/core@v2.X.Y[-pre]` (`schema.DefaultSchemaModule`). The bare major
-`opmodel.dev/core@v2` is opt-in and resolves to the highest published release of that major.
+exact release, `opmodel.dev/core@v1.X.Y` (`schema.DefaultSchemaModule`). The bare major
+`opmodel.dev/core@v1` is opt-in and resolves to the highest published release of that major.
 
 A consumer that wants its own pin, or the bare major, passes its own loader, for example:
 
 ```go
-k := kernel.New(kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v2.0.0-beta.4"}))
+k := kernel.New(kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v1.2.0"}))
 ```
 
 After the first schema-touching call (on a pinned kernel no verb touches the schema), the kernel's
