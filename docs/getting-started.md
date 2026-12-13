@@ -15,7 +15,7 @@ The recommended entry point is the `kernel.Kernel` struct, which owns the schema
 The kernel builds on core major 1, `opmodel.dev/core@v1`. Two things follow for what you feed it:
 
 - **A catalog built on core 1.** Pin `opmodel.dev/catalogs/opm` at `v4.9.0` or later. A render with a catalog built on core 2 (4.8.0 or older) fails in a transformer with `output is not concrete`.
-- **`opmodel.dev/core@v1` in the dependency list of each module.** List it directly, or take it through a catalog on core 1. When it is missing, `Kernel.SynthesizeInstance` fails with `cannot find module providing package opmodel.dev/core@v1`.
+- **`opmodel.dev/core@v1` in the dependency list of each module.** List it directly, or take it through a catalog on core 1. [`Kernel.SynthesizeInstance`](../opm/kernel/synth.go) refuses a module without it.
 
 ## Configure CUE_REGISTRY
 

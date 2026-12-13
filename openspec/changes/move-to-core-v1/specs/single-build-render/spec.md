@@ -1,7 +1,7 @@
 ## REMOVED Requirements
 
 ### Requirement: The glue emits no collision row when the platform carries no collision report
-**Reason**: No release of core major 1 carries `#contracts` without the collision report, so no platform module reaches this path through a render build. The guard in the glue stays in the code, under the requirement "The glue emits collision rows only with a collision report". The rule for a value stays in `platform-artifact`: an absent collision report decodes as empty.
+**Reason**: No release of core major 1 carries `#contracts` without the collision report, so no platform module reaches this path through a render build. The guard in the glue stays in the code, under the requirement "The glue emits collision rows only with a collision report", which already says that the glue emits none without the report. This requirement only repeated that rule for a render on an older core, and its scenario can no longer run. The rule for a value stays in `platform-artifact`: an absent collision report decodes as empty.
 **Migration**: None.
 
 ## MODIFIED Requirements

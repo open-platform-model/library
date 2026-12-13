@@ -122,9 +122,8 @@ type ContractInventory struct {
 	// enabled registry entries' catalogs list in their contract maps. Such
 	// a key is in none of DefinedBy, RequiredBy, Unfulfilled or
 	// Comparable, and Routable is false while any exists. A disabled entry
-	// never counts as a definer. Empty on a platform pinning a core older
-	// than core 1.2.0, which cannot evaluate a colliding
-	// platform at all.
+	// never counts as a definer. Empty when no enabled entries collide, and
+	// when the value carries no collision report.
 	Collisions []string `json:"collisions"`
 
 	// CollidingEntries maps each Collisions key to the ascending registry
@@ -158,13 +157,13 @@ type ContractInventory struct {
 // the same platform (see [Platform.CoreFloor]).
 //
 // The one exception is the collision report: an absent `collisions` or
-// `collidingEntries` decodes as empty. Every core release carrying
-// #contracts before core 1.2.0 folds definedBy over every
-// enabled entry, and registry keys are distinct strings, so two enabled
-// definers of one key always conflict there: such a core fails to evaluate
-// a colliding platform, and a value that evaluated without the report
-// provably has no collision. A collision field that is present but fails
-// to decode is still an error.
+// `collidingEntries` decodes as empty. Every core 1 release that carries
+// #contracts (1.2.0 on) writes the report, so an absent report comes only
+// from a hand-built value or a platform on a core 2 prerelease before
+// alpha.13. Such a prerelease folds definedBy over every enabled entry, so
+// it fails to evaluate a colliding platform, and a value it evaluated has
+// no collision. A collision field that is present but fails to decode is
+// still an error.
 func (p *Platform) Contracts() (*ContractInventory, error) {
 	f := p.facts()
 	if f.tooOld != nil {

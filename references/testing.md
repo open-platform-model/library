@@ -40,6 +40,11 @@ restate it here. Two rules are for this repo's tests only:
 - The parity harness (the parity tests in `opm/kernel/` against `testdata/parity/`, the
   pure-CUE oracle) is the oracle for rendered values, and `task test` runs `opm/kernel`
   and `opm/internal/renderstage` under `-race` to keep the shares-nothing claim checked.
+- Core major 1 has no older core to re-pin a fixture to: the releases before 1.2.0 hold the
+  schema of the old v1 generation, so a platform or catalog fixture pinned to one does not
+  build. A test that needs the value of an older schema builds it by hand instead. It
+  compiles a platform value whose `#contracts` leaves out the field under test (for example
+  no `providedBy`, or no collision report) and passes it to `platform.NewPlatformFromValue`.
 
 ## Check before you finish
 

@@ -34,13 +34,13 @@ import (
 // transformer-context projection (enhancement 0019).
 //
 // The default is not the render floor: Kernel.Render and Platform.Contracts
-// accept every core from [ProvidedBySince] on, and a platform pinning a
-// release between the floor and 1.2.0 decodes an absent collision
-// report as no collision (such a core cannot evaluate a colliding platform
-// at all). The constant advances only by a deliberate change that
-// re-verifies the glue and the fixtures against the new release; a default
-// that floats ahead of the glue breaks every synthesized artifact on a cold
-// cache.
+// accept every core from [ProvidedBySince] on. A platform pinning a core 1
+// release before 1.2.0 holds no #contracts, so Platform.Contracts refuses
+// it. An absent collision report decodes as no collision, which serves a
+// hand-built value or a platform on an early core 2 prerelease. The
+// constant advances only by a deliberate change that re-verifies the glue
+// and the fixtures against the new release; a default that floats ahead of
+// the glue breaks every synthesized artifact on a cold cache.
 const DefaultSchemaModule = "opmodel.dev/core@v1.2.0"
 
 // DefaultSchemaVersion returns the exact core release [DefaultSchemaModule]

@@ -81,7 +81,7 @@ The task SHALL move the core pin `DefaultSchemaModule` in `opm/schema/loader.go`
 - **THEN** the task records a warning that names the move and `need-human-review`
 
 ### Requirement: The text-pinned test trees take the core version DefaultSchemaModule names
-The task SHALL set the core `v:` of `testdata/cue.mod/module.cue` and of every `testdata/render/**/cue.mod/module.cue` that a walk of `testdata/render` finds to the version `DefaultSchemaModule` names after the core step. It SHALL rewrite only the `v:` inside the `"opmodel.dev/core@v1"` block. A file that `.cascade-frozen` lists for `opmodel.dev/core@v1` SHALL be left byte-unchanged.
+The task SHALL set the core `v:` of `testdata/cue.mod/module.cue` and of every `testdata/render/**/cue.mod/module.cue` that a walk of `testdata/render` finds to the version `DefaultSchemaModule` names after the core step. In a file that already holds the `"opmodel.dev/core@v1"` block, it SHALL rewrite only the `v:` inside that block. A file that `.cascade-frozen` lists for `opmodel.dev/core@v1` SHALL be left byte-unchanged.
 
 #### Scenario: Every render tree follows
 
