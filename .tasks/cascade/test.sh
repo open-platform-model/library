@@ -12,7 +12,8 @@
 #   CASCADE_TEST_SET=offline  checks, S1 no-op, S3 resolver error, S6 dirty
 #                             tree, S7 lagging tree, S8 catalog needs core,
 #                             S9 frozen loader, S10 frozen lag needs no cue,
-#                             S11 lagging docs
+#                             S11 lagging docs, S12 tree on another core
+#                             major crosses, S13 frozen tree does not cross
 #   CASCADE_TEST_SET=all      (default) also S2 older pins, S4 frozen module
 #                             and docs file (and another-major and prose
 #                             releases in AGENTS.md), S4b tidy
@@ -375,6 +376,68 @@ s11_lagging_docs() {
   else pass S11; fi
 }
 
+# OTHER_CORE_KEY, OTHER_CORE_V: the core block a crossing scenario gives a
+# render tree in place of its CORE_KEY block, on another major.
+OTHER_CORE_KEY=opmodel.dev/core@v2
+OTHER_CORE_V=v2.0.0-beta.4
+
+# set_other_core FILE: rename FILE's CORE_KEY block to OTHER_CORE_KEY at
+# OTHER_CORE_V, with sed rather than the task's own helpers, so the setup does
+# not share code with the crossing under test. Exit when the file then holds
+# a CORE_KEY block or no OTHER_CORE_KEY block at OTHER_CORE_V.
+set_other_core() {
+  sed -i -e "\\|\"$CORE_KEY\": {|,/}/ s|\\(v:[[:space:]]*\"\\)[^\"]*\"|\\1$OTHER_CORE_V\"|" \
+    -e "s|\"$CORE_KEY\": {|\"$OTHER_CORE_KEY\": {|" "$1"
+  if [ -n "$(dep_v "$CORE_KEY" <"$1")" ] || [ "$(dep_v "$OTHER_CORE_KEY" <"$1")" != "$OTHER_CORE_V" ]; then
+    printf 'test.sh: cannot move the core block of %s to %s %s\n' "$1" "$OTHER_CORE_KEY" "$OTHER_CORE_V" >&2
+    exit 1
+  fi
+}
+
+# core_keys FILE: every dependency key of FILE that names opmodel.dev/core.
+core_keys() { { grep -oP '^\s*"\Kopmodel\.dev/core@v[0-9]+(?=":\s*\{\s*$)' "$1" || [ $? -eq 1 ]; }; }
+
+# S12: a render tree that names core only at another major crosses to
+# CORE_KEY at the loader value, and no other byte of its module file changes.
+# The tree started at CORE_KEY with the loader value, so the crossed file must
+# equal the original copy byte for byte.
+s12_tree_crosses() {
+  sandbox s12
+  local f want
+  f=$(find testdata/render -path '*/cue.mod/module.cue' | LC_ALL=C sort | head -n1)
+  set_other_core "$f"
+  setup_commit
+  table
+  run_cascade
+  want=$(loader_core <"$LOADER")
+  if [ "$RC" != 0 ]; then fail S12 "exit $RC, not 0: $(tail -n3 "$SB/out")"
+  elif [ "$(status)" != " M $f" ]; then fail S12 "expected only $f to change: $(status | head -n3)"
+  elif [ "$(dep_v "$CORE_KEY" <"$f")" != "$want" ]; then fail S12 "$f holds $CORE_KEY at '$(dep_v "$CORE_KEY" <"$f")', not the loader value $want"
+  elif [ "$(core_keys "$f")" != "$CORE_KEY" ]; then fail S12 "$f holds the core keys $(core_keys "$f" | tr '\n' ' '), not $CORE_KEY alone"
+  elif ! git diff --quiet "$BASE0" -- "$f"; then fail S12 "another byte of $f changed: $(git diff "$BASE0" -- "$f" | grep '^[-+][^-+]' | head -n4 | tr '\n' ' ')"
+  else pass S12; fi
+}
+
+# S13: the same tree, with .cascade-frozen listing its module file for the
+# other-major key the file holds, is left byte-unchanged.
+s13_frozen_tree_stays() {
+  sandbox s13
+  local f
+  f=$(find testdata/render -path '*/cue.mod/module.cue' | LC_ALL=C sort | head -n1)
+  set_other_core "$f"
+  [ -f .cascade-frozen ] || printf 'frozen:\n' >.cascade-frozen
+  printf '  - path: %s\n    pins: ["%s"]\n    reason: "cascade test S13"\n' \
+    "$f" "$OTHER_CORE_KEY" >>.cascade-frozen
+  setup_commit
+  cp "$f" "$SB/frozen.before"
+  table
+  run_cascade
+  if ! cmp -s "$f" "$SB/frozen.before"; then fail S13 "the frozen $f changed: $(diff "$SB/frozen.before" "$f" | head -n4 | tr '\n' ' ')"
+  elif [ "$RC" != 3 ]; then fail S13 "exit $RC, not 3: $(tail -n3 "$SB/out")"
+  elif [ -n "$(status)" ]; then fail S13 "the tree changed: $(status | head -n3)"
+  else pass S13; fi
+}
+
 # --- Network scenarios -----------------------------------------------------------
 
 S2_DIR=""; S2_BASE=""
@@ -534,6 +597,8 @@ s8_catalog_needs_core
 s9_frozen_loader
 s10_frozen_lag_needs_no_cue
 s11_lagging_docs
+s12_tree_crosses
+s13_frozen_tree_stays
 if [ "$SET" = all ]; then
   s2_older_pins
   s4_frozen
