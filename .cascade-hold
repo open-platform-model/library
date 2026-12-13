@@ -1,0 +1,5 @@
+holds:
+  - pin: "opmodel.dev/catalogs/opm@v4"
+    max: "v4.8.0"
+    reason: "Catalog 4.9.0 moves to core 1, and this repo takes it in the change that moves the repo to core 1."
+    expires: "2027-01-31"
