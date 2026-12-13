@@ -13,8 +13,9 @@
 #                             tree, S7 lagging tree, S8 catalog needs core,
 #                             S9 frozen loader, S10 frozen lag needs no cue,
 #                             S11 lagging docs, S12 tree on another core
-#                             major crosses, S13 frozen tree does not cross
-#   CASCADE_TEST_SET=all      (default) also S2 older pins, S4 frozen module
+#                             major crosses, S13 frozen tree does not cross,
+#                             S14 released catalog
+#   CASCADE_TEST_SET=all     (default) also S2 older pins, S4 frozen module
 #                             and docs file (and another-major and prose
 #                             releases in AGENTS.md), S4b tidy
 #                             raises a frozen key and S5 title and body
@@ -438,6 +439,30 @@ s13_frozen_tree_stays() {
   else pass S13; fi
 }
 
+# S14: the tree as it is passes the release-pin gate, pins the catalog at a
+# release (no prerelease part, so no dev build), and holds no entry for the
+# catalog key in .cascade-hold (the file may be absent). The case reads the
+# rule, not a version, so the next catalog release keeps it green.
+s14_released_catalog() {
+  sandbox s14
+  local rc=0 cat why="" held
+  task -x deps:release-check >"$SB/release-check.out" 2>&1 || rc=$?
+  if [ "$rc" != 0 ]; then
+    why="deps:release-check exited $rc: $(sed -E 's/\x1b\[[0-9;]*m//g' "$SB/release-check.out" | grep -v '^[[:space:]]*$' | tail -n4 | tr '\n' ' ')"
+  fi
+  cat=$(tree_pin "$CATALOG_KEY")
+  if [ -z "$cat" ]; then
+    why="${why:+$why; }pins.sh WORKTREE names no $CATALOG_KEY row"
+  elif ! [[ "$cat" =~ $SEMVER_RE ]] || [ -n "${BASH_REMATCH[4]}" ]; then
+    why="${why:+$why; }pins.sh WORKTREE names $CATALOG_KEY at $cat, not a release with no prerelease part"
+  fi
+  if [ -f .cascade-hold ]; then
+    held=$(K="$CATALOG_KEY" yq -r '.holds[]? | select(.pin == strenv(K)) | .max' .cascade-hold)
+    if [ -n "$held" ]; then why="${why:+$why; }.cascade-hold holds $CATALOG_KEY at $(printf '%s' "$held" | tr '\n' ' ')"; fi
+  fi
+  if [ -n "$why" ]; then fail S14 "$why"; else pass S14; fi
+}
+
 # --- Network scenarios -----------------------------------------------------------
 
 S2_DIR=""; S2_BASE=""
@@ -599,6 +624,7 @@ s10_frozen_lag_needs_no_cue
 s11_lagging_docs
 s12_tree_crosses
 s13_frozen_tree_stays
+s14_released_catalog
 if [ "$SET" = all ]; then
   s2_older_pins
   s4_frozen
