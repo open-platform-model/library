@@ -7,7 +7,7 @@ deps: {
 		v: "v0.12.0"
 	}
 	"opmodel.dev/catalogs/opm@v4": {
-		v: "v4.8.0-0.dev.1797166409.g426c2a3"
+		v: "v4.9.0"
 	}
 	"opmodel.dev/core@v1": {
 		v: "v1.2.0"
