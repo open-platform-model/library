@@ -35,9 +35,9 @@
 
 This section starts only when the parent session has named two values: the released catalog version on core 1 (the owner decided on `v4.9.0`) and the commit of the org workflow repo that holds the partner change. Without both, stop here.
 
-- [ ] 4.1 `.tasks/cascade/test.sh`: add one case to the offline set. It covers the scenario "The release-pin check passes and the pin report names the release".
-- [ ] 4.2 Remove `.cascade-hold`.
-- [ ] 4.3 Run `task -x deps:cascade` on a clean tree. Verify: it exits 0, the four modules that pin the catalog pin the version that the parent session named, and `.tasks/cascade/pins.sh WORKTREE` prints that version. When the task picks another version, stop and report it.
-- [ ] 4.4 Run `task cue:deps:update`. Verify: it moves no pin.
-- [ ] 4.5 `.github/workflows/`: the six references to the org workflow repo name the commit that the parent session named, with the comment `# .github main`. Verify: `task cascade:wiring:check` passes.
-- [ ] 4.6 Gates: `task deps:release-check`, `task check`, `CASCADE_TEST_SET=offline task -x deps:cascade:test` and `OPM_FLOW_TEST_FORCE=1 task cue:test:flow` pass. Run the full set of the cascade suite and put its result in the build report.
+- [x] 4.1 `.tasks/cascade/test.sh`: add one case to the offline set. It covers the scenario "The release-pin check passes and the pin report names the release".
+- [x] 4.2 Remove `.cascade-hold`.
+- [x] 4.3 Run `task -x deps:cascade` on a clean tree. Verify: it exits 0, the four modules that pin the catalog pin the version that the parent session named, and `.tasks/cascade/pins.sh WORKTREE` prints that version. When the task picks another version, stop and report it.
+- [x] 4.4 Run `task cue:deps:update`. Verify: it moves no pin.
+- [x] 4.5 `.github/workflows/`: the six references to the org workflow repo name the commit that the parent session named, with the comment `# .github main`. Verify: `task cascade:wiring:check` passes.
+- [x] 4.6 Gates: `task deps:release-check`, `task check`, `CASCADE_TEST_SET=offline task -x deps:cascade:test` and `OPM_FLOW_TEST_FORCE=1 task cue:test:flow` pass. Run the full set of the cascade suite and put its result in the build report.
