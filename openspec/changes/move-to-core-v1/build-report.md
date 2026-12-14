@@ -190,6 +190,10 @@ The owner answered the two findings on past commits in the Plannotator Inbox on 
 - Answer: past | dd0418b28908d9b795a9a287557bfefdefec61fb | keep | moves the shipped core default and the test pins under modules/ in one commit | 2026-12-13T21:17Z
 - Answer: past | 1dd527a9fd4292f5b1fa1e0bc318f3d60737efa9 | keep | carries the test pin of catalog 4.9.0 under the type ci(deps) | 2026-12-13T21:17Z
 
+The owner answered the finding on the third past commit in the Plannotator Inbox on 2026-12-14: "Keep it".
+
+- Answer: past | aa42e83d60f4d3a49101ada9b1344cc5ea3a39b7 | keep | its title has 72 characters, and the rule asks for under 72 | 2026-12-14T07:13Z
+
 ### Checks of the round
 
 - `task test`: exit 0, 23 packages `ok`, none failed.
@@ -207,7 +211,7 @@ One pass on `aa42e83d`. It held no finding on behaviour or on a test. It named t
 - `docs/site/embedding/embed-the-kernel.md`: the page brief built the tutorial on the catalog at `4.4.1`, which the kernel on core 1 cannot render. Outcome: the brief names `4.9.0`, says why, and tells the writer of the page to check that the module version renders with that catalog. No render of the tutorial was run for this.
 - `openspec/specs/schema-dispatch/spec.md`, the Purpose: it named `opmodel.dev/core@v2` as the one schema. A delta cannot change a Purpose. Outcome: the line names `opmodel.dev/core@v1`, by a direct edit.
 - The removed requirement of `single-build-render`, named again as still in the code. Route: no change, as in the round above. The owner sees it in the result review.
-- Past commit `aa42e83d`, the build report commit of the round: its title has 72 characters, and the rule asks for under 72. It was written by the session that runs the road. No record answers it yet: it waits for the owner at the result review.
+- Past commit `aa42e83d`, the build report commit of the round: its title has 72 characters, and the rule asks for under 72. It was written by the session that runs the road. The owner answered it at the result review: keep (see `### Answers`).
 
 New leads of this pass, none changed: a test helper keeps a parameter that only one value reaches now (`writeParityCatalogDir` in `opm/catalog/provides_parity_test.go`); examples in four main specs still name a core 2 release.
 
