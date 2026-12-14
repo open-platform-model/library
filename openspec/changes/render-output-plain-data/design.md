@@ -155,11 +155,11 @@ cli:
 
 ## Open Questions
 
-These points are outside this change. Each is one question for the owner, with a recommendation.
+No question of this change is open. Three points are outside this change, and the owner answered each at the plan gate.
 
-- The artifact values (`Package`), their accessors and the constructors from a value. Keep them at 1.0.0, or hide them behind new kernel verbs? Recommendation: keep them. They are inputs, the cli works on CUE itself in its eval, vet, publish and instance commands, and hiding them is feature work of several changes.
-- `Kernel.ValidateConfigDetailed` returns the merged CUE value, and no frontend reads it. Leave it, or drop the result in one more small breaking change before 1.0.0? Recommendation: drop the result before 1.0.0 in its own change, so that the hand-made pull requests of the frontends take both breaks at once. After 1.0.0 it can only go in a new major.
-- The schema access (`SchemaCache().Get()`). The cli reads `#IdentityPackage` from the schema value for vet and publish. Leave it, or give the kernel a verb for that check? Recommendation: leave it at 1.0.0, and plan the verb as a later feature: it is an addition, so it needs no break.
+- The artifact values (`Package`), their accessors and the constructors from a value stay CUE values at 1.0.0. They are inputs, the cli works on CUE itself in its eval, vet, publish and instance commands, and hiding them is feature work of several changes.
+- `Kernel.ValidateConfigDetailed` returns the merged CUE value, and no frontend reads it. A small breaking change of its own drops the result before 1.0.0, so that the hand-made pull requests of the frontends take both breaks at once. After 1.0.0 it can only go in a new major.
+- The schema access (`SchemaCache().Get()`) stays as it is at 1.0.0. The cli reads `#IdentityPackage` from the schema value for vet and publish. A kernel verb for that check is a later feature: it is an addition, so it needs no break.
 
 ## Seam map
 
