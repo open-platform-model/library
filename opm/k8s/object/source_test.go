@@ -32,7 +32,7 @@ func goFiles(t *testing.T, root string, keep func(name string) bool) []string {
 	return out
 }
 
-// The done-when line of the change: no non-test file under opm/k8s imports
+// The object tier is plain data: no non-test file under opm/k8s imports
 // the CUE SDK. The tier reads a rendered object as JSON and holds no CUE
 // value. (Test files are outside this rule.)
 func TestTier_NonTestFilesImportNoCUESDK(t *testing.T) {
@@ -47,7 +47,7 @@ func TestTier_NonTestFilesImportNoCUESDK(t *testing.T) {
 	}
 }
 
-// The done-when line of the change: no file under opm names object.Resource,
+// The tier has no Resource type: no file under opm names object.Resource,
 // and none declares a Resource type or its constructors in the tier. The
 // field Compiled.Value is covered by the field-set test of Compiled in
 // opm/kernel and by the compiler: a use of the removed field does not build.

@@ -168,7 +168,7 @@ func TestRender_EachObjectCarriesItsJSONInBuildOrder(t *testing.T) {
 }
 
 // Scenario "A held value keeps its context alive" (the part about an
-// artifact's Package, which the change leaves as it is): a caller that holds
+// artifact's Package, which stays a CUE value): a caller that holds
 // the Package keeps the value usable across collections.
 func TestPackage_HeldValueStaysUsable(t *testing.T) {
 	k := newRenderKernel(t)
