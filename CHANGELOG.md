@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.0-beta.11](https://github.com/open-platform-model/library/compare/v1.0.0-beta.10...v1.0.0-beta.11) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **schema:** the kernel builds on opmodel.dev/core at major 1. schema.DefaultSchemaModule is "opmodel.dev/core@v1.2.0" (was "opmodel.dev/core@v2.0.0-beta.4") and platformmodule.CorePath is "opmodel.dev/core@v1". Each generated platform module and each synthesized instance is on core major 1. schema.ProvidedBySince and schema.ProvidesSince are "1.2.0", and PlatformCoreTooOldError names release 1.2.0. Core 1.2.0 holds the same schema as core 2.0.0-beta.4, so no definition changes. To migrate: first, pin a catalog that is built on core 1, opmodel.dev/catalogs/opm at v4.9.0 or later, in every platform and module; a render with catalog 4.8.0 or older fails in a transformer with "output is not concrete". Second, give every module opmodel.dev/core at major 1 in its dependency list, through its own imports or through a catalog on core 1; without it SynthesizeInstance fails with "cannot find module providing package". Third, move a platform module that imports core to opmodel.dev/core at major 1, version v1.2.0. Fourth, a consumer that passes its own schema.OCILoader names a core 1 release.
+
+### Features
+
+* **schema:** build the kernel on core 1.2.0 ([#272](https://github.com/open-platform-model/library/issues/272)) ([84ed23e](https://github.com/open-platform-model/library/commit/84ed23eb8f7fb4b0ed3f9cf254d20a52cdc4ea7a))
+
+
+### Bug Fixes
+
+* **deps:** bump k8s.io/apimachinery to v0.37.1 and refresh pins ([#250](https://github.com/open-platform-model/library/issues/250)) ([e16060f](https://github.com/open-platform-model/library/commit/e16060f526360e64d5205a26ddbd6e48c6863107))
+
 ## [1.0.0-beta.10](https://github.com/open-platform-model/library/compare/v1.0.0-beta.9...v1.0.0-beta.10) (2026-10-21)
 
 
