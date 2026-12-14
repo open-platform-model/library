@@ -114,3 +114,45 @@ Check command: `task check:commit`, exit 0 before each commit that is not a test
 ### Answers
 
 None.
+
+## Fix round
+
+Base: main (ranges read against `origin/main`, commit `c642d9ce`).
+
+The first verify pass reported eleven findings about text and one about past commits. No finding needed a change of behaviour or a spec change, and no finding went to the owner.
+
+### Findings and their routes
+
+- W1, Fix: `README.md` named `cuelang.org/go/cue` in the allow list of the tier. Removed.
+- W2, Fix: `references/package-map.md` named the CUE SDK in the allow list of the tier. Removed.
+- W3, Fix: `references/package-map.md` described `object/` with Kubernetes accessors and an export from CUE. It now names the decode of each compiled object's JSON.
+- W4, Fix: ADR-011 named the CUE SDK in rule 2 and in its allow list. A dated amendment sentence in its Status, and rule 2 corrected; no option, driver or consequence changed.
+- W5, Fix: row g1 of ADR-013 gains a dated amendment, in the form that the ADR's own rule asks for.
+- W6, Fix: the plan comment of `docs/site/diagnostics/transform-failed.md` lists the cause `exporting output to JSON`.
+- W7, Fix: the Render paragraph of `README.md` links to the homes of the `Compiled` contract and no longer restates it.
+- W8, Fix: `docs/getting-started.md` links to the homes of the contract in two places, and keeps the snippet and the sentence on how to read `Compiled.JSON`, which task 2.3 asks for.
+- W9, Fix: the statement that a held result keeps no build alive keeps its full text in the Goroutine safety section of the `opm/kernel` package documentation and in the doc comment of `Compiled`. The doc comments of `RenderResult` and `Render` keep a short clause with a link to `Compiled`, so task 1.5 still holds, and the package doc of `opm/k8s/object` links to `kernel.Compiled`. The same restating clause left the doc comment of `inventory.RenderDigest`.
+- W10, Test first: three comments in the test files of S1 cited "the change". A fresh test writer rewrote them in their own words. Only comments changed, so the tests stayed green: no red check applies to a comment-only correction, and none was run.
+- W11, Fix: the edited line of `.claude/skills/security-audit/SKILL.md` cites `(enhancement 0019, each render owns its context)` in place of a decision number.
+- W12, Past commit: five branch commits use the scope `openspec`, which the scope list of the repo guide does not name. The owner's standing answer of 2026-12-12 on commit scopes for every V1 change keeps them; the records are below.
+
+Leads of the first pass, not fixed: the two `TransformError` literals in `opm/kernel/render_decode.go` repeat one form; `errNotObject` is declared in `opm/k8s/object` and in `opm/k8s/inventory` with one message; `ExportError.Component` and `ExportError.Transformer` travel together as a pair; two main specs still name `Compiled.Value` until the archive syncs them; a resolved design note names the old symbols; the change folder holds an untracked ledger lock.
+
+### Commits of the round
+
+- `aa99a487` test(k8s): state what the plain-data tests hold in their comments (`Tests-For: verify`)
+- `c292410b` docs(k8s): correct the docs that the verify of the json output found
+
+The test lock against `aa99a487` printed no line. `task test` and `task check:commit` exit 0.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `task check:commit`, exit 0
+
+### Answers
+
+- Answer: past | 40aa32f296f977ba3718fb814eebdde47a201c43 | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
+- Answer: past | 0877902a2fc18f2106f70411b457a7019a582529 | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
+- Answer: past | 67ef4946c1cddcda8bf61763fa599e27a542d6e2 | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
+- Answer: past | d89629fab4a2e75b8550eb1bf98b5692e4e4fc5b | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
+- Answer: past | df64c81fbae2bb7598189ded1bc08d8cb43edeec | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
