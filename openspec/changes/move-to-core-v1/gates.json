@@ -7,5 +7,14 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-13T14:01:00Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "report", "open-finding"],
+    "reason": "Verify needed a fix round for text, and a second pass left four text findings that the session corrected with no further pass, by the owner's standing answer. The build report names three past commits that the owner let stand, and leads are still in it. The owner approved the result in the Plannotator Inbox on 2026-12-14 with no line comment.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-14T07:14:08Z"
   }
 }
