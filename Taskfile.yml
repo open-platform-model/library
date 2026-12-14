@@ -177,7 +177,7 @@ tasks:
       Run a specific test by name using the TEST parameter.
 
       Usage:
-        task test:run TEST=TestResource_GVK
+        task test:run TEST=TestStagesTypicalModule
         task test:run TEST=TestConfigError
     vars:
       TEST: '{{.TEST | default ""}}'
