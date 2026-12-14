@@ -1,11 +1,11 @@
-// web_app — a core@v2 #Module that consumes opm Resources, Traits, and
+// web_app — a core@v1 #Module that consumes opm Resources, Traits, and
 // Blueprints from the consolidated catalogs/opm v4 line. Drives the render
 // flow integration test against the opm_platform fixture (a platform module
 // importing opmodel.dev/catalogs/opm).
 package web_app
 
 import (
-	m "opmodel.dev/core@v2"
+	m "opmodel.dev/core@v1"
 	res "opmodel.dev/catalogs/opm/resources/v1beta1"
 )
 

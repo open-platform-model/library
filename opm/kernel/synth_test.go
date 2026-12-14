@@ -31,7 +31,7 @@ func newSynthKernel(t *testing.T) *kernel.Kernel {
 }
 
 // synthModuleFixture authors a #Module (bodyFields is the text after the
-// metadata block) against the default (v2) core as an in-memory registry
+// metadata block) against the default core as an in-memory registry
 // fixture, returning the module's major-free path and the fixture.
 //
 // Per core v2's identity rules (enhancement 0010), the module is published at its
@@ -46,7 +46,7 @@ func synthModuleFixture(t *testing.T, name, version, bodyFields string) (string,
 
 	var file strings.Builder
 	fmt.Fprintf(&file, "package %s\n\n", snake)
-	file.WriteString("import core \"opmodel.dev/core@v2\"\n\n")
+	file.WriteString("import core \"opmodel.dev/core@v1\"\n\n")
 	file.WriteString("core.#Module\n")
 	fmt.Fprintf(&file, "metadata: {\n\tname:       %q\n\tmodulePath: %q\n\tversion:    %q\n}\n", snake, modPath+"@v0", version)
 	file.WriteString(bodyFields)
@@ -66,7 +66,7 @@ func acquireSynthModule(t *testing.T, k *kernel.Kernel, modPath, version string)
 }
 
 // publishSynthModule publishes a #Module (bodyFields is the text after the
-// metadata block) to an in-memory registry against the default (v2) core,
+// metadata block) to an in-memory registry against the default core,
 // then returns a Kernel wired to that registry (plus opts) and the module
 // loaded back through Kernel.AcquireModuleFromRegistry. This mirrors how a
 // frontend acquires a module before synthesizing an instance: synthesis
@@ -168,8 +168,10 @@ func TestKernel_SynthesizeInstance_UnconcreteRejected(t *testing.T) {
 // instance-synthesis spec, "Instance synthesis input": InstanceInput carries
 // no schema cache — the Kernel's own is the only one — so a caller supplies
 // identity and values and nothing else. schema-dispatch spec, "Synthesis on a
-// pinned kernel loads no schema": the default loader pins an exact release,
-// so the core import major is read off the pin and the cache stays unloaded.
+// pinned kernel loads no schema" and "The default kernel makes the instance
+// on core major 1": the default loader pins an exact release of core major
+// 1, so the core import major is read off the pin and the cache stays
+// unloaded.
 func TestKernel_SynthesizeInstance_PinnedKernelLoadsNoSchema(t *testing.T) {
 	k, mod := publishSynthModule(t, "demo", "0.1.0", kernelSynthConfigBody)
 
@@ -185,8 +187,51 @@ func TestKernel_SynthesizeInstance_PinnedKernelLoadsNoSchema(t *testing.T) {
 	_, found := reflect.TypeOf(kernel.InstanceInput{}).FieldByName("SchemaCache")
 	assert.False(t, found, "InstanceInput carries no schema cache; the Kernel owns the only one")
 	assert.Empty(t, k.SchemaCache().ResolvedVersion(), "a pinned kernel synthesizes without loading the schema")
-	assert.Contains(t, synthesizedInstanceFile(t, inst), `"opmodel.dev/core@v2"`,
+	assert.Contains(t, synthesizedInstanceFile(t, inst), `"opmodel.dev/core@v1"`,
 		"the synthesized package imports core at the pinned release's major")
+}
+
+// schema-dispatch spec, "The default kernel makes the instance on core major
+// 1" and "Synthesis on a pinned kernel loads no schema": a kernel with the
+// default loader synthesizes an instance of the served render module, whose
+// dependency list holds opmodel.dev/core@v1; the synthesized package imports
+// core at major 1, read off the default's pin with no schema load.
+func TestKernel_SynthesizeInstance_DefaultKernelImportsCoreMajor1(t *testing.T) {
+	k := newRenderKernel(t)
+	inst := synthRenderInstance(t, k, "0.1.0")
+
+	assert.Contains(t, synthesizedInstanceFile(t, inst), `"opmodel.dev/core@v1"`,
+		"the default kernel makes the instance on core major 1")
+	assert.Empty(t, k.SchemaCache().ResolvedVersion(), "a pinned kernel synthesizes without loading the schema")
+}
+
+// schema-dispatch spec, "A module without the core major of the kernel is
+// refused with the name of the package": a kernel whose loader pins a release
+// of core major 2 synthesizes an instance of the served render module, whose
+// dependency list holds core at major 1 only. The kernel reads no core major
+// of the module's imports and makes the instance on its own major, so the
+// import fails to resolve in the module's dependency list, and no instance
+// comes back. The pinned release is never resolved: the kernel reads only its
+// major off the pin.
+func TestKernel_SynthesizeInstance_ModuleWithoutTheKernelsCoreMajorIsRefused(t *testing.T) {
+	mapping := registrytest.NewRegistryFromDir(t, renderFixtureDir(t, "registry"), renderPrefix)
+	k := kernel.New(kernel.WithRegistry(mapping),
+		kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v2.0.0"}))
+	ctx := context.Background()
+	mod, err := k.AcquireModuleFromRegistry(ctx, renderModPath+"@v0", "v0.1.0")
+	require.NoError(t, err)
+	require.True(t, mod.HasSource())
+
+	inst, err := k.SynthesizeInstance(ctx, kernel.InstanceInput{
+		Module:    mod,
+		Name:      "web-synth",
+		Namespace: "default",
+		Values:    []kernel.Source{mustSource(t, k, "values.cue", `{image: "nginx:1.27", replicas: 3}`)},
+	})
+	require.Error(t, err, "a module whose dependency list lacks the kernel's core major is refused")
+	assert.Nil(t, inst)
+	assert.Contains(t, err.Error(), "cannot find module providing package opmodel.dev/core@v2")
+	assert.Empty(t, k.SchemaCache().ResolvedVersion(), "the pinned release is never resolved")
 }
 
 // schema-dispatch spec, "Synthesis on a bare-major kernel resolves through
@@ -196,7 +241,7 @@ func TestKernel_SynthesizeInstance_PinnedKernelLoadsNoSchema(t *testing.T) {
 // line's latest release, like the schema loader tests do.
 func TestKernel_SynthesizeInstance_BareMajorKernelResolvesThroughCache(t *testing.T) {
 	k, mod := publishSynthModule(t, "demo", "0.1.0", kernelSynthConfigBody,
-		kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v2"}))
+		kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v1"}))
 
 	inst, err := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
 		Module:    mod,
@@ -208,8 +253,8 @@ func TestKernel_SynthesizeInstance_BareMajorKernelResolvesThroughCache(t *testin
 	require.NotNil(t, inst)
 
 	resolved := k.SchemaCache().ResolvedVersion()
-	assert.True(t, strings.HasPrefix(resolved, "v2."), "the cache resolved a v2 release, got %q", resolved)
-	assert.Contains(t, synthesizedInstanceFile(t, inst), `"opmodel.dev/core@v2"`,
+	assert.True(t, strings.HasPrefix(resolved, "v1."), "the cache resolved a v1 release, got %q", resolved)
+	assert.Contains(t, synthesizedInstanceFile(t, inst), `"opmodel.dev/core@v1"`,
 		"the synthesized package imports core at the resolved release's major")
 }
 

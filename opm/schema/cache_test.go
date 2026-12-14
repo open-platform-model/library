@@ -136,8 +136,9 @@ func TestCache_ResolvedVersionEmptyBeforeGet(t *testing.T) {
 // TestCache_ResolvedVersionAfterOCIGet asserts that ResolvedVersion
 // returns exactly the release [schema.DefaultSchemaModule] pins after a
 // successful OCILoader-backed Get. This exercises the loadVersioned hook in
-// opm/schema/loader.go and pins the schema-dispatch scenario
-// "ResolvedVersion reports the v2 resolution".
+// opm/schema/loader.go and pins the schema-dispatch scenarios
+// "ResolvedVersion reports the resolution of the default" and "Default
+// resolves the pinned release".
 func TestCache_ResolvedVersionAfterOCIGet(t *testing.T) {
 	schematest.SetEnv(t)
 	cache := &schema.Cache{Loader: schema.OCILoader{}}

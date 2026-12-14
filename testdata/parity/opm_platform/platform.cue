@@ -15,7 +15,7 @@
 package opm_platform
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	opm "opmodel.dev/catalogs/opm@v4"
 )
 

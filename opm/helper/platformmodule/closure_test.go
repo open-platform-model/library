@@ -44,14 +44,14 @@ func (f *fakeSource) ModFile(_ context.Context, mv module.Version) (*modfile.Fil
 // cue.dev/x/k8s.io transitively.
 func fixtureGraph() *fakeSource {
 	return &fakeSource{graph: map[string][]Dep{
-		"opmodel.dev/core@v2.0.0-alpha.7": nil,
-		"opmodel.dev/core@v2.0.0-alpha.6": nil,
+		"opmodel.dev/core@v1.0.0-alpha.7": nil,
+		"opmodel.dev/core@v1.0.0-alpha.6": nil,
 		"opmodel.dev/catalogs/opm@v4.0.1": {
 			{Path: "cue.dev/x/k8s.io@v0", Version: "v0.10.0"},
-			{Path: CorePath, Version: "v2.0.0-alpha.6"},
+			{Path: CorePath, Version: "v1.0.0-alpha.6"},
 		},
 		"example.com/catalogs/extra@v1.0.0-alpha.2": {
-			{Path: CorePath, Version: "v2.0.0-alpha.6"},
+			{Path: CorePath, Version: "v1.0.0-alpha.6"},
 		},
 		"cue.dev/x/k8s.io@v0.10.0": nil,
 	}}
@@ -83,7 +83,7 @@ func TestClosure_TransitiveDependencyIsPinned(t *testing.T) {
 		{Path: "cue.dev/x/k8s.io@v0", Version: "v0.10.0"},
 		{Path: extraPath, Version: "v1.0.0-alpha.2"},
 		{Path: opmPath, Version: "v4.0.1"},
-		{Path: CorePath, Version: "v2.0.0-alpha.7"},
+		{Path: CorePath, Version: "v1.0.0-alpha.7"},
 	}, got)
 }
 
@@ -96,20 +96,20 @@ func TestClosure_RootsParticipateInTheMaximum(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []Dep{
 			{Path: extraPath, Version: "v1.0.0-alpha.2"},
-			{Path: CorePath, Version: "v2.0.0-alpha.7"},
+			{Path: CorePath, Version: "v1.0.0-alpha.7"},
 		}, got)
 	})
 	t.Run("requirement newer than root", func(t *testing.T) {
 		src := fixtureGraph()
-		src.graph["opmodel.dev/core@v2.0.0-alpha.8"] = nil
+		src.graph["opmodel.dev/core@v1.0.0-alpha.8"] = nil
 		src.graph["opmodel.dev/catalogs/opm@v4.0.1"] = []Dep{
-			{Path: CorePath, Version: "v2.0.0-alpha.8"},
+			{Path: CorePath, Version: "v1.0.0-alpha.8"},
 		}
 		got, err := Closure(context.Background(), src, fixtureRoots(Entry{Path: opmPath, Version: "4.0.1", Enable: true}))
 		require.NoError(t, err)
 		assert.Equal(t, []Dep{
 			{Path: opmPath, Version: "v4.0.1"},
-			{Path: CorePath, Version: "v2.0.0-alpha.8"},
+			{Path: CorePath, Version: "v1.0.0-alpha.8"},
 		}, got)
 	})
 }
@@ -150,7 +150,7 @@ func TestClosure_EachVersionFetchedOnce(t *testing.T) {
 	}
 	// Both catalogs require core alpha.6 and the root names alpha.7: both
 	// versions are walked (their requirements count), each once.
-	for _, want := range []string{"opmodel.dev/core@v2.0.0-alpha.6", "opmodel.dev/core@v2.0.0-alpha.7"} {
+	for _, want := range []string{"opmodel.dev/core@v1.0.0-alpha.6", "opmodel.dev/core@v1.0.0-alpha.7"} {
 		assert.Equal(t, 1, seen[want], "%s not walked exactly once: %v", want, src.calls)
 	}
 }

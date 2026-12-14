@@ -76,7 +76,7 @@ var (
 	// The render glue reads it and Contracts() decodes it, both by name
 	// relative to [Contracts] and guarded on presence: a core without it
 	// cannot evaluate a colliding platform, so absence means no collision
-	// (core 2.0.0-alpha.13 is the first release with the report). In Go only tests read this variable.
+	// (core 1.2.0 is the first release with the report). In Go only tests read this variable.
 	ContractsCollisions = cue.MakePath(cue.Def("contracts"), cue.Str("collisions"))
 
 	// ContractsCollidingEntries is #Platform.#contracts.collidingEntries:

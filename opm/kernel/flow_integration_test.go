@@ -22,7 +22,7 @@ import (
 // TestFlow_WebApp_OnOpmPlatform exercises the render path end to end against
 // the on-disk fixture pair:
 //
-//   - testdata/modules/web_app   (a core@v2 #Module consuming opm primitives
+//   - testdata/modules/web_app   (a core@v1 #Module consuming opm primitives
 //     from the consolidated catalogs/opm v4 line: Container resource,
 //     HttpRoute / Scaling / RestartPolicy / Expose traits, StatelessWorkload
 //     blueprint via apiVersion-level imports, enhancement 0010), with its import-authored
@@ -192,7 +192,7 @@ func TestFlow_WebApp_OnOpmPlatform(t *testing.T) {
 // flowRegistry returns the CUE registry mapping the flow tests resolve imports
 // through. It honors an externally-set CUE_REGISTRY (set by
 // `task cue:test:flow` and CI), falling back to schema.PublicRegistry, which
-// resolves the whole opmodel.dev prefix — the core@v2 schema *and* the
+// resolves the whole opmodel.dev prefix — the core@v1 schema *and* the
 // opmodel.dev/catalogs/opm catalog — from GHCR, with cue.dev/x/k8s.io falling
 // through to registry.cue.works. Pulling the catalog from GHCR (rather than a
 // laptop-only localhost:5000) is what lets these tests run in CI.

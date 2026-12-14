@@ -13,7 +13,7 @@
 // so a committed fixture edited under a fixed version is always built from
 // its current bytes and two test processes never read or write the same
 // fixture directory; the opmodel.dev tier of that cache is the shared
-// workspace cache, so opmodel.dev/core@v2 stays warm across tests and
+// workspace cache, so opmodel.dev/core@v1 stays warm across tests and
 // processes. The one exception is [NewRegistryWithCore], which serves a
 // stand-in opmodel.dev/core and therefore uses a cache that shares nothing
 // ([schematest.IsolatedCacheDir]). Nothing here deletes from the shared
@@ -45,7 +45,7 @@ import (
 
 // CatalogPrefix is the module-path prefix every in-memory catalog fixture lives
 // under. The CUE_REGISTRY mapping routes this prefix to the in-process registry
-// while opmodel.dev (core@v2) still resolves from the public registry / warm
+// while opmodel.dev (core@v1) still resolves from the public registry / warm
 // workspace cache.
 const CatalogPrefix = "test.example"
 
@@ -110,8 +110,9 @@ type ModuleFixture struct {
 // authors beside them (a platform module importing a served catalog, an
 // instance module importing a served module). It is derived from
 // [schema.DefaultSchemaModule], never kept as a second literal, so a default
-// move edits only the constant: the v2 kernel renders v2 modules only, so no
-// fixture pins another line. It is set once and never written.
+// move edits only the constant: the kernel builds on one core major
+// (opmodel.dev/core@v1), so no fixture pins another line. It is set once
+// and never written.
 var DefaultCoreVersion = schema.DefaultSchemaVersion()
 
 // ContractAPIVersion is the contract level every generated v2 fixture
@@ -126,7 +127,7 @@ const ContractAPIVersion = "v1"
 const PrimitiveMatchKey = "opm.test/primitive"
 
 // coreDep returns the major-qualified core module path for a full core version:
-// "v2.0.0-beta.1" → "opmodel.dev/core@v2". The emitted import line and the
+// "v1.2.0" → "opmodel.dev/core@v1". The emitted import line and the
 // declared dep are both derived from it so they can never disagree on the
 // major.
 func coreDep(coreVersion string) string {

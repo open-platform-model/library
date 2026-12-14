@@ -43,7 +43,7 @@ func testdataSynthDir(t *testing.T) string {
 }
 
 // testModule loads a #Module from a synthtest/ fixture for the guard tests. The
-// fixture imports "opmodel.dev/core@v2" which resolves through
+// fixture imports "opmodel.dev/core@v1" which resolves through
 // testdata/cue.mod/module.cue's deps against CUE_REGISTRY (configured by
 // schematest.SetEnv). Guard tests only need a well-formed *module.Module to feed
 // the required-input checks; they return before any synthesized build runs, so
@@ -84,7 +84,7 @@ func testModule(t *testing.T, ctx *cue.Context, src string) *module.Module {
 const baseModuleFixture = `
 package synthtest
 
-import core "opmodel.dev/core@v2"
+import core "opmodel.dev/core@v1"
 
 module: {
 	core.#Module
@@ -186,7 +186,7 @@ func TestInstance_RefusesAnExistingSyntheticRoot(t *testing.T) {
 
 	const snake = "web_app"
 	modPath := registrytest.UniquePath(t, "modules") + "/" + snake
-	file := "package " + snake + "\n\nimport core \"opmodel.dev/core@v2\"\n\ncore.#Module\n" +
+	file := "package " + snake + "\n\nimport core \"opmodel.dev/core@v1\"\n\ncore.#Module\n" +
 		"metadata: {name: \"" + snake + "\", modulePath: \"" + modPath + "@v0\", version: \"0.1.0\"}\n" +
 		"#config: {}\ndebugValues: {}\n#components: {}\n"
 	reg := registrytest.NewModuleRegistry(t, []registrytest.ModuleFixture{{Path: modPath, Version: "0.1.0", File: file}}, nil)

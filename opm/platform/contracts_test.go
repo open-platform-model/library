@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"cuelang.org/go/cue/cuecontext"
@@ -226,7 +225,7 @@ func TestContracts_UnlistedCatalogReadsEmpty(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "cue.mod", "module.cue"), []byte(`module: "testing.opmodel.dev/library-platform-test/cat2only@v0"
 language: version: "v0.17.0"
 deps: {
-	"opmodel.dev/core@v2": v: "`+registrytest.DefaultCoreVersion+`"
+	"opmodel.dev/core@v1": v: "`+registrytest.DefaultCoreVersion+`"
 	"`+contractsCat2+`": v: "v0.1.0"
 	"`+contractsCat+`": v: "v0.1.0"
 }
@@ -234,7 +233,7 @@ deps: {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "platform.cue"), []byte(`package platform
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	cat2 "`+contractsCat2+`"
 )
 
@@ -350,10 +349,10 @@ func TestContracts_DisabledDefinerDoesNotHideOverSubscription(t *testing.T) {
 	assert.NotContains(t, inv.RequiredBy, gateway)
 }
 
-// A value carrying no #contracts (built against a core release before
-// 2.0.0-alpha.9, or not a #Platform at all) is refused by the accessor with
-// an error naming the missing field; construction records the refusal and
-// does not return it.
+// schema-dispatch spec, "The floor error names release 1.2.0": a value
+// carrying no #contracts (a value of an older schema, or not a #Platform at
+// all) is refused by the accessor with an error naming the missing field and
+// release 1.2.0; construction records the refusal and does not return it.
 func TestContracts_MissingInventoryErrors(t *testing.T) {
 	v := cuecontext.New().CompileString(`
 kind: "Platform"
@@ -370,19 +369,20 @@ type: "kubernetes"
 	assert.Contains(t, err.Error(), "#contracts")
 	var old *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(err, &old), "the refusal is the typed core-floor error")
-	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "bare", Field: "#contracts", Since: "2.0.0-alpha.9", Require: "2.0.0-alpha.12"}, *old)
+	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "bare", Field: "#contracts", Since: "1.2.0", Require: "1.2.0"}, *old)
+	assert.Contains(t, err.Error(), "re-pin opmodel.dev/core in the platform module to v1.2.0 or later")
 }
 
 // platform-artifact spec, "An inventory that predates the
 // comparable-predicate report is refused": a #contracts carrying the six
-// alpha.9 fields and neither report field is a platform module pinning an
-// older core. The accessor refuses it rather than defaulting the missing
-// verdict, and names both the field and the release that derives it, so the
-// caller knows what to re-pin to.
+// oldest inventory fields and neither report field is a value of an older
+// schema, built by hand. The accessor refuses it rather than defaulting the
+// missing verdict, and names both the field and the release that derives
+// it on core major 1, so the caller knows what to re-pin to.
 func TestContracts_InventoryPredatingTheReportErrors(t *testing.T) {
 	v := cuecontext.New().CompileString(`
 kind: "Platform"
-metadata: name: "alpha9"
+metadata: name: "older"
 type: "kubernetes"
 #contracts: {
 	definedBy: {}
@@ -401,21 +401,21 @@ type: "kubernetes"
 	require.Error(t, err)
 	assert.Nil(t, inv, "a missing report is never a partial inventory")
 	assert.Contains(t, err.Error(), `"comparable"`)
-	assert.Contains(t, err.Error(), "2.0.0-alpha.10")
-	assert.Contains(t, err.Error(), "to v2.0.0-alpha.12 or later", "one re-pin, to the floor, clears every missing field")
+	assert.Contains(t, err.Error(), "from release 1.2.0 on")
+	assert.Contains(t, err.Error(), "to v1.2.0 or later", "one re-pin, to the floor, clears every missing field")
 	var old *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(err, &old), "the refusal is the typed core-floor error")
-	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "alpha9", Field: "comparable", Since: "2.0.0-alpha.10", Require: "2.0.0-alpha.12"}, *old)
+	assert.Equal(t, oerrors.PlatformCoreTooOldError{Platform: "older", Field: "comparable", Since: "1.2.0", Require: "1.2.0"}, *old)
 }
 
 // platform-artifact spec, "An inventory that predates the provider count is
 // refused": a #contracts carrying every report field but providedBy is a
-// platform module pinning core 2.0.0-alpha.11 or older. The accessor
-// refuses it with the error Kernel.Render returns for the same platform.
+// value of an older schema, built by hand. The accessor refuses it with the
+// error Kernel.Render returns for the same platform, naming release 1.2.0.
 func TestContracts_InventoryPredatingProvidedByErrors(t *testing.T) {
 	v := cuecontext.New().CompileString(`
 kind: "Platform"
-metadata: name: "alpha11"
+metadata: name: "noprovidedby"
 type: "kubernetes"
 #contracts: {
 	definedBy: {}
@@ -437,10 +437,10 @@ type: "kubernetes"
 	assert.Nil(t, inv, "an inventory lacking ProvidedBy is never returned")
 	var old *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(err, &old))
-	assert.Equal(t, "alpha11", old.Platform)
+	assert.Equal(t, "noprovidedby", old.Platform)
 	assert.Equal(t, "providedBy", old.Field)
-	assert.Equal(t, "2.0.0-alpha.12", old.Since)
-	assert.Equal(t, "2.0.0-alpha.12", old.Require)
+	assert.Equal(t, "1.2.0", old.Since)
+	assert.Equal(t, "1.2.0", old.Require)
 
 	// The floor refuses the same platform with the same typed error.
 	var floor *oerrors.PlatformCoreTooOldError
@@ -558,37 +558,51 @@ func TestContracts_CollisionAndOverSubscriptionTogether(t *testing.T) {
 }
 
 // platform-artifact spec, "An inventory that predates the collision report
-// reads no collision": the healthy platform re-pinned to core 2.0.0-alpha.12,
-// whose #contracts carries neither collisions nor collidingEntries. The
-// absence decodes as empty, never as a refusal: such a core cannot evaluate
-// a colliding platform at all.
+// reads no collision": a value built by hand whose #contracts carries every
+// other report field and neither collisions nor collidingEntries. The
+// absence decodes as empty, never as a refusal: a schema without the report
+// cannot evaluate a colliding platform at all. No release of core major 1
+// lacks the report, so only a hand-built value reaches this path.
 func TestContracts_InventoryPredatingTheCollisionReportReadsEmpty(t *testing.T) {
-	k := contractsKernel(t)
-	dir := t.TempDir()
-	src := filepath.Join(schematest.LibraryRoot(t), "testdata", "render", "platform")
-	for _, rel := range []string{"platform.cue", filepath.Join("cue.mod", "module.cue")} {
-		data, err := os.ReadFile(filepath.Join(src, rel))
-		require.NoError(t, err)
-		if rel != "platform.cue" {
-			require.Contains(t, string(data), `v: "`+registrytest.DefaultCoreVersion+`"`)
-			data = []byte(strings.Replace(string(data), `v: "`+registrytest.DefaultCoreVersion+`"`, `v: "v2.0.0-alpha.12"`, 1))
-		}
-		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, rel), data, 0o644))
-	}
-	plat := acquireContractsPlatform(t, k, dir)
+	v := cuecontext.New().CompileString(`
+kind: "Platform"
+metadata: name: "nocollisionreport"
+type: "kubernetes"
+#contracts: {
+	definedBy: {"r/a@v1": "cat@v0", "r/g@v1": "cat@v0"}
+	requiredBy: {"r/a@v1": ["t/x@0.1.0"], "r/g@v1": ["t/y@0.1.0"]}
+	providedBy: {"r/g@v1": ["cat@v0"]}
+	unfulfilled: []
+	overSubscribed: []
+	comparable: []
+	fulfilled:     true
+	routable:      true
+	discriminated: true
+}
+`)
+	require.NoError(t, v.Err())
+	plat, err := platform.NewPlatformFromValue(v)
+	require.NoError(t, err)
 	require.False(t, plat.Package.LookupPath(corepath.ContractsCollisions).Exists(),
-		"precondition: core 2.0.0-alpha.12 carries no collision report")
+		"precondition: the value carries no collision report")
 
 	inv, err := plat.Contracts()
 	require.NoError(t, err, "an absent collision report is not a refusal")
 	require.NotNil(t, inv)
-	assertNoCollisions(t, inv)
-	assert.Len(t, inv.DefinedBy, 17, "every other field decodes as before")
-	assert.Equal(t, map[string][]string{contractsRes + "/gateway@v1": {contractsCat}}, inv.ProvidedBy)
-	assert.True(t, inv.Routable)
-	assert.True(t, inv.Fulfilled)
-	assert.True(t, inv.Discriminated)
+	assert.Equal(t, &platform.ContractInventory{
+		DefinedBy:        map[string]string{"r/a@v1": "cat@v0", "r/g@v1": "cat@v0"},
+		RequiredBy:       map[string][]string{"r/a@v1": {"t/x@0.1.0"}, "r/g@v1": {"t/y@0.1.0"}},
+		ProvidedBy:       map[string][]string{"r/g@v1": {"cat@v0"}},
+		Unfulfilled:      []string{},
+		OverSubscribed:   []string{},
+		Comparable:       []platform.ComparablePredicates{},
+		Fulfilled:        true,
+		Routable:         true,
+		Discriminated:    true,
+		Collisions:       []string{},
+		CollidingEntries: map[string][]string{},
+	}, inv, "the collision report reads empty and every other field as the value holds it")
+	assert.NoError(t, plat.CoreFloor(), "providedBy is present, so the floor is met")
 }
 
 // A collision report that is present but does not decode is an error, never

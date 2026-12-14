@@ -1,7 +1,7 @@
 package unlisted
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 )
 
 c.#ModuleInstance

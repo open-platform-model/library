@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/open-platform-model/library/opm/internal/modversion"
 	"github.com/open-platform-model/library/opm/schema"
 )
 
@@ -19,7 +20,7 @@ const (
 
 	// coreVersion is the core pin the golden expectations below carry; the
 	// closure fixture graph (closure_test.go) is authored against it too.
-	coreVersion = "v2.0.0-alpha.7"
+	coreVersion = "v1.0.0-alpha.7"
 )
 
 // twoCatalogInput is the controller's sample Platform (two subscriptions, one
@@ -72,7 +73,7 @@ func TestGenerate_TwoCatalogs(t *testing.T) {
 	plat := string(files[PlatformFileName])
 	for _, want := range []string{
 		"package platform\n",
-		"\tcore \"opmodel.dev/core@v2\"\n",
+		"\tcore \"opmodel.dev/core@v1\"\n",
 		"\tcat0 \"example.com/catalogs/extra@v1\"\n",
 		"\tcat1 \"opmodel.dev/catalogs/opm@v4\"\n",
 		"core.#Platform\n",
@@ -195,7 +196,7 @@ func TestGenerate_Refusals(t *testing.T) {
 		"missing module path":   {func(in *Input) { in.ModulePath = "" }, "module path is required"},
 		"duplicate entry":       {func(in *Input) { in.Entries = append(in.Entries, in.Entries[0]) }, `duplicate registry entry "opmodel.dev/catalogs/opm@v4"`},
 		"entry not pinned":      {func(in *Input) { in.Deps = in.Deps[:1] }, "does not pin registry entry example.com/catalogs/extra@v1"},
-		"core not pinned":       {func(in *Input) { in.Deps = in.Deps[1:] }, "does not pin opmodel.dev/core@v2"},
+		"core not pinned":       {func(in *Input) { in.Deps = in.Deps[1:] }, "does not pin opmodel.dev/core@v1"},
 		"dep pinned twice":      {func(in *Input) { in.Deps = append(in.Deps, Dep{Path: opmPath, Version: "v4.0.2"}) }, `"opmodel.dev/catalogs/opm@v4" pinned twice (v4.0.1 and v4.0.2)`},
 		"empty entry version":   {func(in *Input) { in.Entries[0].Version = "" }, "empty path or version"},
 		"empty entry path":      {func(in *Input) { in.Entries[0].Path = "" }, "empty path or version"},
@@ -230,10 +231,23 @@ func TestRoots_DefaultCorePin(t *testing.T) {
 	assert.Equal(t, []Dep{
 		{Path: extraPath, Version: "v1.0.0-alpha.2"},
 		{Path: opmPath, Version: "v4.0.1"},
-		{Path: CorePath, Version: schema.DefaultSchemaVersion()},
+		{Path: "opmodel.dev/core@v1", Version: schema.DefaultSchemaVersion()},
 	}, roots)
 	assert.Equal(t, "opmodel.dev/core@"+schema.DefaultSchemaVersion(), schema.DefaultSchemaModule,
 		"the default core pin is the version of the kernel's default schema module")
+}
+
+// schema-dispatch spec, "The core path and the default are on one major":
+// the major qualifier of CorePath equals the major of the release
+// schema.DefaultSchemaModule names. CorePath is built from two parts, so a
+// search for the module path does not find it, and a move of the default to
+// another major fails here until CorePath follows.
+func TestCorePath_IsOnTheMajorOfTheDefault(t *testing.T) {
+	path, major, ok := strings.Cut(CorePath, "@")
+	require.True(t, ok, "CorePath is major-qualified: %s", CorePath)
+	assert.Equal(t, "opmodel.dev/core", path)
+	assert.Equal(t, modversion.Major(schema.DefaultSchemaVersion()), major,
+		"CorePath %s and the default %s must be on one major", CorePath, schema.DefaultSchemaModule)
 }
 
 // platform-module-generation spec, "Explicit core pin": a caller that needs
@@ -243,14 +257,14 @@ func TestGenerate_ExplicitCorePin(t *testing.T) {
 	entries := []Entry{{Path: opmPath, Version: "4.0.1", Enable: true}}
 	roots := []Dep{
 		{Path: opmPath, Version: "v4.0.1"},
-		{Path: CorePath, Version: "v2.0.0-beta.1"},
+		{Path: CorePath, Version: "v1.0.0-beta.1"},
 	}
 
 	files, err := Generate(Input{Name: "cluster", Type: "kubernetes", ModulePath: modulePath, Entries: entries, Deps: roots})
 	require.NoError(t, err)
 	mf, err := modfile.Parse(files[ModuleFileName], ModuleFileName)
 	require.NoError(t, err)
-	assert.Equal(t, "v2.0.0-beta.1", mf.Deps[CorePath].Version)
+	assert.Equal(t, "v1.0.0-beta.1", mf.Deps[CorePath].Version)
 }
 
 func keys(files Files) []string {

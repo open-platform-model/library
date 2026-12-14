@@ -10,9 +10,9 @@ deps: {
 		v: "v0.12.0"
 	}
 	"opmodel.dev/catalogs/opm@v4": {
-		v: "v4.8.0"
+		v: "v4.9.0"
 	}
-	"opmodel.dev/core@v2": {
-		v: "v2.0.0-beta.4"
+	"opmodel.dev/core@v1": {
+		v: "v1.2.0"
 	}
 }

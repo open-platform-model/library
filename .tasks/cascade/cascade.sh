@@ -239,15 +239,22 @@ fi
 
 # C2. Text re-pin of the trees cue cannot resolve (contract §6.2 step 2): the
 # testdata module root and every render tree a walk finds. Runs on every run,
-# so a lagging tree catches up; never runs cue there.
+# so a lagging tree catches up; never runs cue there. A tree that names core
+# only at another major crosses to CORE_KEY here, key and version together.
 [ -d testdata/render ] || die "testdata/render is missing"
 trees=$(find testdata/render -path '*/cue.mod/module.cue' | LC_ALL=C sort)
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   v=$(dep_v "$CORE_KEY" <"$f")
-  if [ -z "$v" ] || [ "$v" = "$D" ]; then continue; fi
+  if [ "$v" = "$D" ]; then continue; fi
+  key="$CORE_KEY"
+  if [ -z "$v" ]; then
+    key=$(other_core_key <"$f")
+    [ -n "$key" ] || continue
+    if frozen "$f" "$key"; then continue; fi
+  fi
   if frozen "$f" "$CORE_KEY"; then continue; fi
-  set_dep_v "$f" "$CORE_KEY" "$D" || die "cannot rewrite the $CORE_KEY block in $f"
+  set_dep_v "$f" "$key" "$D" "$CORE_KEY" || die "cannot rewrite the $key block in $f"
 done <<<"$(printf '%s\n%s\n' testdata/cue.mod/module.cue "$trees")"
 
 # dep_keys FILE: every dependency key in a cue.mod/module.cue.

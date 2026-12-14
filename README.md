@@ -22,7 +22,7 @@ The kernel does **not** own:
 
 The kernel accepts exactly four artifact types — every input ultimately resolves to one of them:
 
-| Artifact         | Schema definition (`opmodel.dev/core@v2`) | Go type              | Role                                                                                                                                   |
+| Artifact         | Schema definition (`opmodel.dev/core@v1`) | Go type              | Role                                                                                                                                   |
 | ---------------- | ----------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Module`         | `#Module`                                 | `*module.Module`     | Author-defined application blueprint (components, `#config` schema, `debugValues` field).                                              |
 | `ModuleInstance` | `#ModuleInstance`                         | `*module.Instance`   | Per-deployment instantiation of a `Module` with concrete user values.                                                                  |
@@ -82,7 +82,7 @@ The library follows SemVer 2.0.0. The public surface is everything under `opm/`.
 - **Go module SemVer** governs the Go types and function signatures consumed by downstream binaries. Before GA, a breaking Go API change is a `feat!` commit that advances the prerelease counter; from GA, a breaking change here is a major bump of the library.
 - **OPM schema versioning** governs the CUE shapes consumed at runtime — `#Module`, `#ModuleInstance`, `#Platform`, `#Component`, transformer contracts. The kernel MUST be able to load and render older schema versions seamlessly so that downstream implementations inherit multi-version support without per-implementation effort.
 
-The two tracks are independent. The kernel's schema loader pins an exact core release by default (`schema.DefaultSchemaModule`), and a bare major (`opmodel.dev/core@v2`) is opt-in; acquisition and `Render` resolve core through each artifact's own `cue.mod`. An additive shape change within an OPM schema major therefore needs no Go API change: artifacts take it up by re-pinning core, and `DefaultSchemaModule` moves separately, in the release cascade's `fix(deps)` PR, which re-verifies the render glue. A shape break in the schema is itself a coordinated library-breaking event.
+The two tracks are independent. The kernel's schema loader pins an exact core release by default (`schema.DefaultSchemaModule`), and a bare major (`opmodel.dev/core@v1`) is opt-in; acquisition and `Render` resolve core through each artifact's own `cue.mod`. An additive shape change within an OPM schema major therefore needs no Go API change: artifacts take it up by re-pinning core, and `DefaultSchemaModule` moves separately, in the release cascade's `fix(deps)` PR, which re-verifies the render glue. A shape break in the schema is itself a coordinated library-breaking event.
 
 ### Beta promise
 
@@ -130,7 +130,7 @@ task check
 
 - `CONSTITUTION.md` — design principles (kernel neutrality, type safety, separation of concerns, SemVer discipline, mergeable sections).
 - `openspec/config.yaml` — normative constitution source.
-- `opmodel.dev/core@v2` — current OPM schema, published as an OCI CUE module (sources live in the workspace `core/` repo).
+- `opmodel.dev/core@v1` — current OPM schema, published as an OCI CUE module (sources live in the workspace `core/` repo).
 - `docs/getting-started.md` — end-to-end embedding walkthrough.
 - `docs/design/` — CUE evaluator notes: the v0.17.x closedness regression and its canary, plus historical bug records whose code no longer exists.
 - The single-build render design is enhancement 0019, in the `enhancements` store.

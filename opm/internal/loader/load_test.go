@@ -379,11 +379,11 @@ func writePlatformModule(t *testing.T, registryBody, extra string) string {
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "cue.mod"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "cue.mod", "module.cue"), []byte(fmt.Sprintf(`module: "testing.opmodel.dev/loader-platform-test@v0"
 language: version: "v0.17.0"
-deps: "opmodel.dev/core@v2": v: %q
+deps: "opmodel.dev/core@v1": v: %q
 `, coreVersion)), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "platform.cue"), []byte(fmt.Sprintf(`package platform
 
-import c "opmodel.dev/core@v2"
+import c "opmodel.dev/core@v1"
 
 c.#Platform
 metadata: name: "gated"

@@ -6,7 +6,7 @@
 package instance
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	webapp "testing.opmodel.dev/library-render/web_app@v0"
 )
 

@@ -1,0 +1,9 @@
+=== RUN   TestProtoCase
+    zz_proto_cases_test.go:29: kernel default schema module: opmodel.dev/core@v1.2.0
+    zz_proto_cases_test.go:38: STEP acquire module: ok (web_app)
+    zz_proto_cases_test.go:44: STEP acquire platform: ok
+    zz_proto_cases_test.go:62: STEP synthesize instance: Kernel.SynthesizeInstance: instance synthesis: loading instance package from <scratch>/cases/d/web_app (./opm-synth-instance): import failed: <scratch>/cases/d/web_app/opm-synth-instance/instance.cue:4:2: cannot find package "opmodel.dev/core@v1": cannot find module providing package opmodel.dev/core@v1
+--- FAIL: TestProtoCase (0.27s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/kernel	0.280s
+FAIL

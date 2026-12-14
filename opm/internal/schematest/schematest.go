@@ -6,7 +6,7 @@
 // the real OCILoader code path; no test-only Loader exists in the
 // library. The workspace cache directory (library/.cue-cache/) is
 // gitignored. First test run on a fresh checkout fetches
-// opmodel.dev/core@v2 from CUE_REGISTRY (default schema.PublicRegistry →
+// opmodel.dev/core@v1 from CUE_REGISTRY (default schema.PublicRegistry →
 // GHCR); subsequent runs hit the workspace cache.
 //
 // # Two cache tiers

@@ -119,10 +119,10 @@ func writeParityCatalogDir(t *testing.T, coreVersion, body string) string {
 	dir := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "cue.mod"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "cue.mod", "module.cue"), fmt.Appendf(nil,
-		"module: %q\nlanguage: version: \"v0.17.0\"\ndeps: \"opmodel.dev/core@v2\": v: %q\n",
+		"module: %q\nlanguage: version: \"v0.17.0\"\ndeps: \"opmodel.dev/core@v1\": v: %q\n",
 		parityCatalogPath+"@"+modversion.Major(parityCatalogVer), coreVersion), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "catalog.cue"), fmt.Appendf(nil,
-		"package provider\n\nimport c \"opmodel.dev/core@v2\"\n\nc.#Catalog\n%s", body), 0o644))
+		"package provider\n\nimport c \"opmodel.dev/core@v1\"\n\nc.#Catalog\n%s", body), 0o644))
 	return dir
 }
 
@@ -166,8 +166,9 @@ func assertParity(t *testing.T, cat *catalog.Catalog) []string {
 }
 
 // catalog-acquisition spec, "Core's provider set and the fallback agree"
-// (ADR-012's parity test): for catalogs built against the core the library
-// pins, the decoded provides equals the fold.
+// (ADR-012's parity test) and "Core's provider set is read when the catalog
+// carries it": for catalogs built against the core the library pins, on
+// core major 1, the decoded provides equals the fold.
 func TestCatalog_Provides_ParityWithFold(t *testing.T) {
 	requireRegistry(t)
 	t.Setenv("CUE_REGISTRY", schema.PublicRegistry)
@@ -300,56 +301,4 @@ func isCatalogDir(t *testing.T, dir string, embeds *regexp.Regexp) bool {
 		}
 	}
 	return false
-}
-
-// catalog-acquisition spec, "A catalog built against an older core falls
-// back": a catalog committing to the core release before
-// schema.ProvidesSince carries no derived provides, and Provides answers it
-// through the fold. One it authors beside its embedded #Catalog, which an
-// older core admits, is not read.
-func TestCatalog_Provides_OldCatalogFallsBackToFold(t *testing.T) {
-	requireRegistry(t)
-	t.Setenv("CUE_REGISTRY", schema.PublicRegistry)
-	ctx := context.Background()
-
-	// The release before ProvidesSince; the literal is the point
-	// (.cascade-frozen).
-	const olderCore = "v2.0.0-beta.2"
-	cmp, err := modversion.Compare(olderCore, "v"+schema.ProvidesSince)
-	require.NoError(t, err)
-	require.Negative(t, cmp, "the fixture's core predates schema.ProvidesSince")
-
-	body := parityCatalogBody([]parityTransformer{{name: "schedule", demands: []parityDemand{
-		{arm: "requiredTraits", name: "backup", fulfilment: "provider"},
-		{arm: "requiredResources", name: "container", fulfilment: "catalog"},
-	}}})
-	want := []string{contractFQN("requiredTraits", "backup")}
-	k := kernel.New()
-
-	t.Run("an older catalog carries no provides", func(t *testing.T) {
-		cat, err := k.AcquireCatalogFromDir(ctx, writeParityCatalogDir(t, olderCore, body))
-		require.NoError(t, err)
-		assert.False(t, cat.Package.LookupPath(schema.CatalogProvides).Exists(), "core before ProvidesSince derives no provides")
-
-		got, err := cat.Provides()
-		require.NoError(t, err)
-		assert.Equal(t, want, got)
-		fold, err := catalog.ProvidesFold(cat)
-		require.NoError(t, err)
-		assert.Equal(t, fold, got)
-	})
-
-	t.Run("an authored provides on an older core is not read", func(t *testing.T) {
-		bogus := parityBasePath + "/traits/bogus@v1"
-		cat, err := k.AcquireCatalogFromDir(ctx, writeParityCatalogDir(t, olderCore, body+fmt.Sprintf("provides: [%q]\n", bogus)))
-		require.NoError(t, err)
-		var authored []string
-		require.NoError(t, cat.Package.LookupPath(schema.CatalogProvides).Decode(&authored),
-			"an embedding admits a field declared beside it")
-		assert.Equal(t, []string{bogus}, authored)
-
-		got, err := cat.Provides()
-		require.NoError(t, err)
-		assert.Equal(t, want, got, "the committed core pin decides, so the fold answers")
-	})
 }

@@ -631,15 +631,15 @@ The generated render module SHALL carry the switch (Requirement: A caller may sk
 
 #### Scenario: A current-core platform is not affected
 
-- **WHEN** a platform module pinning core `2.0.0-alpha.12` or later is rendered
+- **WHEN** a platform module pinning core `1.2.0` or later is rendered
 - **THEN** the core floor raises no error and the render proceeds to staging
 
 ### Requirement: A platform that predates the provider count is refused with PlatformCoreTooOldError
-When the platform's `#contracts` does not carry `providedBy` (the platform module pins a core release older than `2.0.0-alpha.12`, or carries no `#contracts` at all), `Render` SHALL return an error wrapping the typed `PlatformCoreTooOldError` that names the platform, the missing field and the first core release carrying it.
+When the platform's `#contracts` does not carry `providedBy` (the platform value was built against a schema that does not derive it, or carries no `#contracts` at all), `Render` SHALL return an error wrapping the typed `PlatformCoreTooOldError` that names the platform, the missing field and the first core release carrying it. On core major 1 that release is `1.2.0` (`schema.ProvidedBySince`).
 
 #### Scenario: An older core raises the typed error
 
-- **WHEN** the platform module pins a core release older than `2.0.0-alpha.12`
+- **WHEN** the platform's `#contracts` carries no `providedBy`
 - **THEN** `Render` SHALL return an error wrapping the typed `PlatformCoreTooOldError` that names the platform, the missing field and the first core release carrying it.
 
 ### Requirement: The refusal of a platform that predates the provider count stages nothing and does not fall back
@@ -647,8 +647,8 @@ The refusal with `PlatformCoreTooOldError` SHALL NOT be a `*RenderError`, SHALL 
 
 #### Scenario: An older-core platform is refused before staging
 
-- **WHEN** a platform module identical to a served fixture but pinning core `2.0.0-alpha.10` is acquired and rendered
-- **THEN** `Render` returns an error from which `errors.As` extracts a `PlatformCoreTooOldError` naming the platform, the field `providedBy` and the release `2.0.0-alpha.12`, the error is not a `*RenderError`, no result is returned, and no staging file is written
+- **WHEN** a platform built with `platform.NewPlatformFromValue` from a value whose `#contracts` carries no `providedBy`, with the `Source` of a served fixture, is rendered
+- **THEN** `Render` returns an error from which `errors.As` extracts a `PlatformCoreTooOldError` naming the platform, the field `providedBy` and the release `1.2.0`, the error is not a `*RenderError`, no result is returned, and no staging file is written
 
 ### Requirement: The check reads the recorded floor and not the platform's Package
 The check of the platform's core floor SHALL read the recorded floor through `CoreFloor()`, and on a platform the constructor built it SHALL NOT read the platform's `Package`; a platform the constructor did not build decodes `Package` once, on its first `CoreFloor()` or `Contracts()` call (`platform-artifact`, "CoreFloor returns nil when the recorded floor is met and otherwise the typed PlatformCoreTooOldError").
@@ -696,14 +696,6 @@ The glue SHALL emit the collision rows only when the platform value carries `col
 
 - **WHEN** the platform value carries `collisions`
 - **THEN** the glue emits the collision rows, and it emits none otherwise
-
-### Requirement: The glue emits no collision row when the platform carries no collision report
-The glue SHALL emit none otherwise (requirement "The glue emits collision rows only with a collision report"): every core release carrying `#contracts` without the report fails to evaluate a platform whose enabled entries share a key, so an absent report provably means no collision. Source: an open question of enhancement 0026 (the interim safety net ahead of that enhancement, in which a platform may admit several majors of one catalog and each resolution holds exactly one major per catalog).
-
-#### Scenario: A platform pinning a core without the report renders unchanged
-
-- **WHEN** the served healthy platform, re-pinned to core `2.0.0-alpha.12`, is rendered
-- **THEN** the render succeeds exactly as before this change, with no collision row and a routable diagnostic reading true
 
 ### Requirement: The kernel decodes the collision rows and refuses the render
 The kernel SHALL decode the collision rows onto the render diagnostics and SHALL refuse the render, through the fail-closed gate, with one typed collision cause carrying every row unchanged. Source: an open question of enhancement 0026 (the interim safety net ahead of that enhancement, in which a platform may admit several majors of one catalog and each resolution holds exactly one major per catalog), core change `fold-colliding-contract-keys`.

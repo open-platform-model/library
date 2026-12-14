@@ -8,7 +8,7 @@
 // collision and the render refuses the platform.
 package maj
 
-import c "opmodel.dev/core@v2"
+import c "opmodel.dev/core@v1"
 
 c.#Catalog
 

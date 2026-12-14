@@ -22,7 +22,8 @@ import (
 // TestDefaultCoreVersion_IsTheDefaultSchemaRelease pins the schema-dispatch
 // scenario "Served fixtures pin the default release": every render fixture
 // under testdata/render declares the release schema.DefaultSchemaModule pins
-// (registrytest.DefaultCoreVersion is derived from it) in its cue.mod. Those
+// (registrytest.DefaultCoreVersion is derived from it) in its cue.mod, under
+// the key of core major 1. Those
 // trees are pinned as text, so a default move re-pins them by hand or by the
 // cascade, and this walk is the guard on that re-pin. A fixture pinning
 // another core would be served against a default kernel that was never
@@ -30,7 +31,7 @@ import (
 // running ahead of the fixtures, so the reverse drift is asserted here.
 func TestDefaultCoreVersion_IsTheDefaultSchemaRelease(t *testing.T) {
 	root := filepath.Join(schematest.LibraryRoot(t), "testdata", "render")
-	coreDep := regexp.MustCompile(`(?s)"opmodel\.dev/core@v2":\s*\{\s*v:\s*"([^"]+)"`)
+	coreDep := regexp.MustCompile(`(?s)"opmodel\.dev/core@v1":\s*\{\s*v:\s*"([^"]+)"`)
 	var seen int
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -43,7 +44,7 @@ func TestDefaultCoreVersion_IsTheDefaultSchemaRelease(t *testing.T) {
 		src, err := os.ReadFile(path)
 		require.NoError(t, err)
 		m := coreDep.FindSubmatch(src)
-		require.NotNil(t, m, "%s declares no opmodel.dev/core@v2 dependency", path)
+		require.NotNil(t, m, "%s declares no opmodel.dev/core@v1 dependency", path)
 		rel, _ := filepath.Rel(root, path)
 		assert.Equal(t, schema.DefaultSchemaVersion(), string(m[1]),
 			"testdata/render/%s pins a core release the default kernel was not verified against", rel)

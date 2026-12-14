@@ -1,0 +1,9 @@
+=== RUN   TestProtoCase
+    zz_proto_cases_test.go:29: kernel default schema module: opmodel.dev/core@v2.0.0-beta.4
+    zz_proto_cases_test.go:38: STEP acquire module: ok (web_app)
+    zz_proto_cases_test.go:44: STEP acquire platform: ok
+    zz_proto_cases_test.go:64: STEP synthesize instance: ok (uuid bf5b9c54-bf4a-5cad-8cb7-77d4d526a16a)
+    zz_proto_cases_test.go:81: STEP render: ok, 5 objects, unmatched 0, unresolved 0
+--- PASS: TestProtoCase (0.45s)
+PASS
+ok  	github.com/open-platform-model/library/opm/kernel	0.464s

@@ -1,0 +1,66 @@
+--- FAIL: TestCatalog_Provides_ParityWithFold (2.17s)
+--- FAIL: TestCatalog_Provides_OldCatalogFallsBackToFold (0.05s)
+--- FAIL: TestCatalog_Provides_CorePinDecidesThePath (0.00s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/catalog	2.232s
+ok  	github.com/open-platform-model/library/opm/errors	0.503s
+--- FAIL: TestClosure_ClassifiesTheFetchFailure (0.00s)
+--- FAIL: TestClosure_TransitiveDependencyIsPinned (0.00s)
+--- FAIL: TestClosure_RootsParticipateInTheMaximum (0.00s)
+--- FAIL: TestClosure_UnpublishedBuildNamesPathAndVersion (0.00s)
+--- FAIL: TestClosure_EachVersionFetchedOnce (0.00s)
+--- FAIL: TestClosure_SkipsLocalReplacements (0.00s)
+--- FAIL: TestClosure_ContextCancellation (0.00s)
+--- FAIL: TestGenerate_TwoCatalogs (0.00s)
+--- FAIL: TestGenerate_Deterministic (0.00s)
+--- FAIL: TestGenerate_DisabledEntryIsKept (0.00s)
+--- FAIL: TestGenerate_StampsExpectedVersion (0.01s)
+--- FAIL: TestGenerate_StampsBareVersionForVPrefixedEntry (0.00s)
+--- FAIL: TestGenerate_EmptyRegistry (0.00s)
+--- FAIL: TestGenerate_ModulePathIsInput (0.00s)
+--- FAIL: TestGenerate_Refusals (0.00s)
+--- FAIL: TestGenerate_ExplicitCorePin (0.00s)
+--- FAIL: TestFiles_WriteTo (0.00s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/helper/platformmodule	1.942s
+ok  	github.com/open-platform-model/library/opm/internal/cueenv	0.151s
+ok  	github.com/open-platform-model/library/opm/internal/cueregression	0.009s
+ok  	github.com/open-platform-model/library/opm/internal/loader	2.088s
+ok  	github.com/open-platform-model/library/opm/internal/modversion	0.025s
+--- FAIL: TestDefaultCoreVersion_IsTheDefaultSchemaRelease (0.00s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/internal/registrytest	0.014s
+--- FAIL: TestStageBuild_LocalReplacementsResolveInOneBuild (0.02s)
+--- FAIL: TestStageBuild_LocalReplacementsServedFromMemory (0.01s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/internal/renderstage	2.450s
+ok  	github.com/open-platform-model/library/opm/internal/schematest	0.039s
+ok  	github.com/open-platform-model/library/opm/internal/sourcetree	0.045s
+ok  	github.com/open-platform-model/library/opm/internal/synth	2.003s
+ok  	github.com/open-platform-model/library/opm/internal/valuesfile	0.009s
+ok  	github.com/open-platform-model/library/opm/k8s/health	0.008s
+ok  	github.com/open-platform-model/library/opm/k8s/inventory	0.058s
+ok  	github.com/open-platform-model/library/opm/k8s/labels	0.040s
+ok  	github.com/open-platform-model/library/opm/k8s/lifecycle	0.021s
+ok  	github.com/open-platform-model/library/opm/k8s/object	0.016s
+ok  	github.com/open-platform-model/library/opm/k8s/ownership	0.006s
+--- FAIL: TestRender_OlderCoreWithoutCollisionReportRendersUnchanged (0.01s)
+--- FAIL: TestRender_HandBuiltOlderCoreCollidingPlatformNeverRenders (0.01s)
+--- FAIL: TestRender_OlderCorePlatformRefusedBeforeStaging (0.01s)
+--- FAIL: TestRender_UnnamedOlderCorePlatformSameMessageAsContracts (0.01s)
+--- FAIL: TestRender_OlderCorePlatformFloorMatchesCoreFloor (0.01s)
+--- FAIL: TestRender_WritesNoStagingFile (0.41s)
+--- FAIL: TestKernel_SynthesizeInstance_BareMajorKernelResolvesThroughCache (1.06s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/kernel	18.518s
+ok  	github.com/open-platform-model/library/opm/module	0.007s
+--- FAIL: TestContracts_UnlistedCatalogReadsEmpty (0.01s)
+--- FAIL: TestContracts_InventoryPredatingTheCollisionReportReadsEmpty (0.01s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/platform	1.535s
+--- FAIL: TestDefaultSchemaModule_PinsVerifiedRelease (0.00s)
+--- FAIL: TestDefaultSchemaVersion_IsTheDefaultModulesVersion (0.00s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/schema	4.604s
+FAIL
+exit 1

@@ -154,7 +154,7 @@ func TestRender_HappyOnDiskInputs(t *testing.T) {
 	// path is instance-only (the platform does not list it), so its row
 	// carries no platform version.
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.1.0", PlatformVersion: "v0.1.0"},
 		{Path: renderModPath + "@v0", ModuleVersion: "v0.1.0"},
 	}, res.Diagnostics.ResolvedVersions)
@@ -203,7 +203,7 @@ func TestRender_OverlayModeInstance(t *testing.T) {
 	// The instance's own dependency list (the module's tidied cue.mod)
 	// carries the catalog and the core pin; both are rows, neither is skew.
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.1.0", PlatformVersion: "v0.1.0"},
 	}, res.Diagnostics.ResolvedVersions)
 }
@@ -545,7 +545,7 @@ func TestRender_Skew_NewerModuleWarnsByDefault(t *testing.T) {
 	require.NoError(t, err, "warn-and-render is the default")
 	assertGateAgrees(t, built, false)
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.2.0", PlatformVersion: "v0.1.0", Newer: true},
 	}, res.Diagnostics.ResolvedVersions)
 	// The platform's bytes executed: every transformer FQN carries 0.1.0.
@@ -580,7 +580,7 @@ func TestRender_Skew_OlderModuleIsData(t *testing.T) {
 	require.NoError(t, err, "older-than-platform is not skew, even under the refuse policy")
 	assertGateAgrees(t, built, false)
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.1.0", PlatformVersion: "v0.2.0"},
 	}, res.Diagnostics.ResolvedVersions)
 	for _, p := range res.Diagnostics.Pairs {
@@ -955,7 +955,7 @@ func platformReplacingCatalog(t *testing.T, catDir string) string {
 	copyTree(t, renderFixtureDir(t, "platform"), dir)
 	writeFiles(t, dir, map[string]string{
 		"cue.mod/local-module.cue": `deps: {
-	"opmodel.dev/core@v2": {}
+	"opmodel.dev/core@v1": {}
 	"` + renderCatPath + `@v0": replaceWith: "` + catDir + `"
 }
 `,
@@ -975,14 +975,14 @@ func instanceImportingLib(t *testing.T, libDir string) string {
 		"cue.mod/module.cue": `module: "` + renderPrefix + `/instance@v0"
 language: version: "v0.17.0"
 deps: {
-	"opmodel.dev/core@v2": v: "` + registrytest.DefaultCoreVersion + `"
+	"opmodel.dev/core@v1": v: "` + registrytest.DefaultCoreVersion + `"
 	"` + libModulePath + `": {}
 	"` + renderCatPath + `@v0": v: "v0.1.0"
 	"` + renderModPath + `@v0": v: "v0.1.0"
 }
 `,
 		"cue.mod/local-module.cue": `deps: {
-	"opmodel.dev/core@v2": {}
+	"opmodel.dev/core@v1": {}
 	"` + libModulePath + `": replaceWith: "` + libDir + `"
 	"` + renderCatPath + `@v0": {}
 	"` + renderModPath + `@v0": {}
@@ -991,7 +991,7 @@ deps: {
 		"instance.cue": `package instance
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	lib "` + libModulePath + `"
 	webapp "` + renderModPath + `@v0"
 )
@@ -1061,7 +1061,7 @@ func TestRender_PlatformLocalReplacementRendersTheDirectory(t *testing.T) {
 	assert.Equal(t, []kernel.Replacement{{Path: renderCatPath + "@v0", Target: catDir, By: "platform"}}, res.Diagnostics.Replacements)
 	// The replaced path keeps its pinned versions on the resolved rows.
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.1.0", PlatformVersion: "v0.1.0"},
 		{Path: renderModPath + "@v0", ModuleVersion: "v0.1.0"},
 	}, res.Diagnostics.ResolvedVersions)
@@ -1099,7 +1099,7 @@ func instanceReplacingCatalog(t *testing.T, libDir, catDir string) string {
 	dir := instanceImportingLib(t, libDir)
 	writeFiles(t, dir, map[string]string{
 		"cue.mod/local-module.cue": `deps: {
-	"opmodel.dev/core@v2": {}
+	"opmodel.dev/core@v1": {}
 	"` + libModulePath + `": replaceWith: "` + libDir + `"
 	"` + renderCatPath + `@v0": replaceWith: "` + catDir + `"
 	"` + renderModPath + `@v0": {}
@@ -1128,7 +1128,7 @@ func TestRender_InstanceReplacementOnPlatformPathIsInert(t *testing.T) {
 	assert.Equal(t, []kernel.Replacement{{Path: libModulePath, Target: libDir, By: "instance"}}, res.Diagnostics.Replacements,
 		"no row names the platform-named path")
 	assert.Equal(t, []kernel.ResolvedVersion{
-		{Path: "opmodel.dev/core@v2", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
+		{Path: "opmodel.dev/core@v1", ModuleVersion: registrytest.DefaultCoreVersion, PlatformVersion: registrytest.DefaultCoreVersion},
 		{Path: renderCatPath + "@v0", ModuleVersion: "v0.1.0", PlatformVersion: "v0.1.0"},
 		{Path: renderModPath + "@v0", ModuleVersion: "v0.1.0"},
 	}, res.Diagnostics.ResolvedVersions)

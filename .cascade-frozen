@@ -4,23 +4,20 @@
 # the current core or the pinned catalog build are never literals here; they
 # read registrytest.DefaultCoreVersion or the parity module's cue.mod pin.
 frozen:
-  - path: opm/kernel/render_collision_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Re-pins a fixture copy to core v2.0.0-alpha.12, the release before the collision report, so the value is the point."
-  - path: opm/kernel/render_core_floor_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Re-pins fixture copies to core v2.0.0-alpha.10 and v2.0.0-alpha.12, just below and at the render floor."
-  - path: opm/platform/contracts_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Exercises the floor and pre-collision inventory semantics of cores v2.0.0-alpha.9 to v2.0.0-alpha.12."
   - path: opm/errors/coretooold_test.go
+    pins: ["opmodel.dev/core@v1"]
+    reason: "Asserts error text that names the older core release 1.1.0 beside the floor release."
+  - path: opm/errors/classify_cue_test.go
     pins: ["opmodel.dev/core@v2"]
-    reason: "Asserts error text that names the old cores v2.0.0-alpha.10 and v2.0.0-alpha.12."
+    reason: "Loads core v2.0.0 from unreachable or status-only registries and asserts the error text that names it; never resolved."
   - path: opm/helper/platformmodule/closure_test.go
-    pins: ["opmodel.dev/core@v2", "opmodel.dev/catalogs/opm@v4"]
+    pins: ["opmodel.dev/core@v1", "opmodel.dev/catalogs/opm@v4"]
     reason: "The literals are nodes of an in-memory fake module graph that is never resolved, not pins."
+  - path: opm/helper/platformmodule/closure_classify_test.go
+    pins: ["opmodel.dev/core@v1"]
+    reason: "A synthetic core release in a dependency and in the expected error text; never resolved."
   - path: opm/helper/platformmodule/generate_test.go
-    pins: ["opmodel.dev/core@v2", "opmodel.dev/catalogs/opm@v4"]
+    pins: ["opmodel.dev/core@v1", "opmodel.dev/catalogs/opm@v4"]
     reason: "Synthetic inputs to golden module-file generation and an explicit core pin, independent of the current pins."
   - path: opm/internal/renderstage/modfile_test.go
     pins: ["opmodel.dev/core@v2", "opmodel.dev/catalogs/opm@v4"]
@@ -31,18 +28,15 @@ frozen:
   - path: opm/catalog/requires_test.go
     pins: ["opmodel.dev/core@v2"]
     reason: "A synthetic test.example module file read from an overlay and never resolved."
-  - path: opm/internal/registrytest/registrytest_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Synthetic inputs to the Major parse table."
+  - path: opm/catalog/provides_test.go
+    pins: ["opmodel.dev/core@v1", "opmodel.dev/core@v2"]
+    reason: "Writes module files that pin core v1.1.0, the release before the provider set, and core v2.0.0-beta.2 on another major; never resolved."
   - path: opm/schema/loader_test.go
+    pins: ["opmodel.dev/core@v1", "opmodel.dev/core@v2"]
+    reason: "The PinnedVersion parse-table rows, the unreachable core v2.0.0 and the named release v1.0.0-alpha.1 are frozen; the default-pin assertions check shape and spell no release."
+  - path: opm/kernel/synth_test.go
     pins: ["opmodel.dev/core@v2"]
-    reason: "Only the PinnedVersion parse-table rows are frozen; the default-pin assertions check shape and spell no release."
+    reason: "A kernel whose loader pins core v2.0.0, a major the module does not hold; only the major is read and the release is never resolved."
   - path: opm/k8s/object/duplicates_test.go
     pins: ["opmodel.dev/catalogs/opm@v4"]
     reason: "A synthetic transformer id on an in-memory value, never resolved."
-  - path: opm/catalog/provides_parity_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Builds a catalog against core v2.0.0-beta.2, the release before #Catalog.provides, so the old core is the point."
-  - path: opm/catalog/provides_test.go
-    pins: ["opmodel.dev/core@v2"]
-    reason: "Writes a module file pinning core v2.0.0-beta.2, the release before #Catalog.provides, so the old core is the point; never resolved."

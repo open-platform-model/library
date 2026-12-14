@@ -234,12 +234,19 @@ func TestCatalog_Provides_DecodesCoreField(t *testing.T) {
 	})
 }
 
-// providerModFile is a catalog module file committing to core at version,
-// or to no core at all when version is empty.
+// providerModFile is a catalog module file committing to core at version on
+// the kernel's core major, or to no core at all when version is empty.
 func providerModFile(version string) string {
+	return providerModFileAt("opmodel.dev/core@v1", version)
+}
+
+// providerModFileAt is a catalog module file committing to core under the
+// major-qualified key at version, or to no core at all when version is
+// empty.
+func providerModFileAt(key, version string) string {
 	f := "module: \"test.example/catalogs/provider@v1\"\nlanguage: version: \"v0.17.0\"\n"
 	if version != "" {
-		f += "deps: \"opmodel.dev/core@v2\": v: \"" + version + "\"\n"
+		f += "deps: \"" + key + "\": v: \"" + version + "\"\n"
 	}
 	return f
 }
@@ -257,10 +264,14 @@ func withModFile(t *testing.T, body, modFile string) *catalog.Catalog {
 }
 
 // catalog-acquisition spec, "A catalog built against an older core falls
-// back": when the catalog carries a Source, its committed core pin decides
-// the path. An older core does not derive `provides`, so one authored beside
-// an embedded #Catalog is not read; from schema.ProvidesSince on the field
-// is. Offline: the values are literals, only the module file is on disk.
+// back", "Core's provider set is read when the catalog carries it" and "A
+// core pin on another major decides by presence": when the catalog carries a
+// Source, its committed pin of opmodel.dev/core@v1 decides the path. An
+// older core does not derive `provides`, so one authored beside an embedded
+// #Catalog is not read; from schema.ProvidesSince on the field is. A module
+// file whose only core pin is on another major decides by the presence of
+// the field. Offline: the values are literals, only the module file is on
+// disk, and no pin is resolved.
 func TestCatalog_Provides_CorePinDecidesThePath(t *testing.T) {
 	// The transformers provide backupTrait; the authored field says
 	// restoreTrait, so the answer names the path that ran.
@@ -268,9 +279,12 @@ func TestCatalog_Provides_CorePinDecidesThePath(t *testing.T) {
 provides: ["` + restoreTrait + `"]
 `)
 
-	// v2.0.0-beta.2 is the release before ProvidesSince; the literal is the
-	// point (.cascade-frozen).
-	const olderCore = "v2.0.0-beta.2"
+	// v1.1.0 is a core 1 release before ProvidesSince, and the other-major
+	// pin is a core 2 release that would read as older than the field on its
+	// own major; neither is resolved, the literals are the point
+	// (.cascade-frozen).
+	const olderCore = "v1.1.0"
+	const otherMajorCore = "v2.0.0-beta.2"
 
 	tests := []struct {
 		name    string
@@ -280,6 +294,7 @@ provides: ["` + restoreTrait + `"]
 		{name: "an older core pin runs the fallback even over an authored field", modFile: providerModFile(olderCore), want: []string{backupTrait}},
 		{name: "a core pin at ProvidesSince decodes the field", modFile: providerModFile("v" + schema.ProvidesSince), want: []string{restoreTrait}},
 		{name: "a module file with no core requirement decides by presence", modFile: providerModFile(""), want: []string{restoreTrait}},
+		{name: "a core pin only on another major decides by presence", modFile: providerModFileAt("opmodel.dev/core@v2", otherMajorCore), want: []string{restoreTrait}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

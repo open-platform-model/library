@@ -25,12 +25,12 @@ func (s errSource) ModFile(context.Context, module.Version) (*modfile.File, erro
 // module-file fetch failure inside its own wrap.
 func TestClosure_ClassifiesTheFetchFailure(t *testing.T) {
 	cause := ociregistry.NewHTTPError(errors.New("no such tag"), 404, nil, nil)
-	_, err := Closure(context.Background(), errSource{err: cause}, []Dep{{Path: CorePath, Version: "v2.0.0"}})
+	_, err := Closure(context.Background(), errSource{err: cause}, []Dep{{Path: CorePath, Version: "v1.0.0"}})
 	require.Error(t, err)
 	var fe *oerrors.FetchError
-	require.True(t, errors.As(err, &fe))
+	require.True(t, errors.As(err, &fe), "a *FetchError in %q", err)
 	assert.Equal(t, oerrors.FetchNotFound, fe.Kind)
 	assert.Equal(t, 404, fe.Status)
 	assert.NotErrorIs(t, err, oerrors.ErrTransient)
-	assert.Equal(t, "resolving dependency "+module.MustNewVersion(CorePath, "v2.0.0").String()+": "+cause.Error(), err.Error())
+	assert.Equal(t, "resolving dependency opmodel.dev/core@v1.0.0: "+cause.Error(), err.Error())
 }

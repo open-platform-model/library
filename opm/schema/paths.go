@@ -46,11 +46,11 @@ var (
 // #Platform.#contracts.providedBy, without the "v"
 // prefix: the oldest core a platform module may pin for Kernel.Render and
 // Platform.Contracts, named in their PlatformCoreTooOldError.
-const ProvidedBySince = "2.0.0-alpha.12"
+const ProvidedBySince = "1.2.0"
 
 // ProvidesSince is the first core release deriving #Catalog.provides
 // ([CatalogProvides]), without the "v" prefix. It decides which path
 // (*catalog.Catalog).Provides takes for a catalog whose committed core pin
 // is known, and tests use it. It is never a floor: a catalog built against
 // an older core is answered through the deprecated fold, not refused.
-const ProvidesSince = "2.0.0-beta.3"
+const ProvidesSince = "1.2.0"

@@ -121,11 +121,11 @@ func TestContracts_ZeroPlatform(t *testing.T) {
 	assert.Nil(t, inv)
 	var old *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(err, &old), "got: %v", err)
-	assert.Equal(t, oerrors.PlatformCoreTooOldError{Field: "#contracts", Since: "2.0.0-alpha.9", Require: "2.0.0-alpha.12"}, *old)
+	assert.Equal(t, oerrors.PlatformCoreTooOldError{Field: "#contracts", Since: "1.2.0", Require: "1.2.0"}, *old)
 
 	var floor *oerrors.PlatformCoreTooOldError
 	require.True(t, errors.As(plat.CoreFloor(), &floor))
-	assert.Equal(t, oerrors.PlatformCoreTooOldError{Field: "providedBy", Since: "2.0.0-alpha.12", Require: "2.0.0-alpha.12"}, *floor)
+	assert.Equal(t, oerrors.PlatformCoreTooOldError{Field: "providedBy", Since: "1.2.0", Require: "1.2.0"}, *floor)
 }
 
 // "A hand-built platform keeps its results": a struct literal over a valid

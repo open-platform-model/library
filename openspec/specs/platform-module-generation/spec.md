@@ -109,12 +109,12 @@ Entries and dependencies SHALL be emitted in sorted path order whatever order th
 - **THEN** it declares the caller's module path, the language version `v0.17.0`, and every dependency without a default-major marker
 
 ### Requirement: The generated module file pins core at the kernel's default schema module version and Roots derives that pin plus every entry's catalog
-The generated `cue.mod/module.cue` SHALL pin `opmodel.dev/core@v2` at the version carried by the kernel's default schema module identifier. The dependency roots `Roots` derives SHALL be that core pin plus every entry's catalog, disabled entries included, with bare SemVer canonicalised to the `v`-prefixed form `cue.mod` requires.
+The generated `cue.mod/module.cue` SHALL pin `opmodel.dev/core@v1` at the version carried by the kernel's default schema module identifier. The dependency roots `Roots` derives SHALL be that core pin plus every entry's catalog, disabled entries included, with bare SemVer canonicalised to the `v`-prefixed form `cue.mod` requires.
 
 #### Scenario: Default core pin
 
 - **WHEN** roots are derived from entries with `Roots`
-- **THEN** the roots contain `opmodel.dev/core@v2` at the version of `schema.DefaultSchemaModule` and one root per entry
+- **THEN** the roots contain `opmodel.dev/core@v1` at the version of `schema.DefaultSchemaModule` and one root per entry
 
 ### Requirement: Roots takes no option and a caller assembles another core pin directly
 `Roots` SHALL take no option: a caller that needs another core build assembles its `[]Dep` roots directly and hands them to `Closure` and `Generate`, which pin whatever they are given.

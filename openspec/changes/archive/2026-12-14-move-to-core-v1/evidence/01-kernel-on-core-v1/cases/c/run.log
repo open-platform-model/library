@@ -1,0 +1,10 @@
+=== RUN   TestProtoCase
+    zz_proto_cases_test.go:29: kernel default schema module: opmodel.dev/core@v1.2.0
+    zz_proto_cases_test.go:38: STEP acquire module: ok (web_app)
+    zz_proto_cases_test.go:44: STEP acquire platform: ok
+    zz_proto_cases_test.go:64: STEP synthesize instance: ok (uuid bf5b9c54-bf4a-5cad-8cb7-77d4d526a16a)
+    zz_proto_cases_test.go:68: STEP render: render refused: executing transforms: component "web", transformer "opmodel.dev/catalogs/opm/transformers/deployment-transformer@4.8.0": output is not concrete: rendered."web :: opmodel.dev/catalogs/opm/transformers/deployment-transformer@4.8.0".output.spec.template.spec.containers: error in call to list.Concat: non-concrete value _
+--- FAIL: TestProtoCase (0.63s)
+FAIL
+FAIL	github.com/open-platform-model/library/opm/kernel	0.649s
+FAIL

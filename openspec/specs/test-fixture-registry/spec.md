@@ -43,7 +43,7 @@ Tests that serve no fixture (schema cache tests, file-loader tests, synth unit t
 
 #### Scenario: Schema cache test
 
-- **WHEN** a test configures the environment with the shared-cache helper and loads `opmodel.dev/core@v2`
+- **WHEN** a test configures the environment with the shared-cache helper and loads `opmodel.dev/core@v1`
 - **THEN** it resolves from the shared workspace cache and no private cache is created
 
 ### Requirement: Every fixture registry the harness stands up gives the test a private CUE module cache directory

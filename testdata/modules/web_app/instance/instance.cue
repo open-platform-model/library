@@ -15,7 +15,7 @@
 package instance
 
 import (
-	c "opmodel.dev/core@v2"
+	c "opmodel.dev/core@v1"
 	webapp "testing.opmodel.dev/modules/web_app@v1"
 )
 

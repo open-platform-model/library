@@ -180,7 +180,7 @@ oracle.#Render & {
 func probeModuleFile(modPath, catPath, containerFQN, version string) string {
 	return fmt.Sprintf(`package probe_app
 
-import core "opmodel.dev/core@v2"
+import core "opmodel.dev/core@v1"
 
 core.#Module
 metadata: {
