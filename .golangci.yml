@@ -128,7 +128,10 @@ linters:
         # prefix is safe because the deny rules above still refuse
         # opm/internal and opm/helper, leaving the kernel's exported packages
         # and the tier's own siblings. Test files stay outside the list (they
-        # use testify) and are still covered by the deny rules.
+        # use testify) and are still covered by the deny rules. The CUE SDK is
+        # not in the list: the tier reads a rendered object from the JSON bytes
+        # of kernel.Compiled and holds no CUE value, so a non-test file under
+        # opm/k8s that imports cuelang.org/go is refused.
         k8s-tier-allow-list:
           list-mode: strict
           files:
@@ -136,11 +139,6 @@ linters:
             - "!**/*_test.go"
           allow:
             - $gostd
-            # depguard matches allow entries by prefix: the "$" form admits
-            # cuelang.org/go/cue alone and the "/" form its subpackages, so
-            # cuelang.org/go/cuego and other siblings stay refused.
-            - cuelang.org/go/cue$
-            - cuelang.org/go/cue/
             - k8s.io/apimachinery
             - github.com/open-platform-model/library/opm
         # The kernel imports no Kubernetes package (ADR-011, enhancement 0012). Only

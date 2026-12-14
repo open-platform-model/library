@@ -195,7 +195,8 @@ func failedPairs(built cue.Value, pairs []RenderPair) []RenderPair {
 // order. A pair whose output is an error carries its CUE cause and is
 // returned in failed, in pair order; a pair whose output is not concrete is
 // refused here at a path naming the pair. Output kind dispatch: a struct is
-// one object, a list is one object per item.
+// one object, a list is one object per item. Each object is exported to JSON
+// here, once, after the concreteness check; the CUE value is not kept.
 func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string) (compiled []*Compiled, failed []RenderPair, err error) {
 	failed = []RenderPair{}
 	rendered := built.LookupPath(pathRendered)
@@ -235,10 +236,18 @@ func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string
 	return compiled, failed, nil
 }
 
+// splitOutput turns the concrete output of one pair into its objects, each as
+// the JSON that CUE exports for it. An output that does not export fails as a
+// transform error of the pair whose cause starts with "exporting output to
+// JSON", and no object comes back.
 func splitOutput(out cue.Value, p RenderPair, instanceName string) ([]*Compiled, error) {
 	switch out.Kind() {
 	case cue.StructKind:
-		return []*Compiled{{Value: out, Instance: instanceName, Component: p.Component, Transformer: p.Transformer}}, nil
+		b, err := out.MarshalJSON()
+		if err != nil {
+			return nil, &oerrors.TransformError{Component: p.Component, Transformer: p.Transformer, Cause: fmt.Errorf("exporting output to JSON: %w", err)}
+		}
+		return []*Compiled{{JSON: b, Instance: instanceName, Component: p.Component, Transformer: p.Transformer}}, nil
 	case cue.ListKind:
 		iter, err := out.List()
 		if err != nil {
@@ -246,7 +255,11 @@ func splitOutput(out cue.Value, p RenderPair, instanceName string) ([]*Compiled,
 		}
 		var items []*Compiled
 		for iter.Next() {
-			items = append(items, &Compiled{Value: iter.Value(), Instance: instanceName, Component: p.Component, Transformer: p.Transformer})
+			b, err := iter.Value().MarshalJSON()
+			if err != nil {
+				return nil, &oerrors.TransformError{Component: p.Component, Transformer: p.Transformer, Cause: fmt.Errorf("exporting output to JSON: %w", err)}
+			}
+			items = append(items, &Compiled{JSON: b, Instance: instanceName, Component: p.Component, Transformer: p.Transformer})
 		}
 		return items, nil
 	default:

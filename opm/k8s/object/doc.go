@@ -4,19 +4,15 @@
 // a depguard rule in .golangci.yml keeps it that way, and a frontend that
 // applies to Kubernetes uses it instead of a copy of its own.
 //
-// [Resource] wraps one [kernel.Compiled]: the rendered CUE value with its
-// instance, component and transformer provenance, and best-effort accessors
-// for the fields Kubernetes addresses an object by. [NewResource] and
-// [Resources] build it from the kernel's output.
-//
-// A Resource holds its CUE value, and a CUE value pins the whole build it
-// came from (holder-bounded: it lives as long as the caller holds it). A
-// long-lived caller exports its Resources once and drops them; the library
-// never drops them for it.
-// [Export] is that one export: it exports each Resource from CUE exactly once
-// and hands back, index-aligned, the JSON bytes, the object decoded from those
-// same bytes and the provenance, so a digest, the apply objects and the
-// inventory entries all read one result and nothing exports twice.
+// A [kernel.Compiled] holds one rendered object as JSON bytes with its
+// instance, component and transformer provenance, and no CUE value: the kernel
+// exported the object once when it rendered, so a held result keeps no build
+// alive and the tier imports no CUE SDK.
+// [Export] takes the compiled objects of a render, [kernel.RenderResult]'s
+// Compiled, and hands back, index-aligned, the JSON bytes of each, the object
+// decoded from those same bytes and the provenance, so a digest, the apply
+// objects and the inventory entries all read one result and nothing exports
+// twice.
 //
 // [Weight] is the kind-class order every Kubernetes frontend applies by:
 // definitions before their users on apply, the reverse on delete (enhancement 0012).
@@ -34,10 +30,10 @@
 // never reads kind or metadata. Duplicates takes the render's compiled
 // objects and returns every identity two or more of them share, each row
 // naming the identity and every producing component and transformer in
-// render order. It reads exactly four fields off each value (apiVersion,
-// kind, metadata.namespace, metadata.name) and validates nothing else. A
-// value with no kind or no metadata.name is not a Kubernetes object: it is
-// skipped, never refused, because a frontend that requires manifests already
+// render order. It reads exactly four fields from the JSON of each object
+// (apiVersion, kind, metadata.namespace, metadata.name) and validates nothing
+// else. An object with no kind or no metadata.name, and JSON that is not an
+// object, is not a Kubernetes object: it is skipped, never refused, because a frontend that requires manifests already
 // fails at conversion with a better message. [DuplicateIdentitiesError] turns
 // the rows into the refusal itself, worded once so every runtime says the
 // same thing. A runtime calls it between render and apply, on the
@@ -47,5 +43,5 @@
 package object
 
 // Design records behind the package doc above, for maintainers: the
-// Kubernetes tier beside the kernel is ADR-011; the holder-bounded lifetime of
-// a CUE value is ADR-007.
+// Kubernetes tier beside the kernel is ADR-011; the lifetime of a render's
+// build is ADR-007.

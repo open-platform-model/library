@@ -25,8 +25,9 @@ const renderTag = "opm-render-v1\n"
 var errNotObject = errors.New("the JSON is not an object")
 
 // RenderDigest returns the render digest of objs, "sha256:" followed by 64
-// lowercase hex digits. It reads only each object's JSON, never a CUE value,
-// so a caller may drop its Resources after [object.Export] and digest later.
+// lowercase hex digits. It reads only each object's JSON, which the kernel
+// made when it rendered, so a caller may digest at any time after
+// [object.Export]: the bytes need no build.
 //
 // For each object it decodes the JSON again, keeping every number's literal,
 // sets the value of the labels.ManagedBy label to "" when metadata.labels
