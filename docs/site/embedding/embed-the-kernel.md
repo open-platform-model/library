@@ -39,11 +39,11 @@ Check against: library/opm/kernel/doc.go, library/docs/getting-started.md (Remov
 
 ## 7. Print the objects as YAML
 
-<!-- In main.go: for each c in res.Compiled, out, err := yaml.Encode(c.Value) from cuelang.org/go/encoding/yaml, printed with a --- separator between objects. Command: go run . Output to show: an excerpt of the Deployment (name demo-web, namespace default, replicas: 2, label app.kubernetes.io/managed-by: render-demo) and of the Service. Name the instance-prefixed name rule in one line with a link to the concept page "Identity and names". Verify: the rendered names and labels by running the program before quoting them. Check against: library/opm/kernel/render.go (Compiled.Value), core/src/transformer.cue (#TransformerContext controllerLabels), catalog_opm/docs/name-constraints.md -->
+<!-- In main.go: for each c in res.Compiled, decode c.JSON with encoding/json into a map and marshal it to YAML with a YAML library of the program's choice (no CUE SDK needed), printed with a --- separator between objects. Command: go run . Output to show: an excerpt of the Deployment (name demo-web, namespace default, replicas: 2, label app.kubernetes.io/managed-by: render-demo) and of the Service. Name the instance-prefixed name rule in one line with a link to the concept page "Identity and names". Verify: the rendered names and labels by running the program before quoting them. Check against: library/opm/kernel/render.go (Compiled.JSON), core/src/transformer.cue (#TransformerContext controllerLabels), catalog_opm/docs/name-constraints.md -->
 
 ## What you built
 
-<!-- Two or three sentences on the result: one Go program and one Kernel took a published module and a values file to Kubernetes objects in memory. Each Compiled value carries the instance, component and transformer that produced it; applying the objects, and wrapping them in platform-specific types, is the embedding program's job. -->
+<!-- Two or three sentences on the result: one Go program and one Kernel took a published module and a values file to Kubernetes objects in memory. Each Compiled value carries the instance, component and transformer that produced it; applying the objects, and reading them into platform-specific types, is the embedding program's job. -->
 
 ## Next steps
 

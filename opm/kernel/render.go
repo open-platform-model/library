@@ -80,15 +80,18 @@ type RenderInput struct {
 }
 
 // Compiled is the terminal output of an OPM render: [Kernel.Render] emits
-// *Compiled values carrying the rendered CUE value plus OPM provenance. It
-// carries no platform-native fields — keeping platform vocabulary out of the
-// kernel keeps it platform-neutral, and each consumer wraps *Compiled in its
-// own resource type. A Kubernetes consumer uses opm/k8s/object.Resource, the
-// Kubernetes tier's wrapper; the kernel never imports it.
+// *Compiled values carrying the rendered object as JSON plus OPM provenance.
+// It holds no CUE value, so a held Compiled keeps no build alive. It carries
+// no platform-native fields: keeping platform vocabulary out of the kernel
+// keeps it platform-neutral, and each consumer reads the JSON with the decoder
+// it has. A Kubernetes consumer passes the compiled objects to
+// opm/k8s/object.Export; the kernel never imports that package.
 type Compiled struct {
-	// Value is the CUE value produced by the transformer. Concrete and
-	// fully evaluated — safe to encode directly to YAML or JSON.
-	Value cue.Value
+	// JSON is the object as CUE exports it to JSON: the fields in the order
+	// the build emits them, each number in its literal form. The render makes
+	// the bytes once. They are read-only: do not change them, since other
+	// holders of the result may share the slice.
+	JSON []byte
 
 	// Instance is the name of the ModuleInstance that produced this resource.
 	Instance string
@@ -103,8 +106,9 @@ type Compiled struct {
 // RenderResult is the output of a successful [Kernel.Render].
 type RenderResult struct {
 	// Compiled is the rendered output, one entry per rendered object, in
-	// the build's deterministic pair order, each carrying instance,
-	// component and transformer provenance.
+	// the build's deterministic pair order, each carrying the object's JSON
+	// and its instance, component and transformer provenance. The result
+	// holds no CUE value; see [Compiled].
 	Compiled []*Compiled
 
 	// Diagnostics are the matching verdicts and version rows decoded from
@@ -314,7 +318,10 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // root, since the build would read it beneath the overlay.
 //
 // The Kernel holds no context of its own, and no built value survives the
-// call except the returned output; repeated renders share nothing. A render
+// call: the returned output holds no CUE value and each object is JSON bytes
+// (see [Compiled]). An output that passes the concreteness check and does not
+// export fails the render with a [*oerrors.TransformError] whose cause starts
+// with "exporting output to JSON". Repeated renders share nothing. A render
 // writes no staging file, success or failure: the generated module reaches
 // the build through the load overlay. The CUE module cache under
 // CUE_CACHE_DIR is filled when the build fetches a dependency, as for any

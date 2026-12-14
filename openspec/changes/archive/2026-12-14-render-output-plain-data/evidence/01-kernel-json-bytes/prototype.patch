@@ -1,0 +1,139 @@
+diff --git a/opm/k8s/object/convert.go b/opm/k8s/object/convert.go
+index 7a64577..9d1b24c 100644
+--- a/opm/k8s/object/convert.go
++++ b/opm/k8s/object/convert.go
+@@ -2,6 +2,8 @@ package object
+ 
+ import (
++	"bytes"
+ 	"encoding/json"
+ 	"fmt"
++	"os"
+ 
+ 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+@@ -19,4 +21,23 @@ func (r *Resource) MarshalJSON() ([]byte, error) {
+ 		return nil, fmt.Errorf("resource %s: marshal json: %w", r.String(), err)
+ 	}
++	// PROTOTYPE: compare today's export (b, made here, after Render returned)
++	// with the kernel's export (r.JSON, made inside Render), and hand out the
++	// kernel's bytes.
++	if r.JSON != nil {
++		verdict := "equal"
++		if !bytes.Equal(b, r.JSON) {
++			verdict = "DIFFERENT"
++		}
++		if path := os.Getenv("OPM_PROTO_LOG"); path != "" {
++			if f, ferr := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); ferr == nil {
++				fmt.Fprintf(f, "%s %s %d bytes\n", verdict, r.String(), len(b))
++				f.Close()
++			}
++		}
++		if verdict != "equal" {
++			panic("prototype: the kernel's JSON differs from the export for " + r.String())
++		}
++		return r.JSON, nil
++	}
+ 	return b, nil
+ }
+diff --git a/opm/k8s/object/resource.go b/opm/k8s/object/resource.go
+index cbef114..da141c3 100644
+--- a/opm/k8s/object/resource.go
++++ b/opm/k8s/object/resource.go
+@@ -26,4 +26,7 @@ type Resource struct {
+ 	Value cue.Value
+ 
++	// JSON is the kernel's one export. PROTOTYPE.
++	JSON []byte
++
+ 	// Instance is the name of the ModuleInstance that produced this object.
+ 	Instance string
+@@ -44,4 +47,5 @@ func NewResource(c *kernel.Compiled) *Resource {
+ 	return &Resource{
+ 		Value:       c.Value,
++		JSON:        c.JSON,
+ 		Instance:    c.Instance,
+ 		Component:   c.Component,
+diff --git a/opm/kernel/render.go b/opm/kernel/render.go
+index ee9ec3a..0fb7709 100644
+--- a/opm/kernel/render.go
++++ b/opm/kernel/render.go
+@@ -2,7 +2,9 @@ package kernel
+ 
+ import (
++	"bytes"
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"os"
+ 
+ 	"cuelang.org/go/cue"
+@@ -91,4 +93,8 @@ type Compiled struct {
+ 	Value cue.Value
+ 
++	// JSON is the rendered object as JSON, exported once by the kernel, with
++	// the field order that CUE emits. PROTOTYPE: beside Value, to compare.
++	JSON []byte
++
+ 	// Instance is the name of the ModuleInstance that produced this resource.
+ 	Instance string
+@@ -338,7 +344,34 @@ func (e *RenderError) Unwrap() error { return e.Err }
+ func (k *Kernel) Render(ctx context.Context, in RenderInput) (*RenderResult, error) {
+ 	_, res, err := k.render(ctx, in)
++	protoCompare(res)
+ 	return res, err
+ }
+ 
++// protoCompare is PROTOTYPE code: after the render has returned its result,
++// export each value again, as object.Export does today, and compare with the
++// bytes the kernel made at decode time.
++func protoCompare(res *RenderResult) {
++	path := os.Getenv("OPM_PROTO_LOG")
++	if res == nil {
++		return
++	}
++	for i, c := range res.Compiled {
++		b, err := c.Value.MarshalJSON()
++		verdict := "equal"
++		if err != nil || !bytes.Equal(b, c.JSON) {
++			verdict = "DIFFERENT"
++		}
++		if path != "" {
++			if f, ferr := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); ferr == nil {
++				fmt.Fprintf(f, "kernel %s object %d %s %s %d bytes\n", verdict, i, c.Component, c.Transformer, len(c.JSON))
++				f.Close()
++			}
++		}
++		if verdict != "equal" {
++			panic("prototype: kernel JSON differs")
++		}
++	}
++}
++
+ // render is Render with the built value exposed. The value is returned on
+ // every path that reached the build, refusal included, so a test can assert
+diff --git a/opm/kernel/render_decode.go b/opm/kernel/render_decode.go
+index 59ab449..bf3bfc5 100644
+--- a/opm/kernel/render_decode.go
++++ b/opm/kernel/render_decode.go
+@@ -239,5 +239,9 @@ func splitOutput(out cue.Value, p RenderPair, instanceName string) ([]*Compiled,
+ 	switch out.Kind() {
+ 	case cue.StructKind:
+-		return []*Compiled{{Value: out, Instance: instanceName, Component: p.Component, Transformer: p.Transformer}}, nil
++		b, err := out.MarshalJSON()
++		if err != nil {
++			return nil, &oerrors.TransformError{Component: p.Component, Transformer: p.Transformer, Cause: fmt.Errorf("exporting output to JSON: %w", err)}
++		}
++		return []*Compiled{{Value: out, JSON: b, Instance: instanceName, Component: p.Component, Transformer: p.Transformer}}, nil
+ 	case cue.ListKind:
+ 		iter, err := out.List()
+@@ -247,5 +251,9 @@ func splitOutput(out cue.Value, p RenderPair, instanceName string) ([]*Compiled,
+ 		var items []*Compiled
+ 		for iter.Next() {
+-			items = append(items, &Compiled{Value: iter.Value(), Instance: instanceName, Component: p.Component, Transformer: p.Transformer})
++			b, err := iter.Value().MarshalJSON()
++			if err != nil {
++				return nil, &oerrors.TransformError{Component: p.Component, Transformer: p.Transformer, Cause: fmt.Errorf("exporting output item to JSON: %w", err)}
++			}
++			items = append(items, &Compiled{Value: iter.Value(), JSON: b, Instance: instanceName, Component: p.Component, Transformer: p.Transformer})
+ 		}
+ 		return items, nil

@@ -34,7 +34,8 @@ No file under `opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/sc
 - **THEN** `task lint` fails naming the forbidden import
 
 ### Requirement: The Kubernetes tier imports no cluster client or controller framework
-Beyond the standard library and the CUE SDK that the kernel's output types carry, a file under `opm/k8s/` MAY import only the kernel's exported packages and `k8s.io/apimachinery`. No file under `opm/k8s/` SHALL import `k8s.io/client-go`, `sigs.k8s.io/controller-runtime`, any package under `github.com/fluxcd/` or any cluster client. Source: enhancement 0012 (the fenced Kubernetes tier).
+
+Beyond the standard library, a non-test file under `opm/k8s/` MAY import only the kernel's exported packages and `k8s.io/apimachinery`. No file under `opm/k8s/` SHALL import `k8s.io/client-go`, `sigs.k8s.io/controller-runtime`, any package under `github.com/fluxcd/` or any cluster client. Source: enhancement 0012 (the fenced Kubernetes tier).
 
 #### Scenario: Lint refuses a cluster client in the tier
 
@@ -313,11 +314,17 @@ The repository lint gate SHALL enforce the import denials of `opm/k8s/` (no `k8s
 - **THEN** `task lint` fails naming the forbidden import
 
 ### Requirement: Non-test files of the Kubernetes tier import from a strict allow list
-For non-test files under `opm/k8s/` the repository lint gate SHALL also enforce the allowed set as a strict allow list: the Go standard library, `cuelang.org/go/cue` and its subpackages (not sibling modules such as `cuelang.org/go/cuego`), `k8s.io/apimachinery` and the library's own `opm/` packages, so any other third-party import is refused without a reviewer having to notice it. Source: enhancement 0012 (the fenced Kubernetes tier).
+
+For non-test files under `opm/k8s/` the repository lint gate SHALL also enforce the allowed set as a strict allow list: the Go standard library, `k8s.io/apimachinery` and the library's own `opm/` packages, so any other third-party import is refused without a reviewer having to notice it. The CUE SDK is not in the list, because the tier reads a rendered object as JSON and holds no CUE value. Source: enhancement 0012 (the fenced Kubernetes tier).
 
 #### Scenario: Lint refuses a sibling CUE module in the tier
 
 - **WHEN** a change adds an import of `cuelang.org/go/cuego` to a non-test file under `opm/k8s/`
+- **THEN** `task lint` fails naming the import
+
+#### Scenario: Lint refuses the CUE SDK in the tier
+
+- **WHEN** a change adds an import of `cuelang.org/go/cue` to a non-test file under `opm/k8s/`
 - **THEN** `task lint` fails naming the import
 
 ### Requirement: One test file of the Kubernetes tier imports the deprecated objectset
@@ -464,53 +471,6 @@ No function in `opm/k8s/labels` SHALL set a label on an object. Labels on render
 
 - **WHEN** the functions of `opm/k8s/labels` are listed
 - **THEN** none sets a label on an object, and labels on rendered objects come from the CUE build at render
-
-### Requirement: A Resource carries a rendered object and its provenance
-The library SHALL provide, in `opm/k8s/object`, a `Resource` that carries a rendered object's CUE value and its instance, component and transformer provenance, together with constructors from the kernel's `*kernel.Compiled`. A nil `Compiled` SHALL yield no Resource. Source: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module").
-
-#### Scenario: A nil Compiled yields no Resource
-
-- **WHEN** a Resource is constructed from a nil `Compiled`
-- **THEN** no Resource is yielded
-
-### Requirement: A Resource exposes the object's fields and its JSON and unstructured forms
-`Resource` SHALL expose the object's kind, name, namespace, apiVersion, group-version-kind, labels and annotations, each empty or nil when absent rather than an error. It SHALL also expose its JSON form and its `*unstructured.Unstructured` form. Source: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module").
-
-#### Scenario: Accessors are best-effort
-
-- **WHEN** a Resource's value has no `metadata.namespace` and no `metadata.annotations`
-- **THEN** its namespace is the empty string and its annotations are nil, with no error
-
-### Requirement: One export returns each Resource's JSON, object and provenance
-The library SHALL provide an export of a list of Resources that exports each Resource's value from CUE once and returns, in input order, that JSON, the object decoded from those same bytes, and the provenance. Source: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module").
-
-#### Scenario: One export feeds every consumer of the object
-
-- **WHEN** a list of Resources built from compiled objects is exported
-- **THEN** each result's JSON equals that Resource's own JSON form, and each result's object equals what that JSON decodes to
-- **AND** each result carries its Resource's instance, component and transformer, in input order
-
-### Requirement: The export leaves the input Resources alone
-The export (Requirement: One export returns each Resource's JSON, object and provenance) SHALL NOT change or release the input Resources. A Resource keeps its whole CUE build alive; releasing it after export is the caller's responsibility.
-**Source**: enhancement 0012 ("The Kubernetes runtime surface homes in the library's Kubernetes tier (supersedes only the placement conclusion of the CLI inventory and handoff enhancement)" and "The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module").
-
-#### Scenario: The input survives the export
-
-- **WHEN** a list of Resources is exported
-- **THEN** the list and each Resource's value, instance, component and transformer are unchanged afterwards
-
-### Requirement: A failing export names the Resource, its position and the step
-A failure (Requirement: One export returns each Resource's JSON, object and provenance) SHALL name the failing Resource, its position, and whether the CUE export or the JSON decode failed. A value that exports to JSON that is not an object, `null` included, SHALL fail as a decode failure, so every exported object carries a non-nil object map. Source: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module").
-
-#### Scenario: A failing export names the resource and the step
-
-- **WHEN** one Resource in the list carries a CUE value that cannot be exported to JSON
-- **THEN** the export fails with an error naming that Resource and its position and reporting that the CUE export failed
-
-#### Scenario: A value that is not an object fails at the decode
-
-- **WHEN** one Resource in the list carries a concrete value that exports as a JSON list, a JSON string or `null`
-- **THEN** the export fails with an error naming that Resource and its position and reporting that the JSON decode failed
 
 ### Requirement: The weight table agrees with the staged apply order of Flux
 The weight table SHALL agree with the staged apply order of Flux's `ssa` package at the version the controller pins (v0.77.0), so that an engine applying through Flux only refines it. Source: enhancement 0012 ("Ordering is kind-class order in the Kubernetes tier; no module-internal ordering is planned, and cross-module order belongs to a future Bundle").
@@ -1544,3 +1504,41 @@ Outside the inventory, the adopt annotation on the live object naming the applyi
 
 - **WHEN** an object outside the inventory is refused on apply, or skipped as `not-opm-managed` on delete
 - **THEN** only an adopt annotation naming the applying instance lifts the apply refusal, and nothing lifts the `not-opm-managed` skip
+
+### Requirement: One export returns each rendered object's JSON, decoded object and provenance
+
+The library SHALL provide, in `opm/k8s/object`, an export of a render's compiled objects that returns for each one, in input order, its JSON as the kernel made it, the object decoded from those same bytes, and its instance, component and transformer. The export SHALL read no CUE value and SHALL export nothing from CUE again. Source: enhancement 0012 (the fenced Kubernetes tier).
+
+#### Scenario: One export feeds every consumer of the object
+
+- **WHEN** a list of compiled objects is exported
+- **THEN** each result's JSON equals the `JSON` of its compiled object byte for byte, and each result's object equals what that JSON decodes to
+- **AND** each result carries the instance, component and transformer of its compiled object, in input order
+
+### Requirement: The export leaves its input alone
+
+The export (Requirement: One export returns each rendered object's JSON, decoded object and provenance) SHALL NOT change its input. A result MAY share the bytes of its compiled object.
+
+#### Scenario: The input survives the export
+
+- **WHEN** a list of compiled objects is exported
+- **THEN** the list and the JSON, instance, component and transformer of each compiled object are unchanged afterwards
+
+### Requirement: A failing export names the position and the pair of the object
+
+A failure (Requirement: One export returns each rendered object's JSON, decoded object and provenance) SHALL name the position of the failing object in the input and the component and the transformer that rendered it. Bytes that are not JSON, and JSON that is not an object (`null`, a list or a string), SHALL fail, so every exported object carries a non-nil object map. A nil entry SHALL fail and SHALL NOT panic. The export SHALL stop at the first failure and return no result.
+
+#### Scenario: A value that is not an object fails the export
+
+- **WHEN** one compiled object in the list holds JSON that is a list, a string or `null`
+- **THEN** the export fails with an error that names its position, its component and its transformer, and returns no result
+
+#### Scenario: Bytes that are not JSON fail the export
+
+- **WHEN** one compiled object in the list holds bytes that do not parse as JSON
+- **THEN** the export fails with an error that names its position, its component and its transformer
+
+#### Scenario: A nil entry fails the export
+
+- **WHEN** one entry of the list is nil
+- **THEN** the export fails with an error that names its position, and does not panic

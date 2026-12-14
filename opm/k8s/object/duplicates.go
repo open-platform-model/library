@@ -1,10 +1,9 @@
 package object
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
-
-	"cuelang.org/go/cue"
 
 	"github.com/open-platform-model/library/opm/kernel"
 )
@@ -62,8 +61,10 @@ type Duplicate struct {
 // does not distinguish them, because the API server serves one object under
 // every version of its group. A value carrying no kind or no metadata.name
 // is not a Kubernetes object and is skipped; nothing else about the objects
-// is validated. A render whose objects all have distinct identities returns
-// no rows.
+// is validated. The identity is read from each object's JSON: an entry whose
+// JSON is not an object or does not parse is skipped too, and a field of
+// another type than a string reads as empty. A render whose objects all have
+// distinct identities returns no rows.
 func Duplicates(compiled []*kernel.Compiled) []Duplicate {
 	order := make([]key, 0, len(compiled))
 	first := make(map[key]Identity, len(compiled))
@@ -73,7 +74,7 @@ func Duplicates(compiled []*kernel.Compiled) []Duplicate {
 		if c == nil {
 			continue
 		}
-		id, ok := identityOf(c.Value)
+		id, ok := identityOf(c.JSON)
 		if !ok {
 			continue
 		}
@@ -121,15 +122,25 @@ func groupOf(apiVersion string) string {
 	return group
 }
 
-// identityOf reads the four identity fields off a rendered value. A field
-// that is absent or not a string is left empty; a value with no kind or no
-// metadata.name is not an object, and ok is false.
-func identityOf(v cue.Value) (Identity, bool) {
+// identityOf reads the four identity fields from the JSON of a rendered
+// object. A field that is absent or not a string is left empty; JSON that does
+// not parse or is not an object, and an object with no kind or no
+// metadata.name, is not a Kubernetes object, and ok is false.
+func identityOf(raw []byte) (Identity, bool) {
+	var obj struct {
+		APIVersion any `json:"apiVersion"`
+		Kind       any `json:"kind"`
+		Metadata   any `json:"metadata"`
+	}
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return Identity{}, false
+	}
+	meta, _ := obj.Metadata.(map[string]any)
 	id := Identity{
-		APIVersion: stringAt(v, "apiVersion"),
-		Kind:       stringAt(v, "kind"),
-		Namespace:  stringAt(v, "metadata", "namespace"),
-		Name:       stringAt(v, "metadata", "name"),
+		APIVersion: asString(obj.APIVersion),
+		Kind:       asString(obj.Kind),
+		Namespace:  asString(meta["namespace"]),
+		Name:       asString(meta["name"]),
 	}
 	if id.Kind == "" || id.Name == "" {
 		return Identity{}, false
@@ -137,15 +148,9 @@ func identityOf(v cue.Value) (Identity, bool) {
 	return id, true
 }
 
-func stringAt(v cue.Value, selectors ...string) string {
-	path := make([]cue.Selector, len(selectors))
-	for i, s := range selectors {
-		path[i] = cue.Str(s)
-	}
-	s, err := v.LookupPath(cue.MakePath(path...)).String()
-	if err != nil {
-		return ""
-	}
+// asString returns v when it is a string and "" for any other type.
+func asString(v any) string {
+	s, _ := v.(string)
 	return s
 }
 

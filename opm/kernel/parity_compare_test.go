@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/require"
 )
 
@@ -55,9 +56,10 @@ type parityCase struct {
 
 // parityRender is what one renderer produced for one case's pair: either a
 // list of rendered objects (one per output element, as Render splits a list
-// output) or an error.
+// output) or an error. Each object is its JSON export: the kernel's
+// Compiled.JSON, and the ordered export of the oracle's value.
 type parityRender struct {
-	Objects []cue.Value
+	Objects [][]byte
 	Err     error
 }
 
@@ -75,8 +77,13 @@ func encodeOrdered(v cue.Value) (string, error) {
 // value), or "" when they encode identically. Field order is part of the
 // comparison: {a:1,b:2} and {b:2,a:1} differ at ".b" (the first label position
 // where the two structs disagree).
-func firstDiffPath(a, b cue.Value) string {
-	return diffAt("", a, b)
+func firstDiffPath(a, b []byte) string {
+	ctx := cuecontext.New()
+	va, vb := ctx.CompileBytes(a), ctx.CompileBytes(b)
+	if va.Err() != nil || vb.Err() != nil {
+		return "."
+	}
+	return diffAt("", va, vb)
 }
 
 func diffAt(path string, a, b cue.Value) string {
@@ -148,19 +155,12 @@ func orRoot(path string) string {
 // oracle's, order-sensitively, and returns a description of the first
 // divergence or "" when they agree. Objects are compared positionally, as
 // the list output of a transformer is positional.
-func compareRendered(kernel, oracle []cue.Value) string {
+func compareRendered(kernel, oracle [][]byte) string {
 	if len(kernel) != len(oracle) {
 		return fmt.Sprintf("object count: kernel rendered %d, oracle rendered %d", len(kernel), len(oracle))
 	}
 	for i := range kernel {
-		ek, err := encodeOrdered(kernel[i])
-		if err != nil {
-			return fmt.Sprintf("object[%d]: kernel value does not encode: %v", i, err)
-		}
-		eo, err := encodeOrdered(oracle[i])
-		if err != nil {
-			return fmt.Sprintf("object[%d]: oracle value does not encode: %v", i, err)
-		}
+		ek, eo := string(kernel[i]), string(oracle[i])
 		if ek != eo {
 			class := "values differ beyond ordering"
 			switch {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -164,7 +165,9 @@ oracle.#Render & {
 	oracleOut := oracleRender(oracle, pair)
 	require.NoError(t, oracleOut.Err)
 	require.Len(t, oracleOut.Objects, 1)
-	got, err := oracleOut.Objects[0].LookupPath(cue.ParsePath(probe.field)).String()
+	oracleObject := cuecontext.New().CompileBytes(oracleOut.Objects[0])
+	require.NoError(t, oracleObject.Err(), "the oracle's JSON compiles")
+	got, err := oracleObject.LookupPath(cue.ParsePath(probe.field)).String()
 	require.NoError(t, err, "oracle must render %s concretely", probe.field)
 	assert.Equal(t, probe.want, got)
 

@@ -311,12 +311,18 @@ On a passing gate, `Render` SHALL decode `rendered` into `[]*kernel.Compiled`, e
 - **THEN** every returned `*kernel.Compiled` names its instance, component and transformer FQN
 
 ### Requirement: Compiled is declared in opm/kernel only
-`Compiled` SHALL be declared in `opm/kernel`, beside the verb that produces it, with exactly the fields `Value cue.Value`, `Instance`, `Component` and `Transformer`; no other package under `opm/` SHALL declare a compiled-output type.
+
+`Compiled` SHALL be declared in `opm/kernel`, beside the verb that produces it, with exactly the fields `JSON []byte`, `Instance`, `Component` and `Transformer`; no other package under `opm/` SHALL declare a compiled-output type.
 
 #### Scenario: One compiled-output type
 
 - **WHEN** a consumer inspects the packages under `opm/`
 - **THEN** `Compiled` is declared in `opm/kernel` only and no `opm/core` package exists
+
+#### Scenario: Compiled holds four fields
+
+- **WHEN** the fields of `Compiled` are listed
+- **THEN** they are `JSON` of type `[]byte` and the strings `Instance`, `Component` and `Transformer`, and no other field
 
 ### Requirement: The kernel validates per-pair output concreteness itself
 The kernel SHALL validate per-pair output concreteness itself: an incomplete (non-error) pair output SHALL fail the render at a path naming the pair.
@@ -839,7 +845,8 @@ Computing the instance's contract demand SHALL fail closed. A component's `#reso
 - **THEN** `Render` returns an error and no result, and does not report the component as one with no demand
 
 ### Requirement: Each render creates a fresh context, evaluates once and shares no built value
-`Render` SHALL create a fresh `cue.Context` for the render, evaluate the staged render module exactly once with it, and release its own references to it when `Render` returns; a `*kernel.Compiled` the caller holds keeps that build alive until the caller releases it. No built value SHALL be shared between renders, and the render SHALL NOT use any long-lived context.
+
+`Render` SHALL create a fresh `cue.Context` for the render, evaluate the staged render module exactly once with it, and release its own references to it when `Render` returns; the returned result holds no reference to that build. No built value SHALL be shared between renders, and the render SHALL NOT use any long-lived context.
 
 #### Scenario: Repeated renders share nothing
 
@@ -899,3 +906,40 @@ A test that asserts that `Kernel.Render` writes no staging file SHALL point the 
 
 - **WHEN** a change to `Kernel.Render` writes a file or directory under the process temp directory
 - **THEN** the test covering that path fails, naming what it found under its private root
+
+### Requirement: Each rendered object is its JSON export
+
+`Render` SHALL return each rendered object as the JSON that CUE exports for it, in `Compiled.JSON`: one object for a struct output and one for each item of a list output, in list order. The JSON SHALL keep the order of the fields as the build emits them and the literal form of each number. `Render` SHALL make the JSON before it returns.
+
+#### Scenario: A rendered object carries its JSON
+
+- **WHEN** a render of one struct output and one list output of two items succeeds
+- **THEN** the result holds three objects, and the `JSON` of each is the JSON export of its object
+
+#### Scenario: The JSON keeps the field order of the build
+
+- **WHEN** an output emits the field `b` before the field `a`
+- **THEN** the JSON of the object holds `b` before `a`
+
+#### Scenario: A number keeps its literal form
+
+- **WHEN** an output holds the float `1.0` and an integer of 30 digits
+- **THEN** the JSON holds `1.0` and all 30 digits
+
+### Requirement: An output that does not export fails the render
+
+When the output of a matched pair passes the concreteness check and CUE cannot export it to JSON, `Render` SHALL fail with a transform error that names the component and the transformer of the pair, and SHALL return no object.
+
+#### Scenario: A failed export names its pair
+
+- **WHEN** the decode of a render meets an output that CUE cannot export to JSON
+- **THEN** the render fails with a transform error that names the component and the transformer of the pair, and its cause says that the export to JSON failed
+
+### Requirement: The result of a render holds no CUE value
+
+No type that a caller can reach from the result of `Render` (`RenderResult`, its diagnostics and each `Compiled`) SHALL be a type of the CUE SDK, so a held result keeps no CUE build alive.
+
+#### Scenario: The result reaches no CUE type
+
+- **WHEN** the fields of `RenderResult` are walked through each struct, pointer, slice and map
+- **THEN** no field has a type that the CUE SDK declares

@@ -1,0 +1,3 @@
+baseline  d0cfccde45e6b2eb735e105dd12874f6a4da7b9b41c23efb5cb5e9b0f5f647f8  install manifest, library v1.0.0-beta.11
+prototype d0cfccde45e6b2eb735e105dd12874f6a4da7b9b41c23efb5cb5e9b0f5f647f8  install manifest, patched library
+objects in each manifest: 22

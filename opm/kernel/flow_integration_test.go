@@ -256,23 +256,19 @@ func skipUnlessRegistry(t *testing.T) {
 // applyIdentity is the API group, kind, namespace and name of one rendered
 // object, the fields a Kubernetes apply identifies it by, read where
 // opm/k8s/object reads them: apiVersion, kind, metadata.namespace and
-// metadata.name of Compiled.Value. Kind and name must be present and
-// concrete; apiVersion and namespace may be absent (the core group, a
+// metadata.name of the JSON of Compiled. Kind and name must be present
+// strings; apiVersion and namespace may be absent (the core group, a
 // cluster-scoped object).
 func applyIdentity(t *testing.T, c *kernel.Compiled) string {
 	t.Helper()
 	must := func(path string) string {
-		s, err := c.Value.LookupPath(cue.ParsePath(path)).String()
-		require.NoError(t, err, "rendered object of component %q: %s", c.Component, path)
-		return s
+		return mustCompiledString(t, c, strings.Split(path, ".")...)
 	}
 	optional := func(path string) string {
-		v := c.Value.LookupPath(cue.ParsePath(path))
-		if !v.Exists() {
+		s, err := compiledString(c, strings.Split(path, ".")...)
+		if err != nil {
 			return ""
 		}
-		s, err := v.String()
-		require.NoError(t, err, "rendered object of component %q: %s", c.Component, path)
 		return s
 	}
 	group, _, found := strings.Cut(optional("apiVersion"), "/")

@@ -2,7 +2,7 @@
 
 This guide walks through embedding the OPM kernel in a Go program: loading a Module, validating user values against its `#config` schema, acquiring an instance and a platform module, and rendering the instance down to `*kernel.Compiled` values.
 
-The recommended entry point is the `kernel.Kernel` struct, which owns the schema cache used by every operation and no build context: every operation creates its own `cue.Context`, builds in it, and drops it when the call returns, so an artifact you hold pins the context that built it and the Kernel retains nothing (ADR-005, ADR-007). **A single Kernel is safe for concurrent use across its method calls**; construct one per process and share it between goroutines, with nothing else shared.
+The recommended entry point is the `kernel.Kernel` struct, which owns the schema cache used by every operation and no build context: every operation creates its own `cue.Context`, builds in it, and drops it when the call returns, so an artifact you hold pins the context that built it, what a rendered `*kernel.Compiled` holds is stated in the [`opm/kernel` package documentation](../opm/kernel/doc.go), and the Kernel retains nothing (ADR-005, ADR-007). **A single Kernel is safe for concurrent use across its method calls**; construct one per process and share it between goroutines, with nothing else shared.
 
 ## Prerequisites
 
@@ -209,6 +209,7 @@ Each `#registry` entry stamps the subscription's version as its expected `versio
 
 ```go
 import (
+    "encoding/json"
     "errors"
 
     oerrors "github.com/open-platform-model/library/opm/errors"
@@ -249,11 +250,16 @@ for _, r := range result.Diagnostics.ResolvedVersions {
     }
 }
 for _, r := range result.Compiled {
-    // r.Value is concrete, fully evaluated CUE — encode to YAML/JSON
+    // Decode r.JSON with a JSON decoder, or marshal it to YAML.
+    var obj map[string]any
+    if err := json.Unmarshal(r.JSON, &obj); err != nil {
+        return err
+    }
+    _ = obj // one rendered object
 }
 ```
 
-Each `*kernel.Compiled` carries Instance / Component / Transformer FQN provenance. Platform identity for compiled output is the frontend's concern — each consumer wraps `Compiled` in its own platform-specific resource type.
+Each `*kernel.Compiled` carries Instance / Component / Transformer FQN provenance and the object in `JSON`; the `Compiled` doc comment and the [`opm/kernel` package documentation](../opm/kernel/doc.go) state the contract. Platform identity for compiled output is the frontend's concern: a Kubernetes frontend passes `result.Compiled` to `object.Export` (package `opm/k8s/object`), and any other frontend reads `Compiled.JSON` with the decoder it has.
 
 ### Dry run
 

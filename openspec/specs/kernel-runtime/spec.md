@@ -90,11 +90,11 @@ Each runtime contract of the library SHALL be stated in the doc comment of the p
 #### Scenario: A walkthrough decision resolves through ADR-013
 
 - **WHEN** a developer collects every id cited as `ADR-013, decision <id>` or `ADR-013, decisions <id> and <id>` in the committed files outside `openspec/changes/`
-- **THEN** each id has exactly one row in `adr/013-kernel-plan-walkthrough-decisions.md`, and that row has a non-empty Landed cell
+- **THEN** `adr/013-kernel-plan-walkthrough-decisions.md` names `references/walkthrough-decisions.md` as the log of those decisions, each id has exactly one row in that log, and that row has a non-empty Landed cell
 
 #### Scenario: No walkthrough id without ADR-013
 
-- **WHEN** a developer runs `git grep -nE "[Oo]wner('s)? (walkthrough )?([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b|walkthrough ([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b|(walkthrough|checklist) items? [a-j][1-5]\b|(beta\.1|kernel[ -]plan) walkthrough|owner decision 2026-10-0[23]|[Oo]wner('s)?,? [a-j][1-5]\b|(walkthrough|kernel[ -]plan),? \(?[a-j][1-5]\b" -- . ':!openspec/changes' ':!adr/013-*'` and `git grep -nE "\b([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b" -- . ':!openspec/changes' ':!adr/013-*' | sed -E 's/ADR-013, decisions? [a-j][1-5]((, | and )[a-j][1-5])*//g' | grep -E "\b([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b"`
+- **WHEN** a developer runs `git grep -nE "[Oo]wner('s)? (walkthrough )?([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b|walkthrough ([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b|(walkthrough|checklist) items? [a-j][1-5]\b|(beta\.1|kernel[ -]plan) walkthrough|owner decision 2026-10-0[23]|[Oo]wner('s)?,? [a-j][1-5]\b|(walkthrough|kernel[ -]plan),? \(?[a-j][1-5]\b" -- . ':!openspec/changes' ':!adr/013-*' ':!references/walkthrough-decisions.md'` and `git grep -nE "\b([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b" -- . ':!openspec/changes' ':!adr/013-*' ':!references/walkthrough-decisions.md' | sed -E 's/ADR-013, decisions? [a-j][1-5]((, | and )[a-j][1-5])*//g' | grep -E "\b([Dd]ecisions?|[Tt]asks?|[Ii]tems?) [a-j][1-5]\b"`
 - **THEN** both print nothing
 
 ### Requirement: Instance verbs refuse an unset required config value
@@ -233,15 +233,17 @@ No kernel method SHALL take a `cue.Value` from the caller as a values input (the
 - **THEN** the render produces the same objects as the same sequence on one Kernel
 
 ### Requirement: A returned value keeps its operation's context alive as long as the caller holds it
-The operation and its `cue.Context` are those of requirement "Goroutine Safety Contract". A value the operation returns (an artifact's `Package`, a `*kernel.Compiled`) SHALL keep that context alive for as long as the caller holds it, and no longer: the context's lifetime is bounded by its holder (ADR-007).
+
+The operation and its `cue.Context` are those of requirement "Goroutine Safety Contract". An artifact's `Package` that an operation returns SHALL keep that context alive for as long as the caller holds it, and no longer: the context's lifetime is bounded by its holder (ADR-007). The result of `Render` holds no CUE value and SHALL keep no context alive.
 
 #### Scenario: A held value keeps its context alive
 
-- **WHEN** a caller holds an artifact's `Package` or a `*kernel.Compiled`
+- **WHEN** a caller holds an artifact's `Package`
 - **THEN** the value keeps the context of its operation alive for as long as the caller holds it, and no longer
 
 ### Requirement: Kernel.Render shares nothing between renders
-`Kernel.Render` SHALL share nothing between renders: each render is its own CUE build in a fresh `cue.Context` whose references the kernel drops when `Render` returns, and no built value is retained by the kernel. A `*kernel.Compiled` the caller holds keeps its render's build alive until the caller releases it.
+
+`Kernel.Render` SHALL share nothing between renders: each render is its own CUE build in a fresh `cue.Context` whose references the kernel drops when `Render` returns, and no built value is retained by the kernel. A `*kernel.Compiled` holds JSON bytes and no reference to its render's build, so the build can be collected when `Render` returns.
 
 #### Scenario: A render shares nothing with another render
 
@@ -557,29 +559,22 @@ The kernel SHALL NOT accept `[]cue.Value` or a bare `cue.Value` as a values argu
 - **AND** values reach an instance only through the variadic sources of `AcquireInstanceFromDir` or `InstanceInput.Values` on `SynthesizeInstance`
 
 ### Requirement: The kernel retains no built value between calls
-The kernel SHALL retain no built value between calls. Each `*kernel.Compiled` that `Render` returns carries a `cue.Value` into that render's build, so a caller that holds one keeps the build alive until it releases it; retention is bounded by what the caller holds, the rule ADR-007 states for an acquired artifact's `Package`.
+
+The kernel SHALL retain no built value between calls. A `*kernel.Compiled` that `Render` returns holds JSON bytes and no `cue.Value`, so a caller that holds one keeps no build alive. For an acquired artifact, retention is bounded by what the caller holds: its `Package` keeps its build alive until the caller releases it (ADR-007).
 
 #### Scenario: The kernel retains no built value
 
 - **WHEN** a caller renders and holds the returned `*kernel.Compiled`
-- **THEN** the kernel retains no built value between calls, and the held `*kernel.Compiled` keeps its render's build alive until the caller releases it
-
-### Requirement: ADR-005 and the package documentation state the holder-bounded rule
-Each `*kernel.Compiled` that `Render` returns carries a `cue.Value` into that render's build, so a caller that holds one keeps the build alive until it releases it; retention is bounded by what the caller holds, the rule ADR-007 states for an acquired artifact's `Package`. ADR-005 and the `opm/kernel` package documentation SHALL state this rule and SHALL NOT state that a caller cannot obtain a built value to hold.
-
-#### Scenario: The documentation states the holder-bounded rule
-
-- **WHEN** a developer reads rule 2 of `adr/005-shares-nothing-renders.md` and the Goroutine safety section of the `opm/kernel` package documentation
-- **THEN** both state that the kernel holds no built value between calls and that a held `*Compiled` keeps its render's build alive until the caller releases it
-- **AND** neither states that a caller cannot obtain a built value to hold
+- **THEN** the kernel retains no built value between calls, and the held `*kernel.Compiled` keeps no build alive
 
 ### Requirement: ADR-005 records that Render output moves to bytes before GA
-ADR-005 SHALL record that Render output moves from `cue.Value` to bytes before GA at the latest. The bytes deadline is enhancement 0021 ("A beta line reaches GA only when its exit criteria hold"); the retention rule is ADR-007 rule 1.
+
+ADR-005 SHALL record that Render output moved from `cue.Value` to bytes before GA, and SHALL name the change that made the move. The deadline of the move was enhancement 0021 ("A beta line reaches GA only when its exit criteria hold").
 
 #### Scenario: The move to bytes is recorded
 
 - **WHEN** a developer reads the Status of `adr/005-shares-nothing-renders.md`
-- **THEN** it states that Render output keeps `Compiled.Value` for now and moves to bytes before GA at the latest
+- **THEN** it states that Render output is JSON bytes and no longer a `cue.Value`, and names the change that made the move
 
 ### Requirement: The package documentation renders its verb list and examples as a list and code blocks
 The `opm/kernel` package documentation SHALL present the `Surface` section's verbs as a Go doc list, with one item per verb group, and SHALL present each code example (the one-Kernel-per-process `renderAll` example, the diagnostics wording example and the replacements wording example) as a Go doc code block.
@@ -963,3 +958,13 @@ For the same module and the same single values source, `SynthesizeInstance` SHAL
 
 - **WHEN** the built spec carries a non-concrete value in the instance's values
 - **THEN** `SynthesizeInstance` may refuse it even where a `#config` default would complete it
+
+### Requirement: The docs state that render output holds no build
+
+ADR-005 and the `opm/kernel` package documentation SHALL state that the kernel holds no built value between calls and that a `*kernel.Compiled` holds JSON bytes and no reference to its render's build. Neither SHALL state that a held `*Compiled` keeps a build alive.
+
+#### Scenario: The docs state that render output holds no build
+
+- **WHEN** a developer reads rule 2 of `adr/005-shares-nothing-renders.md` and the Goroutine safety section of the `opm/kernel` package documentation
+- **THEN** both state that the kernel holds no built value between calls and that a `*Compiled` holds JSON bytes and no reference to its render's build
+- **AND** neither states that a held `*Compiled` keeps its render's build alive

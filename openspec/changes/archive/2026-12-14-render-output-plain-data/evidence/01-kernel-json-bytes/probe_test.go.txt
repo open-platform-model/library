@@ -1,0 +1,52 @@
+package zprobe
+
+// A throwaway check, run once in the patched copy of the library as
+// opm/kernel/zprobe/probe_test.go: can a value pass the kernel's concreteness
+// check and still fail the JSON export?
+
+import (
+	"testing"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
+)
+
+func TestProbe(t *testing.T) {
+	cases := map[string]string{
+		"plain":        `{a: 1, b: "x"}`,
+		"float":        `{a: 1.0, b: 1e3, c: 0.10}`,
+		"bigint":       `{a: 123456789012345678901234567890}`,
+		"bytes":        `{a: 'abc'}`,
+		"null":         `{a: null}`,
+		"hidden":       `{_h: string, a: 1}`,
+		"def":          `{#d: string, a: 1}`,
+		"optional":     `{a?: string, b: 1}`,
+		"default":      `{a: *1 | 2}`,
+		"nonconcrete":  `{a: string}`,
+		"required":     `{a!: string}`,
+		"emptylist":    `{a: []}`,
+		"openlist":     `{a: [1, ...int]}`,
+		"structcycle":  `{a: b, b: {c: 1}}`,
+		"topstring":    `"x"`,
+		"listofscalar": `[1, "a"]`,
+		"errfield":     `{a: 1 & 2}`,
+		"pattern":      `{[string]: int, a: 1}`,
+		"embedscalar":  `{1, #x: 2}`,
+		"nan":          `{a: 1/3}`,
+		"time":         `{a: "2020-01-01T00:00:00Z"}`,
+	}
+	ctx := cuecontext.New()
+	for name, src := range cases {
+		v := ctx.CompileString(src)
+		verr := v.Validate(cue.Concrete(true))
+		_, merr := v.MarshalJSON()
+		flag := ""
+		if verr == nil && merr != nil {
+			flag = "  <== VALID BUT NO EXPORT"
+		}
+		if verr != nil && merr == nil {
+			flag = "  <== INVALID BUT EXPORTS"
+		}
+		t.Logf("%-13s validate=%v marshal=%v%s", name, verr == nil, merr == nil, flag)
+	}
+}

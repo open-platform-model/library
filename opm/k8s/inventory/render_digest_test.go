@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"testing"
 
-	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/open-platform-model/library/opm/k8s/inventory"
 	"github.com/open-platform-model/library/opm/k8s/object"
+	"github.com/open-platform-model/library/opm/kernel"
 )
 
 // goldenRenderDigest is the render digest of the render fixture. Every
@@ -40,47 +40,37 @@ func defaultFixture(managedBy string) renderFixture {
 	return renderFixture{managedBy: &managedBy, nameLabel: "web", bigInt: "9007199254740993"}
 }
 
-// export builds the fixture through object.Export, so the digest is tested on
-// real export bytes, and returns it out of its sorted order.
+// export builds the fixture from kernel.Compiled values that hold JSON
+// literals, runs them through object.Export, and returns the result out of its
+// sorted order. The JSON escapes below are JSON text: Export decodes them.
 func (f renderFixture) export(t *testing.T) []object.Exported {
 	t.Helper()
 	managedBy := ""
 	if f.managedBy != nil {
-		managedBy = fmt.Sprintf("%q: %q\n", "app.kubernetes.io/managed-by", *f.managedBy)
+		managedBy = fmt.Sprintf("%q:%q,", "app.kubernetes.io/managed-by", *f.managedBy)
 	}
-	deployment := fmt.Sprintf(`{
-	apiVersion: "apps/v1"
-	kind:       "Deployment"
-	metadata: {
-		name:      "web"
-		namespace: "team"
-		labels: {
-			%s
-			"app.kubernetes.io/name": %q
-		}
-		annotations: note: "a<b&c\u2028\n\u0001\u007f"
+	deployment := fmt.Sprintf(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"web","namespace":"team","labels":{%s"app.kubernetes.io/name":%q},"annotations":{"note":"a<b&c\u2028\n\u0001\u007f"}},"spec":{"replicas":2,"progressDeadlineSeconds":%s}}`,
+		managedBy, f.nameLabel, f.bigInt)
+	mk := func(src string) *kernel.Compiled {
+		return &kernel.Compiled{JSON: []byte(src), Instance: "inst", Component: "web", Transformer: "opmodel.dev/x/t@1"}
 	}
-	spec: {
-		replicas:                2
-		progressDeadlineSeconds: %s
-	}
-}`, managedBy, f.nameLabel, f.bigInt)
-	ctx := cuecontext.New()
-	mk := func(src string) *object.Resource {
-		v := ctx.CompileString(src)
-		require.NoError(t, v.Err())
-		return &object.Resource{Value: v, Instance: "inst", Component: "web", Transformer: "opmodel.dev/x/t@1"}
-	}
-	out, err := object.Export([]*object.Resource{
+	in := []*kernel.Compiled{
 		mk(deployment),
-		mk(`{apiVersion: "v1", kind: "Service", metadata: {name: "web", namespace: "team"}, spec: ports: [{port: 80}]}`),
-		mk(`{apiVersion: "v1", kind: "Namespace", metadata: name: "team"}`),
-		mk(`{apiVersion: "v1", kind: "Service", metadata: {name: "y", namespace: "b"}}`),
-		mk(`{apiVersion: "v1", kind: "Service", metadata: {name: "z", namespace: "a"}}`),
-		mk(`{apiVersion: "v1", kind: "Service", metadata: {name: "m", namespace: "c", annotations: k: "b"}}`),
-		mk(`{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "cfg", namespace: "z"}}`),
-		mk(`{apiVersion: "v1", kind: "Service", metadata: {name: "n", namespace: "c", annotations: k: "a"}}`),
-	})
+		mk(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"web","namespace":"team"},"spec":{"ports":[{"port":80}]}}`),
+		mk(`{"apiVersion":"v1","kind":"Namespace","metadata":{"name":"team"}}`),
+		mk(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"y","namespace":"b"}}`),
+		mk(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"z","namespace":"a"}}`),
+		mk(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"m","namespace":"c","annotations":{"k":"b"}}}`),
+		mk(`{"apiVersion":"v1","kind":"ConfigMap","metadata":{"name":"cfg","namespace":"z"}}`),
+		mk(`{"apiVersion":"v1","kind":"Service","metadata":{"name":"n","namespace":"c","annotations":{"k":"a"}}}`),
+	}
+	// A panic of an unfinished Export fails this test and no other.
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("object.Export panicked: %v", r)
+		}
+	}()
+	out, err := object.Export(in)
 	require.NoError(t, err)
 	return out
 }

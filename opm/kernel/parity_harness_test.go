@@ -305,17 +305,28 @@ func oracleRender(oracle cue.Value, p kernel.RenderPair) parityRender {
 	if err := v.Validate(cue.Concrete(true)); err != nil {
 		return parityRender{Err: fmt.Errorf("oracle output for %q is not concrete: %w", key, err)}
 	}
+	// The oracle's side of the compare is the ordered JSON export of each
+	// object, the bytes the kernel's Compiled.JSON must equal.
+	export := func(o cue.Value) ([]byte, error) { return o.MarshalJSON() }
 	switch v.Kind() {
 	case cue.StructKind:
-		return parityRender{Objects: []cue.Value{v}}
+		b, err := export(v)
+		if err != nil {
+			return parityRender{Err: err}
+		}
+		return parityRender{Objects: [][]byte{b}}
 	case cue.ListKind:
 		iter, err := v.List()
 		if err != nil {
 			return parityRender{Err: err}
 		}
-		var objs []cue.Value
+		var objs [][]byte
 		for iter.Next() {
-			objs = append(objs, iter.Value())
+			b, err := export(iter.Value())
+			if err != nil {
+				return parityRender{Err: err}
+			}
+			objs = append(objs, b)
 		}
 		return parityRender{Objects: objs}
 	default:
@@ -331,10 +342,10 @@ func kernelRender(res *kernel.RenderResult, renderErr error, p kernel.RenderPair
 	if renderErr != nil {
 		return parityRender{Err: renderErr}
 	}
-	var objs []cue.Value
+	var objs [][]byte
 	for _, c := range res.Compiled {
 		if c.Component == p.Component && c.Transformer == p.Transformer {
-			objs = append(objs, c.Value)
+			objs = append(objs, c.JSON)
 		}
 	}
 	return parityRender{Objects: objs}

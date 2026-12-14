@@ -1,0 +1,44 @@
+kernel equal object 0 namespace opmodel.dev/catalogs/opm/transformers/namespace-transformer@4.9.0 513 bytes
+kernel equal object 1 crds opmodel.dev/catalogs/opm/transformers/crd-transformer@4.9.0 15307 bytes
+kernel equal object 2 crds opmodel.dev/catalogs/opm/transformers/crd-transformer@4.9.0 15389 bytes
+kernel equal object 3 crds opmodel.dev/catalogs/opm/transformers/crd-transformer@4.9.0 13006 bytes
+kernel equal object 4 crds opmodel.dev/catalogs/opm/transformers/crd-transformer@4.9.0 8193 bytes
+kernel equal object 5 manager opmodel.dev/catalogs/opm/transformers/serviceaccount-resource-transformer@4.9.0 656 bytes
+kernel equal object 6 manager opmodel.dev/catalogs/opm/transformers/deployment-transformer@4.9.0 2283 bytes
+kernel equal object 7 manager opmodel.dev/catalogs/opm/transformers/service-transformer@4.9.0 941 bytes
+kernel equal object 8 manager-rbac opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 1655 bytes
+kernel equal object 9 manager-rbac opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 779 bytes
+kernel equal object 10 metrics-auth-rbac opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 780 bytes
+kernel equal object 11 metrics-auth-rbac opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 804 bytes
+kernel equal object 12 leader-election opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 920 bytes
+kernel equal object 13 leader-election opmodel.dev/catalogs/opm/transformers/role-transformer@4.9.0 815 bytes
+kernel equal object 14 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 625 bytes
+kernel equal object 15 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 748 bytes
+kernel equal object 16 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 801 bytes
+kernel equal object 17 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 766 bytes
+kernel equal object 18 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 748 bytes
+kernel equal object 19 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 763 bytes
+kernel equal object 20 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 793 bytes
+kernel equal object 21 admin-roles opmodel.dev/catalogs/opm/transformers/objects-transformer@4.9.0 806 bytes
+equal Namespace/opm-system 513 bytes
+equal CustomResourceDefinition/moduleinstances.opmodel.dev 15307 bytes
+equal CustomResourceDefinition/modulepackages.opmodel.dev 15389 bytes
+equal CustomResourceDefinition/platforms.opmodel.dev 13006 bytes
+equal CustomResourceDefinition/transformerregistrations.opmodel.dev 8193 bytes
+equal ServiceAccount/opm-system/opm-controller-manager 656 bytes
+equal Deployment/opm-system/opm-controller-manager 2283 bytes
+equal Service/opm-system/opm-controller-manager-metrics-service 941 bytes
+equal ClusterRole/opm-controller-manager-role 1655 bytes
+equal ClusterRoleBinding/opm-controller-manager-role 779 bytes
+equal ClusterRole/opm-controller-metrics-auth-role 780 bytes
+equal ClusterRoleBinding/opm-controller-metrics-auth-role 804 bytes
+equal Role/opm-system/opm-controller-leader-election-role 920 bytes
+equal RoleBinding/opm-system/opm-controller-leader-election-role 815 bytes
+equal ClusterRole/opm-controller-metrics-reader 625 bytes
+equal ClusterRole/opm-controller-moduleinstance-admin-role 748 bytes
+equal ClusterRole/opm-controller-moduleinstance-editor-role 801 bytes
+equal ClusterRole/opm-controller-moduleinstance-viewer-role 766 bytes
+equal ClusterRole/opm-controller-platform-viewer-role 748 bytes
+equal ClusterRole/opm-controller-modulepackage-viewer-role 763 bytes
+equal ClusterRole/opm-controller-transformerregistration-viewer-role 793 bytes
+equal ClusterRole/opm-controller-transformerregistration-admin-role 806 bytes

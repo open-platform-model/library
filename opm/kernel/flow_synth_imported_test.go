@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"cuelang.org/go/cue"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -109,11 +108,8 @@ debugValues: {}
 		"synth and authored imported-module instances must render to the same resources")
 	assert.Equal(t, res.Diagnostics.Pairs, authoredRes.Diagnostics.Pairs)
 	for i := range res.Compiled {
-		a, err := res.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		b, err := authoredRes.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		assert.Equal(t, string(a), string(b), "object %d renders byte-identically on both paths", i)
+		assert.NotEmpty(t, res.Compiled[i].JSON, "object %d carries its JSON", i)
+		assert.Equal(t, string(res.Compiled[i].JSON), string(authoredRes.Compiled[i].JSON), "object %d renders byte-identically on both paths", i)
 	}
 }
 
@@ -123,9 +119,7 @@ func compiledKinds(t *testing.T, compiled []*kernel.Compiled) []string {
 	t.Helper()
 	kinds := make([]string, 0, len(compiled))
 	for _, c := range compiled {
-		k, err := c.Value.LookupPath(cue.ParsePath("kind")).String()
-		require.NoError(t, err, "rendered object must carry a concrete kind")
-		kinds = append(kinds, k)
+		kinds = append(kinds, mustCompiledString(t, c, "kind"))
 	}
 	sort.Strings(kinds)
 	return kinds

@@ -6,106 +6,83 @@ import (
 	"fmt"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
+	"github.com/open-platform-model/library/opm/kernel"
 )
 
-// Exported is one Resource after its single export: the JSON bytes CUE
-// emitted, the object decoded from those same bytes, and the provenance. It
-// holds no CUE value, so it does not pin the build.
+// Exported is one rendered object read from its JSON: the bytes the kernel
+// made, the object decoded from those same bytes, and the provenance. It holds
+// no CUE value.
 type Exported struct {
-	// JSON is the CUE export of the value, field order as CUE emits it.
+	// JSON is the object as the kernel exported it, field order as the build
+	// emits it. It is the slice of the [kernel.Compiled], not a copy: the
+	// bytes are read-only.
 	JSON []byte
 
-	// Object is decoded from JSON, not exported again. Object.Object is
-	// never nil.
+	// Object is decoded from JSON. Object.Object is never nil.
 	Object *unstructured.Unstructured
 
-	// Instance, Component and Transformer are the Resource's provenance.
+	// Instance, Component and Transformer are the provenance of the
+	// [kernel.Compiled].
 	Instance    string
 	Component   string
 	Transformer string
 }
 
-// ExportStep names the step of [Export] that failed.
-type ExportStep int
+// errNotObject is the cause of a decode that yields no object map.
+var errNotObject = errors.New("the JSON is not an object")
 
-const (
-	// ExportMarshal is the CUE export: the value would not export to JSON.
-	ExportMarshal ExportStep = iota
-	// ExportDecode is the decode: the JSON would not decode to an object.
-	ExportDecode
-)
-
-// String returns "cue export" or "json decode".
-func (s ExportStep) String() string {
-	switch s {
-	case ExportMarshal:
-		return "cue export"
-	case ExportDecode:
-		return "json decode"
-	default:
-		return fmt.Sprintf("ExportStep(%d)", int(s))
-	}
-}
-
-// ExportError is the failure of [Export] for one Resource: its position in
-// the input, its summary, the step that failed and the cause.
+// ExportError is the failure of [Export] for one compiled object: its position
+// in the input, the pair that rendered it, and the cause.
 type ExportError struct {
-	// Index is the failing Resource's position in the input.
+	// Index is the failing entry's position in the input.
 	Index int
-	// Resource is the failing Resource's String().
-	Resource string
-	// Step is the step that failed.
-	Step ExportStep
+	// Component and Transformer name the pair that rendered the failing
+	// object. Both are empty for a nil entry.
+	Component   string
+	Transformer string
 	// Err is the cause.
 	Err error
 }
 
-// Error names the resource, its position and the step.
+// Error names the position and the pair.
 func (e *ExportError) Error() string {
-	return fmt.Sprintf("export resource %d (%s): %s: %v", e.Index, e.Resource, e.Step, e.Err)
+	return fmt.Sprintf("export object %d (component %q, transformer %q): %v", e.Index, e.Component, e.Transformer, e.Err)
 }
 
 // Unwrap returns the cause.
 func (e *ExportError) Unwrap() error { return e.Err }
 
-// errNotObject is the cause of a decode that yields no object map.
-var errNotObject = errors.New("the exported JSON is not an object")
-
-// Export exports each resource from CUE exactly once, in input order, and
-// returns one [Exported] per input, index-aligned. Each object is decoded from
-// the bytes of that one export. A value whose JSON is not an object (a list,
-// a string or null) fails at [ExportDecode]. Export stops at the first
-// failure and returns an *[ExportError].
+// Export reads each compiled object of a render from its JSON, in input order,
+// and returns one [Exported] per input, index-aligned. Each object is decoded
+// from the bytes of its [kernel.Compiled]; no export from CUE happens here,
+// since the kernel exported the object once when it rendered. Bytes that are
+// not JSON, JSON that is not an object (a list, a string or null) and a nil
+// entry fail the export. Export stops at the first failure and returns an
+// *[ExportError] with no result.
 //
-// Export never changes or drops its input. The caller drops its Resources
-// after the export to release the CUE build they pin. A nil Resource in the
-// input, or one with no CUE value, fails at [ExportMarshal].
-func Export(resources []*Resource) ([]Exported, error) {
-	out := make([]Exported, len(resources))
-	for i, r := range resources {
-		if r == nil {
-			return nil, &ExportError{Index: i, Resource: "<nil>", Step: ExportMarshal, Err: errors.New("nil resource")}
-		}
-		if !r.Value.Exists() {
-			return nil, &ExportError{Index: i, Resource: "<no value>", Step: ExportMarshal, Err: errors.New("resource has no value")}
-		}
-		b, err := r.MarshalJSON()
-		if err != nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportMarshal, Err: err}
+// Export never changes its input. Each Exported.JSON is the slice of its
+// entry, not a copy, so the bytes stay read-only. A nil entry has an empty
+// pair in its error.
+func Export(compiled []*kernel.Compiled) ([]Exported, error) {
+	out := make([]Exported, len(compiled))
+	for i, c := range compiled {
+		if c == nil {
+			return nil, &ExportError{Index: i, Err: errors.New("nil entry")}
 		}
 		var obj map[string]any
-		if err := json.Unmarshal(b, &obj); err != nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportDecode, Err: err}
+		if err := json.Unmarshal(c.JSON, &obj); err != nil {
+			return nil, &ExportError{Index: i, Component: c.Component, Transformer: c.Transformer, Err: err}
 		}
 		if obj == nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportDecode, Err: errNotObject}
+			return nil, &ExportError{Index: i, Component: c.Component, Transformer: c.Transformer, Err: errNotObject}
 		}
 		out[i] = Exported{
-			JSON:        b,
+			JSON:        c.JSON,
 			Object:      &unstructured.Unstructured{Object: obj},
-			Instance:    r.Instance,
-			Component:   r.Component,
-			Transformer: r.Transformer,
+			Instance:    c.Instance,
+			Component:   c.Component,
+			Transformer: c.Transformer,
 		}
 	}
 	return out, nil
