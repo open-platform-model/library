@@ -128,50 +128,13 @@ The library SHALL keep every CUE path the kernel's Go code reads on an OPM artif
 - **THEN** `NewInstanceFromValue` does not exist
 - **AND** an instance returned by `Kernel.AcquireInstanceFromDir` or `Kernel.SynthesizeInstance` has `Metadata` populated from its `metadata` field
 
-### Requirement: DefaultSchemaModule names an exact core release
-`schema.DefaultSchemaModule` SHALL name an exact core release, not the floating `opmodel.dev/core@v2` major. It is the release the kernel's render glue, fixtures and parity oracle were verified against. The constant is the only record of which release that is: this specification, the doc comments and the tests name no release as the current default. `OCILoader.Load` with an empty `Module` field SHALL resolve this identifier.
-
-#### Scenario: Empty Module resolves the v2 default
-
-- **WHEN** `(schema.OCILoader{Registry: "opmodel.dev=ghcr.io/open-platform-model"}).Load(ctx)` is called with `Module` unset
-- **THEN** the loader resolves `Module` to `schema.DefaultSchemaModule`, threads the env into `load.Config.Env`, and returns a non-zero `cue.Value` containing `#ModuleInstance`
-
-#### Scenario: ResolvedVersion reports the v2 resolution
-
-- **WHEN** `cache.Get()` succeeds against the default
-- **THEN** `cache.ResolvedVersion()` returns `schema.DefaultSchemaVersion()`
-
-### Requirement: 2.0.0-alpha.13 is the first release that reports contract collisions
-`2.0.0-alpha.13` remains the first release that reports contract collisions on the derived `#Platform.#contracts` inventory (`collisions` and `collidingEntries`, with `routable` false while any exist, and with `defined` and `definedBy` folding only single-definer keys; core change `fold-colliding-contract-keys`). The default's documentation (`schema.DefaultSchemaModule`) SHALL keep naming `2.0.0-alpha.13` as that release and SHALL NOT attribute those reports to a beta release.
-
-#### Scenario: The documentation names the release of the collision report
-
-- **WHEN** the default's documentation is read
-- **THEN** The default's documentation SHALL keep naming `2.0.0-alpha.13` as that release and SHALL NOT attribute those reports to a beta release.
-
-### Requirement: 2.0.0-alpha.13 reports the provider count, the comparable report and the contract inventory
-`2.0.0-alpha.13` SHALL report contract collisions on top of the per-registry-entry provider count (`providedBy`), the comparable-predicate report (`comparable` and `discriminated`; enhancement 0015), the contract inventory (enhancement 0015: contracts are published as members beside transformers, one provider per contract stands, an unfulfilled contract is reported and only over-subscription refuses platform-package generation).
-
-#### Scenario: The default reports the earlier inventories
-
-- **WHEN** the release `2.0.0-alpha.13` is read
-- **THEN** the release reports the per-registry-entry provider count (`providedBy`), the comparable-predicate report (`comparable` and `discriminated`; enhancement 0015)
-
-### Requirement: 2.0.0-alpha.13 reports the registry shape and the context projection
-`2.0.0-alpha.13` SHALL report contract collisions on top of the registry shape (enhancement 0019: a platform imports its catalog and embeds it whole into the registry entry) and the context projection (enhancement 0019: the kernel fills `#runtimeName` alone).
-
-#### Scenario: The default reports the registry shape
-
-- **WHEN** the release `2.0.0-alpha.13` is read
-- **THEN** the release reports the registry shape (enhancement 0019: a platform imports its catalog and embeds it whole into the registry entry)
-
 ### Requirement: The default is not the render floor
-The default (Requirement: DefaultSchemaModule names an exact core release) is not the render floor: `Kernel.Render` and `Platform.Contracts()` SHALL accept every core from `schema.ProvidedBySince` (`2.0.0-alpha.12`) on, and a platform pinning a release between the floor and `2.0.0-alpha.13` decodes an absent collision report as no collision.
+The default (Requirement: DefaultSchemaModule names an exact release of core major 1) is not the render floor: `Kernel.Render` and `Platform.Contracts()` SHALL accept every release of core major 1 from `schema.ProvidedBySince` (`1.2.0`) on, also when the default names a later release. The floor SHALL NOT be above the default.
 
 #### Scenario: A platform between the floor and the default renders
 
-- **WHEN** a platform pins a release between the floor and `2.0.0-alpha.13`
-- **THEN** the platform decodes an absent collision report as no collision
+- **WHEN** a platform pins the release that `schema.ProvidedBySince` names
+- **THEN** the floor check raises no error, and `schema.ProvidedBySince` is not above the release that `schema.DefaultSchemaModule` names
 
 ### Requirement: The default advances only through a deliberate change that re-verifies the glue and fixtures
 The constant `schema.DefaultSchemaModule` SHALL advance only through a deliberate change that re-verifies the glue and fixtures against the new release; a default that floats ahead of the glue breaks every synthesized artifact on a cold cache. The deliberate re-verification is the review of the change that advances it.
@@ -214,15 +177,15 @@ Synthetic, floor and skew literals that happen to equal or predate the default a
 - **THEN** Test files that keep an older or synthetic core literal on purpose are declared as frozen (capability `fixture-pin-maintenance`).
 
 ### Requirement: The schema tests assert the shape of the constant
-`schema.DefaultSchemaModule` SHALL name an exact core release, not the floating `opmodel.dev/core@v2` major. The schema tests SHALL assert the constant's shape: an exact release on the `v2` major whose version suffix is `DefaultSchemaVersion()`. They SHALL NOT repeat the release as a literal.
+`schema.DefaultSchemaModule` SHALL name an exact core release, not the floating `opmodel.dev/core@v1` major. The schema tests SHALL assert the constant's shape: an exact release on the `v1` major whose version suffix is `DefaultSchemaVersion()`. They SHALL NOT repeat the release as a literal.
 
 #### Scenario: The pin assertion checks shape, not the release
 
 - **WHEN** the schema tests check the default
-- **THEN** they assert that the constant names an exact release on the `v2` major and that `DefaultSchemaVersion()` is its version suffix, and no assertion spells that release as a literal
+- **THEN** they assert that the constant names an exact release on the `v1` major and that `DefaultSchemaVersion()` is its version suffix, and no assertion spells that release as a literal
 
 ### Requirement: Every served test fixture declares the default core version
-The core version every served test fixture declares SHALL be the same release (Requirement: DefaultSchemaModule names an exact core release), so a fixture never pins a core the default kernel does not render against. A test that exercises an older core copies a fixture and re-pins the copy. It never commits a fixture pinning another release, and it reads the fixture's current pin from the fixture harness's declared core version rather than from a literal.
+The core version every served test fixture declares SHALL be the same release (Requirement: DefaultSchemaModule names an exact release of core major 1), so a fixture never pins a core the default kernel does not render against. A test that needs the value of an older schema builds it by hand. No test commits a fixture pinning another release, and a test that copies a fixture reads the fixture's current pin from the fixture harness's declared core version rather than from a literal.
 
 #### Scenario: Served fixtures pin the default release
 
@@ -232,7 +195,7 @@ The core version every served test fixture declares SHALL be the same release (R
 #### Scenario: An older-core test survives a default move
 
 - **WHEN** the default core release advances and every served fixture is re-pinned with it
-- **THEN** a test that copies a served fixture and re-pins the copy to an older core still finds the fixture's pin through the harness's declared core version and needs no edit of its own
+- **THEN** a test that copies a served fixture and changes the copy still finds the fixture's pin through the harness's declared core version and needs no edit of its own
 
 ### Requirement: The Loader interface has a single method Load
 The library SHALL define `opm/schema.Loader` as an interface with a single method `Load(ctx *cue.Context) (cue.Value, error)`. Implementations SHALL return a built `cue.Value` representing the OPM core schema package (`#Module`, `#ModuleInstance`, `#Platform`, `#Resource`, `#Trait`, `#ComponentTransformer`, etc. reachable via `LookupPath`).
@@ -320,7 +283,7 @@ A kernel whose configured loader pins an exact release SHALL derive the core rel
 
 #### Scenario: Synthesis on a bare-major kernel resolves through the cache
 
-- **WHEN** a kernel constructed with `WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v2"})` synthesizes an instance
+- **WHEN** a kernel constructed with `WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v1"})` synthesizes an instance
 - **THEN** the schema cache is loaded once and the synthesized package imports core at the resolved release's major
 
 ### Requirement: Cache.Get invokes the Loader exactly once per Cache
@@ -466,7 +429,7 @@ Consumers reach decoded metadata only through the artifact constructors and the 
 - **THEN** it returns a nil artifact and an error whose text contains `decoding <kind> metadata:` exactly once
 
 ### Requirement: Front-door docs state an exact pin for the default core
-Where `README.md` or `AGENTS.md` states which core the default schema loader uses, it SHALL state an exact pin (`schema.DefaultSchemaModule`) with the bare major (`opmodel.dev/core@v2`) as opt-in, or link to this spec. Neither SHALL present floating-major resolution as the mechanism that absorbs additive schema changes.
+Where `README.md` or `AGENTS.md` states which core the default schema loader uses, it SHALL state an exact pin (`schema.DefaultSchemaModule`) with the bare major (`opmodel.dev/core@v1`) as opt-in, or link to this spec. Neither SHALL present floating-major resolution as the mechanism that absorbs additive schema changes.
 
 #### Scenario: The API stability section says pinned by default
 
@@ -489,7 +452,7 @@ Where `README.md` or `AGENTS.md` says that an additive schema change within a ma
 - **THEN** it SHALL say how the change reaches a render
 
 ### Requirement: The library consumes one OPM CUE schema resolved through CUE's module system
-The library SHALL consume exactly one OPM CUE schema package: `opmodel.dev/core@v2` (or a caller-pinned exact version, in any major, via `OCILoader.Module`), resolved through CUE's module system against `CUE_REGISTRY`.
+The library SHALL consume exactly one OPM CUE schema package: `opmodel.dev/core@v1` (or a caller-pinned exact version, in any major, via `OCILoader.Module`), resolved through CUE's module system against `CUE_REGISTRY`.
 
 #### Scenario: Schema resolved via the default module identifier
 
@@ -502,20 +465,6 @@ The library SHALL consume exactly one OPM CUE schema package: `opmodel.dev/core@
 - **WHEN** `(schema.OCILoader{Module: "opmodel.dev/core@v1.0.0-alpha.1"}).Load(ctx)` is called
 - **THEN** the loader resolves exactly that version and returns its schema value
 - **AND** no code path upgrades or rewrites the caller's pin
-
-### Requirement: The default loader resolves the exact release and the bare major is opt-in
-The default loader SHALL resolve the exact release `schema.DefaultSchemaModule` names; the bare major `opmodel.dev/core@v2` SHALL be opt-in, through `OCILoader.Module`.
-
-#### Scenario: Default resolves the pinned release
-
-- **WHEN** `(schema.OCILoader{}).Load(ctx)` runs with no `Module` override
-- **THEN** the loader loads exactly the release `schema.DefaultSchemaModule` names, with no bare-major expansion
-
-#### Scenario: Bare major resolves within the v2 major (opt-in)
-
-- **WHEN** `(schema.OCILoader{Module: "opmodel.dev/core@v2"}).Load(ctx)` is called
-- **THEN** the bare major is expanded through the loader's bare-major mechanism and resolves to the highest published version within the v2 major
-- **AND** SemVer prerelease ordering applies, so a `v2.0.0-0.dev.*` snapshot tag never outranks a `v2.0.0-alpha.N` tag
 
 ### Requirement: The library vendors or embeds no schema source
 The library MUST NOT vendor or embed the schema source under `library/apis/core/` or any other in-tree location.
@@ -533,3 +482,69 @@ The schema package MUST NOT define a top-level `#ApiVersion` constant. Artifact 
 
 - **WHEN** an artifact authored against the library schema is loaded and evaluated
 - **THEN** `apiVersion` on the artifact root does not exist
+
+### Requirement: DefaultSchemaModule names an exact release of core major 1
+`schema.DefaultSchemaModule` SHALL name an exact release of `opmodel.dev/core@v1`, not the floating major and not a release of another major. It is the release the kernel's render glue, fixtures and parity oracle were verified against. The constant is the only record of which release that is: this specification, the doc comments and the tests name no release as the current default. `OCILoader.Load` with an empty `Module` field SHALL resolve this identifier.
+
+#### Scenario: Empty Module resolves the default
+
+- **WHEN** `(schema.OCILoader{Registry: "opmodel.dev=ghcr.io/open-platform-model"}).Load(ctx)` is called with `Module` unset
+- **THEN** the loader resolves `Module` to `schema.DefaultSchemaModule`, threads the env into `load.Config.Env`, and returns a non-zero `cue.Value` containing `#ModuleInstance`
+
+#### Scenario: ResolvedVersion reports the resolution of the default
+
+- **WHEN** `cache.Get()` succeeds against the default
+- **THEN** `cache.ResolvedVersion()` returns `schema.DefaultSchemaVersion()`
+
+#### Scenario: The default is on core major 1
+
+- **WHEN** the schema tests read the constant
+- **THEN** its module path is `opmodel.dev/core`, the major of its version is 1, and its version is a full release
+
+### Requirement: The core path of the helpers is on the major of the default
+The core path that the platform module helper and the provider set of a catalog build on (`platformmodule.CorePath`) SHALL be on the same major as the release that `schema.DefaultSchemaModule` names.
+
+#### Scenario: The core path and the default are on one major
+
+- **WHEN** the tests of the platform module helper compare `platformmodule.CorePath` with `schema.DefaultSchemaModule`
+- **THEN** the major qualifier of the core path equals the major of the version that the constant names
+
+### Requirement: Release 1.2.0 is the first release of core major 1 that the kernel accepts
+On `opmodel.dev/core@v1`, release `1.2.0` is the first release that holds every field the kernel reads: the contract inventory with its reports, the registry shape, the context projection and the provider set of a catalog. `schema.ProvidedBySince` and `schema.ProvidesSince` SHALL both be `1.2.0`. The documentation of the default and each error of the kernel that names the first release of a field SHALL name `1.2.0`, and SHALL NOT name a prerelease of core major 2.
+
+#### Scenario: The constants name release 1.2.0
+
+- **WHEN** `schema.ProvidedBySince` and `schema.ProvidesSince` are read
+- **THEN** both are `1.2.0`
+
+#### Scenario: The floor error names release 1.2.0
+
+- **WHEN** `Platform.Contracts()` refuses a value that carries no `#contracts`, or a value whose `#contracts` lacks a report field
+- **THEN** the `PlatformCoreTooOldError` holds the release `1.2.0` as the first release of the field and as the release to pin, and its text says to pin `opmodel.dev/core` at `v1.2.0` or later
+
+### Requirement: The default loader resolves the exact release and a bare major is opt-in
+The default loader SHALL resolve the exact release `schema.DefaultSchemaModule` names; a bare major, such as `opmodel.dev/core@v1`, SHALL be opt-in, through `OCILoader.Module`.
+
+#### Scenario: Default resolves the pinned release
+
+- **WHEN** `(schema.OCILoader{}).Load(ctx)` runs with no `Module` override
+- **THEN** the loader loads exactly the release `schema.DefaultSchemaModule` names, with no bare-major expansion
+
+#### Scenario: A bare major resolves within its major (opt-in)
+
+- **WHEN** `(schema.OCILoader{Module: "opmodel.dev/core@v1"}).Load(ctx)` is called
+- **THEN** the bare major is expanded through the loader's bare-major mechanism and resolves to the highest published version within the v1 major
+- **AND** SemVer prerelease ordering applies, so a `-0.dev.` snapshot tag of a version never outranks a release of that version
+
+### Requirement: A module needs the core major of the kernel in its dependency list
+The kernel SHALL make the instance of a module on the core major of its schema release (major 1 with the default loader) and SHALL resolve that import in the module's own dependency list. It SHALL NOT read the core major of the module's own imports. When the module's dependency list holds no `opmodel.dev/core` at that major, `Kernel.SynthesizeInstance` SHALL return an error that names the package `opmodel.dev/core@v<major>`.
+
+#### Scenario: A module without the core major of the kernel is refused with the name of the package
+
+- **WHEN** a kernel whose loader pins a release of a core major that the module's dependency list does not hold synthesizes an instance of that module
+- **THEN** `SynthesizeInstance` returns no instance and an error whose text holds `cannot find module providing package opmodel.dev/core@v` followed by the major of the kernel
+
+#### Scenario: The default kernel makes the instance on core major 1
+
+- **WHEN** a kernel with the default loader synthesizes an instance of a module whose dependency list holds `opmodel.dev/core@v1`
+- **THEN** the synthesized package imports `opmodel.dev/core@v1`

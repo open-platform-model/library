@@ -49,8 +49,8 @@ Where the inventory is refused, it SHALL record the refusal (a missing `#contrac
 
 #### Scenario: An older-core platform constructs and is refused later
 
-- **WHEN** a platform module pinning core `2.0.0-alpha.10` is acquired with `AcquirePlatformFromDir`
-- **THEN** acquisition returns the platform and no error, `Contracts()` returns a nil inventory and the typed `PlatformCoreTooOldError` it returned before this change, and `CoreFloor()` returns the typed `PlatformCoreTooOldError` with field `providedBy`
+- **WHEN** a platform is built with `NewPlatformFromValue` from a value whose `#contracts` carries no `providedBy`
+- **THEN** construction returns the platform and no error, `Contracts()` returns a nil inventory and the typed `PlatformCoreTooOldError` it returned before this change, and `CoreFloor()` returns the typed `PlatformCoreTooOldError` with field `providedBy`
 
 #### Scenario: Contracts and the floor no longer read Package
 
@@ -221,24 +221,24 @@ The `Contracts()` accessor SHALL NOT default a report the value does not carry: 
 
 #### Scenario: An inventory that predates the comparable-predicate report is refused
 
-- **WHEN** a platform value carries `#contracts` with the six inventory fields and no `comparable` or `discriminated` (a value built against core `2.0.0-alpha.9`)
-- **THEN** `Contracts()` returns a nil inventory and an error naming the missing field and the first release carrying it, and no six-field inventory is returned in its place
+- **WHEN** a platform value carries `#contracts` with the six inventory fields and no `comparable` or `discriminated` (a value of an older schema, built by hand)
+- **THEN** `Contracts()` returns a nil inventory and an error naming the missing field and the first release carrying it (`1.2.0` on core major 1), and no six-field inventory is returned in its place
 
 ### Requirement: A missing providedBy is refused with PlatformCoreTooOldError
-(Requirement: The accessor does not default a report the value does not carry) A missing `providedBy` SHALL be refused with the typed `PlatformCoreTooOldError` (field `providedBy`, release `2.0.0-alpha.12`), the error `Kernel.Render` returns for the same platform.
+(Requirement: The accessor does not default a report the value does not carry) A missing `providedBy` SHALL be refused with the typed `PlatformCoreTooOldError` (field `providedBy`, release `1.2.0`), the error `Kernel.Render` returns for the same platform.
 
 #### Scenario: An inventory that predates the provider count is refused
 
-- **WHEN** a platform value carries `#contracts` with every other report field and no `providedBy` (a value built against core `2.0.0-alpha.11` or older)
-- **THEN** `Contracts()` returns a nil inventory and an error from which `errors.As` extracts a `PlatformCoreTooOldError` naming the field `providedBy` and the release `2.0.0-alpha.12`, and no inventory lacking `ProvidedBy` is returned in its place
+- **WHEN** a platform value carries `#contracts` with every other report field and no `providedBy` (a value of an older schema, built by hand)
+- **THEN** `Contracts()` returns a nil inventory and an error from which `errors.As` extracts a `PlatformCoreTooOldError` naming the field `providedBy` and the release `1.2.0`, and no inventory lacking `ProvidedBy` is returned in its place
 
 ### Requirement: An absent collision report decodes as empty and a present one that fails to decode is refused
-(Requirement: The accessor does not default a report the value does not carry) The one exception is the collision report: an absent `collisions` or `collidingEntries` SHALL decode as empty, because every core release carrying `#contracts` without them fails to evaluate a platform whose enabled entries share a contract key (the `definedBy` conflict), so a value that evaluated without the report provably has no collision. A present collision field that fails to decode SHALL still be refused.
+(Requirement: The accessor does not default a report the value does not carry) The one exception is the collision report: an absent `collisions` or `collidingEntries` SHALL decode as empty, because a schema that carries `#contracts` without them fails to evaluate a platform whose enabled entries share a contract key (the `definedBy` conflict), so a value that evaluated without the report provably has no collision. A present collision field that fails to decode SHALL still be refused.
 
 #### Scenario: An inventory that predates the collision report reads no collision
 
-- **WHEN** a platform module pinning core `2.0.0-alpha.12` (whose `#contracts` carries no `collisions` or `collidingEntries`) is acquired
-- **THEN** `Contracts()` returns a nil error, empty `Collisions` and `CollidingEntries`, and every other field exactly as it decoded before this change
+- **WHEN** a platform is built with `NewPlatformFromValue` from a value whose `#contracts` carries every other report field and no `collisions` or `collidingEntries`
+- **THEN** `Contracts()` returns a nil error, empty `Collisions` and `CollidingEntries`, and every other field as the value holds it
 
 ### Requirement: AcquirePlatformFromDir stamps the source of a platform with no overlay and the module root as its Root
 The kernel SHALL expose `AcquirePlatformFromDir(ctx, dir)`, which loads a `#Platform` CUE package from a directory through the acquisition shape gate, constructs the typed platform via `platform.NewPlatformFromValue`, and stamps `Source` in on-disk mode: `Overlay` nil, `Root` = the absolute path of the enclosing module root (the nearest ancestor holding `cue.mod/module.cue`, the directory itself when it is the root).
