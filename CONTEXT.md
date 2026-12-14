@@ -20,6 +20,7 @@ Router only. Facts and rules are in `AGENTS.md`.
 | Docs bundle, a site page or a doc comment on an exported symbol | `references/docs-bundle.md` | `docs/site/`, `docs-kit.cue` |
 | Choose a commit type, or fix a stalled release | `references/commit-style.md` | `migrations/` |
 | Cite an enhancement in a comment | `references/comment-citations.md` | `references/enhancements.md` at the workspace root |
+| Resolve a citation of the form `ADR-013, decision <id>` | `references/walkthrough-decisions.md` | `adr/` |
 | Embed the kernel | `docs/getting-started.md` | `README.md` |
 | Migration notes for a break | `migrations/` | `adr/` |
 | Commit, open a PR or write GitHub text | `references/git-text.md` at the workspace root | |
