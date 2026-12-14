@@ -1,0 +1,558 @@
+idea: "Kernel.ValidateConfigDetailed returns only an error: the merged CUE value that no frontend reads goes from its signature before 1.0.0"
+idea_history: []
+claims:
+  - id: "c1"
+    claim: "Guess: no production code of the cli reads the value that ValidateConfigDetailed returns; it calls the function at two sites and drops the value"
+    mark: true
+    source: "evidence/01-readers-of-the-result"
+    read_at: "6e9dfcc3"
+  - id: "c2"
+    claim: "Guess: the controller calls ValidateConfigDetailed at one site and drops the returned value"
+    mark: false
+    source: "evidence/01-readers-of-the-result"
+    read_at: "6e9dfcc3"
+  - id: "c3"
+    claim: "Guess: inside library, only tests read the returned value, and no production code of opm/ or opm/helper does"
+    mark: true
+    source: "evidence/01-readers-of-the-result"
+    read_at: "6e9dfcc3"
+  - id: "c4"
+    claim: "Guess: at least one requirement under openspec/specs states that ValidateConfigDetailed returns the merged value"
+    mark: true
+    source: "openspec/specs/config-validation/spec.md:68"
+    read_at: "6e9dfcc3"
+  - id: "c5"
+    claim: "Guess: task api:diff compares the exported API with the last release and will list the signature of ValidateConfigDetailed as the only incompatible change"
+    mark: true
+    source: ".tasks/api-diff.sh:5"
+    read_at: "6e9dfcc3"
+  - id: "c6"
+    claim: "Guess: the active change publish-go-api-bundle does not touch ValidateConfigDetailed or its docs"
+    mark: true
+    source: "openspec/changes/publish-go-api-bundle/proposal.md:1"
+    read_at: "6e9dfcc3"
+  - id: "c7"
+    claim: "Kernel.ValidateConfigDetailed has the signature (schema cue.Value, sources []Source) (cue.Value, error) and passes the result of the unexported validateSources on"
+    mark: true
+    source: "opm/kernel/validate.go:45"
+    read_at: "6e9dfcc3"
+  - id: "c8"
+    claim: "The acquire and synthesis paths of the kernel call the unexported helpers validateCompiled and validateValues at four sites and drop the returned value at each"
+    mark: true
+    source: "opm/kernel/acquire.go:496"
+    read_at: "6e9dfcc3"
+  - id: "c9"
+    claim: "The config-validation spec states the two-value signature in the requirement Single Kernel Validation Primitive, and its scenarios say that the method returns the merged value on success and (cue.Value{}, nil) for no values"
+    mark: true
+    source: "openspec/specs/config-validation/spec.md:75"
+    read_at: "6e9dfcc3"
+  - id: "c10"
+    claim: "The kernel-runtime spec says in the scenario ValidateConfigDetailed is a kernel method that the method returns the merged cue.Value plus a CUE-native error"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md:283"
+    read_at: "6e9dfcc3"
+  - id: "c11"
+    claim: "The kernel-runtime requirement Returned values keep their operation's runtime alive while the caller holds them names a validated value beside an artifact's Package"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md:220"
+    read_at: "6e9dfcc3"
+  - id: "c12"
+    claim: "Until the first GA release of the library, a breaking change of opm/ is allowed only as a feat! commit whose BREAKING CHANGE footer is the migration note"
+    mark: true
+    source: "CONSTITUTION.md:123"
+    read_at: "6e9dfcc3"
+  - id: "c13"
+    claim: "The lint config enables the standard set and depguard, and no linter that reports an unused result of an unexported function"
+    mark: true
+    source: ".golangci.yml:8"
+    read_at: "6e9dfcc3"
+  - id: "c14"
+    claim: "The guide docs/getting-started.md shows the call with two results and names the first userValues, and the planned site page docs/site/embedding/embed-the-kernel.md shows it with a dropped first result"
+    mark: true
+    source: "docs/getting-started.md:96"
+    read_at: "6e9dfcc3"
+  - id: "c15"
+    claim: "A test proves what it read off the merged value through a typed schema field, an expected value passed as one more source, or a closed schema; a schema that pins the value itself cannot show that a source set it"
+    mark: true
+    source: "evidence/01-readers-of-the-result"
+    read_at: "6e9dfcc3"
+  - id: "c16"
+    claim: "A comment in required_config_test.go says that the controller checks one values source with ValidateConfigDetailed before synthesis, and the controller at its main holds no such call"
+    mark: true
+    source: "opm/kernel/required_config_test.go:155"
+    read_at: "6e9dfcc3"
+critical:
+  - behaviour: "Single Kernel Validation Primitive"
+    criterion: "public-contract"
+    why: "The signature of Kernel.ValidateConfigDetailed is exported Go API that the cli and every embedder compile against."
+    by: "agent"
+    at: "2026-12-14T18:45:37Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+entries:
+  - id: "q1"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T18:45:07Z"
+    question: "Does Kernel.ValidateConfigDetailed keep its unused CUE result at 1.0.0?"
+    background: "The method returns the merged CUE value and an error. No frontend reads the value: the cli drops it at both of its call sites, and the controller does not call the method. After 1.0.0 the signature can change only in a new major."
+    options:
+      a: "Drop the result in its own small breaking change before 1.0.0"
+      b: "Keep the result at 1.0.0"
+    pros:
+      a: "The public surface holds no result that nobody reads when it becomes a contract"
+      b: "No break for an embedder, and no edit in the cli"
+    cons:
+      a: "One more breaking beta, and the cli edits two call sites"
+      b: "An unread CUE value stays in the signature until a new major"
+    recommended: "a"
+    reason: "No frontend reads the value (the lookup of library's change on the render output), and after 1.0.0 the removal is a new major."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "task api:diff lists one incompatible change, the signature of ValidateConfigDetailed, and the library releases 1.0.0-beta.13"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: No frontend reads the value (the lookup of library's change on the render output), and after 1.0.0 the removal is a new major."
+      by: "owner"
+      rule: null
+      at: "2026-12-14T18:45:10Z"
+    thoughts: "The owner gave this answer on 2026-12-14, beside the plan of library's change on the render output: Drop the result in its own small breaking change before 1.0.0."
+    evidence: "evidence/01-readers-of-the-result"
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
+  - id: "q2"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:27Z"
+    question: "What does ValidateConfigDetailed return after the change?"
+    options:
+      a: "Only an error: nil when the values satisfy the schema, nil for no values, and the errors of today for every refusal"
+      b: "An error and a bool that says whether values were supplied"
+    cons:
+      b: "No caller asks whether values were supplied, a caller that wants to know counts its own sources, and the bool would be one more result to keep after 1.0.0"
+    recommended: "a"
+    reason: "The owner's answer removes the result. Which values are refused, and with which error, stays as it is: the validation path changes only what it hands back."
+    predicted_answer: null
+    predicted_outcome: "Every test of the refusals in opm/kernel/validate_test.go passes with its expectations unchanged"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:27Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q3"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:27Z"
+    question: "Does the method keep its name ValidateConfigDetailed?"
+    options:
+      a: "The name stays ValidateConfigDetailed"
+    cons: null
+    recommended: "a"
+    reason: "The config-validation spec names ValidateConfigDetailed as the one validation method and says that ValidateConfig does not exist. No rule of the repo asks for another name."
+    predicted_answer: null
+    predicted_outcome: "The exported method list in opm/kernel/kernel_test.go stays as it is"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "openspec/specs/config-validation/spec.md"
+      at: "2026-12-14T18:45:27Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q4"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:28Z"
+    question: "How does a consumer that wants the merged values get them after the change?"
+    options:
+      a: "No new function: the consumer reads Instance.Values() of the instance that it builds, and the breaking note says so"
+      b: "A new kernel function that returns the merged values"
+    cons:
+      b: "No consumer needs it today, and a new exported function before 1.0.0 is a contract with no user behind it"
+    recommended: "a"
+    reason: "The instance holds the merged values as evaluated, and both frontends read values there. Principle VII of the constitution defers a new public symbol until a consumer needs it."
+    predicted_answer: null
+    predicted_outcome: "task api:diff lists no added symbol"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:28Z"
+    thoughts: null
+    evidence: "evidence/01-readers-of-the-result"
+    leads_to: "none"
+    doubt: "An embedder outside the two frontends may read the merged value today, and no search can show that; it would have to build an instance to get its values back."
+    observed: null
+  - id: "q5"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:28Z"
+    question: "Which title and type does the pull request take?"
+    options:
+      a: "feat(kernel)!: return only an error from ValidateConfigDetailed, with a BREAKING CHANGE footer that is the migration note"
+    cons: null
+    recommended: "a"
+    reason: "Principle VI of the constitution: until the first GA release a breaking change of opm/ is a feat! commit whose BREAKING CHANGE footer is the migration note. It releases the next beta, 1.0.0-beta.13."
+    predicted_answer: null
+    predicted_outcome: "The release pull request of the library proposes 1.0.0-beta.13 and its changelog shows the note"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "CONSTITUTION.md"
+      at: "2026-12-14T18:45:28Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q6"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:28Z"
+    question: "Does the change correct the test comment that says the controller calls this method?"
+    options:
+      a: "Correct the comment in this change: the controller made that check once and removed it"
+      b: "Leave the comment and name it as a lead"
+    cons:
+      b: "A comment that is known to be false would stay in a file that this change edits"
+    recommended: "a"
+    reason: "The comment explains why the test exists, and its fact is wrong today. The file changes anyway."
+    predicted_answer: null
+    predicted_outcome: "A search of opm/ for the words the controller checks one values source lists nothing"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:28Z"
+    thoughts: null
+    evidence: "evidence/01-readers-of-the-result"
+    leads_to: "none"
+    doubt: "The comment is in a test file that the owner did not ask to change, and the owner may want this change to hold the signature and nothing else."
+    observed: null
+  - id: "q7"
+    type: "decision"
+    phase: "idea"
+    scope: "flow"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T18:45:37Z"
+    question: "Where is the work tracked?"
+    options:
+      a: "On the tracker issue of the road to 1.0.0, open-platform-model/.github#38, with no issue of its own and no enhancement entry"
+      b: "An issue of its own in the library repo"
+    cons:
+      b: "The owner follows the road on one issue, and a second issue would split the record"
+    recommended: "a"
+    reason: "The owner's standing instruction for the road to 1.0.0. The change delivers no line of an enhancement, so the proposal says Delivers None."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:37Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q8"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T18:45:37Z"
+    question: "Which parts does the change have?"
+    options:
+      a: "Two parts: the validation entry (the method, with the functions behind it), and the records and docs"
+      b: "Three parts, with the unexported functions as a part of their own"
+    cons:
+      b: "The unexported functions are reached only through the method and through the acquire and synthesis verbs, so they have no interface of their own for a test"
+    recommended: "a"
+    reason: "A part is what a caller can reach. The functions behind the method are the inside of the validation entry."
+    predicted_answer: null
+    predicted_outcome: "The seam map of the design holds two rows"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:37Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q9"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q8"
+    replaces: null
+    asked: "2026-12-14T18:45:51Z"
+    question: "Where do the tests of the validation entry go?"
+    options:
+      a: "Kernel.ValidateConfigDetailed with schemas and sources built in the test, a read of the method's type with reflect, and the tests inside the package for the mode without concreteness"
+    cons: null
+    recommended: "a"
+    reason: "The repo tests this kind of part at this seam only: every test of validation calls the method or, for the mode with no public door, the function behind it. Catches: a second result, a value that is refused or accepted differently, a lost origin in a position, a lost marker on a validation failure, a values field that is not unwrapped, sources that are not merged, an import that does not resolve through the kernel's registry. Misses: that the cli compiles against the new signature, which the consumer build job of the pull request shows and which fails by design until the cli moves. Outside systems: the in-process registry for the two tests of imports, and the real registry through the shared module cache for the flow test."
+    predicted_answer: null
+    predicted_outcome: "go test ./opm/kernel/ holds a test that fails when the method has two results"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:51Z"
+    thoughts: null
+    evidence: "evidence/01-readers-of-the-result"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q10"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q8"
+    replaces: null
+    asked: "2026-12-14T18:45:51Z"
+    question: "Where do the tests of the records and docs go?"
+    options:
+      a: "Not proven by a test: the docs build and the citation check of task check catch a broken page or a wrong citation, and verify reads the docs list"
+    cons: null
+    recommended: "a"
+    reason: "The repo has no test that reads the words of a doc. Catches: a broken docs build (task docs:bundle:check) and a wrong citation (task cite-lint). Misses: the words themselves, which verify reads against the Docs section of the design. Outside systems: none."
+    predicted_answer: null
+    predicted_outcome: "task check passes with the changed docs"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:45:51Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q11"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q9"
+    replaces: null
+    asked: "2026-12-14T18:46:13Z"
+    question: "What does a caller of the validation entry see?"
+    options:
+      a: "func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) error, with the errors of today: a *ConfigValidationError for values that do not satisfy the schema, the raw error for a source that does not compile or load, and nil for no values"
+    cons: null
+    recommended: "a"
+    reason: "The owner's answer removes the first result and nothing else. The arguments, the order of the sources and each error keep their meaning."
+    predicted_answer: null
+    predicted_outcome: "go doc ./opm/kernel Kernel.ValidateConfigDetailed prints a signature with one result, error"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:46:13Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q12"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q9"
+    replaces: null
+    asked: "2026-12-14T18:46:13Z"
+    question: "Do the unexported functions behind the method keep their merged-value result?"
+    options:
+      a: "No: validateSources, validateCompiled and validateValues return only an error, and their callers and the tests inside the package follow"
+      b: "Yes: only the exported method drops the value"
+    cons:
+      b: "Three functions would return a value that no caller in the repo reads"
+    recommended: "a"
+    reason: "No production caller reads the value at any level, so the result is dead code on the whole path. Principle VII of the constitution asks for the simplest form."
+    predicted_answer: null
+    predicted_outcome: "A search of opm/kernel/validate.go for the words cue.Value, error lists no function result"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:46:13Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "A later kernel verb that hands back merged values would bring the result of these functions back, and the wider edit touches the acquire and synthesis paths, which the owner did not name."
+    observed: null
+  - id: "q13"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q9"
+    replaces: null
+    asked: "2026-12-14T18:46:13Z"
+    question: "How do the tests prove what they read off the merged value today?"
+    options:
+      a: "Through the method itself: a typed schema field shows that a source set it, an expected value passed as one more source shows the exact value, and a closed schema shows the unwrap"
+      b: "Through a test-only door of the package that returns the merged value"
+    cons:
+      b: "A test-only door keeps the value alive inside the package and tests the inside of the method, not what a caller can see"
+    recommended: "a"
+    reason: "A probe ran each form against the method as it is today and each one passed and failed where it should. A schema that pins the value itself cannot show that a source set it, so no test proves presence that way."
+    predicted_answer: null
+    predicted_outcome: "No test file under opm/kernel reads a field of a value that ValidateConfigDetailed returned, and export_test.go gains no function"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:46:13Z"
+    thoughts: null
+    evidence: "evidence/01-readers-of-the-result"
+    leads_to: "none"
+    doubt: "An expected value passed as one more source changes the input of the test, so a test can pass for another reason than the one it names if the writer picks the wrong form for the fact."
+    observed: null
+  - id: "q14"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q9"
+    replaces: null
+    asked: "2026-12-14T18:46:13Z"
+    question: "Where does the test of the method's type go?"
+    options:
+      a: "In opm/kernel/kernel_test.go, beside the test of the exported surface"
+    cons: null
+    recommended: "a"
+    reason: "The repo keeps its tests of the kernel's surface in that file."
+    predicted_answer: null
+    predicted_outcome: "opm/kernel/kernel_test.go holds a test that reads the type of ValidateConfigDetailed"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:46:13Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q15"
+    type: "decision"
+    phase: "idea"
+    scope: "slices"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q8"
+    replaces: null
+    asked: "2026-12-14T18:46:24Z"
+    question: "How is the change cut into slices?"
+    options:
+      a: "One slice: the tests of the new signature first, then the method, the functions behind it, the doc comments, the guide and the plan of the site page"
+      b: "Two slices: the code, then the records and docs"
+    cons:
+      b: "The doc comment of the method changes with its signature, and what is left for a second slice is two files with no scenario of their own"
+    recommended: "a"
+    reason: "The tree builds only when the method and every caller in the tests move together, and the docs that remain are two files. Its seam is both rows of the seam map."
+    predicted_answer: null
+    predicted_outcome: "tasks.md holds one section, and the branch holds one tests commit and one code commit before the docs pass"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T18:46:24Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
