@@ -107,3 +107,28 @@ No doc changed in the docs pass: the docs writer found no doc that the change ma
 ### Answers
 
 None.
+
+## Fix round
+
+Base: origin/main. The first verify pass (`Verify rules: openspec/verify.md`) reported three findings. Each finding, its route and its outcome:
+
+1. Code review, a breach of `AGENTS.md`, "A statement has one home": `docs/getting-started.md` restated the contract of `ValidateConfigDetailed` (that it returns only an error, and that the merged values are read from `Instance.Values()`). Task 1.7 and the New item of the Docs section of `design.md` had asked for that sentence. Route: Fix, text only. Outcome: the guide now points to the godoc of `Kernel.ValidateConfigDetailed` for what it returns and where the merged values are; the New item of the Docs section and the words of task 1.7 now ask for that pointer. Commits `64b3c94b` docs(kernel): point the guide to the godoc for the validation result, and `095c243d` docs(openspec): add decision fields to the change research.
+2. Code review, a breach of `openspec/config.yaml` `rules.design`: the three subsections of `## Research & Decisions` in `design.md` had a Finding field and no Decision and no Rationale field. Route: Fix, text only. Outcome: each subsection now has a Decision field and a Rationale field after Explored; the Finding fields stay. Commit `095c243d`.
+3. Code review, past commits: three commits use the scope `openspec`, which the scope list of `AGENTS.md`, Style, does not name. Route: Past commit. Outcome: answered by the owner's standing answer of 2026-12-12 and 2026-12-13 ("Keep them, in all seven changes", which holds for every V1 change, and names the scope `openspec`). The fix commit `095c243d` uses the same scope and is recorded too. The commit that adds this section also uses the scope `openspec` and cannot record itself.
+
+Leads of the first pass, not fixed: the validation paragraph of the `opm/kernel` package doc repeats part of the method's godoc; the proof "the expected value as one more source" and the registry constraint schema repeat in the tests; the `consumer-build` job fails for the cli by design; the clause "positions contributed by the schema carry the schema's own filenames" has no test (an OpenSpec suggestion, already in the live spec).
+
+Writer of the round: one fresh code writer, text only. Its assumptions: the guide names the godoc of `Kernel.ValidateConfigDetailed` as the pointer; the Decision of "What the API diff shows" comes from the title decision of `decisions.md` and the Finding text; the guide need not name `Instance.Values()`, because the godoc holds it.
+
+Checks of the round: test lock against `87579502`, no test file differs; `task test` exit 0, 23 packages ok.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `task check:commit`, exit 0 at both fix commits (28 passed, 0 failed)
+
+### Answers
+
+- Answer: past | 0239a973245d318006ffbea7239f20331f5d3b23 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
+- Answer: past | 5e203e28597642a63a4e233aec18a0c4a4860776 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
+- Answer: past | 875795026042f68363e1c0c4c33a551610afccb0 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
+- Answer: past | 095c243df8640a612fdac024e185bab4ea01c815 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
