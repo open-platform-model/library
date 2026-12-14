@@ -250,12 +250,12 @@ for _, r := range result.Diagnostics.ResolvedVersions {
     }
 }
 for _, r := range result.Compiled {
-    // r.JSON is the rendered object, exported from the build once: decode it
-    // with a JSON decoder, or marshal it to YAML. No CUE SDK is needed.
+    // Decode r.JSON with a JSON decoder, or marshal it to YAML.
     var obj map[string]any
     if err := json.Unmarshal(r.JSON, &obj); err != nil {
         return err
     }
+    _ = obj // one rendered object
 }
 ```
 
