@@ -95,13 +95,10 @@ func assertRuntimeNameReachesOnlyManagedBy(t *testing.T, k *kernel.Kernel, inst 
 	}
 }
 
-// decodeCompiled exports c's value to JSON and decodes it with every number
-// kept as its literal.
+// decodeCompiled decodes the JSON of c with every number kept as its literal.
 func decodeCompiled(t *testing.T, c *kernel.Compiled) map[string]any {
 	t.Helper()
-	b, err := c.Value.MarshalJSON()
-	require.NoError(t, err)
-	dec := json.NewDecoder(bytes.NewReader(b))
+	dec := json.NewDecoder(bytes.NewReader(c.JSON))
 	dec.UseNumber()
 	var obj map[string]any
 	require.NoError(t, dec.Decode(&obj))

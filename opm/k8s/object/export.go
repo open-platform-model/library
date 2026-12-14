@@ -1,11 +1,11 @@
 package object
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
+	"github.com/open-platform-model/library/opm/kernel"
 )
 
 // Exported is one Resource after its single export: the JSON bytes CUE
@@ -56,6 +56,10 @@ type ExportError struct {
 	Resource string
 	// Step is the step that failed.
 	Step ExportStep
+	// Component and Transformer name the pair that rendered the failing
+	// object (compile-only stub; Export does not fill them yet).
+	Component   string
+	Transformer string
 	// Err is the cause.
 	Err error
 }
@@ -68,9 +72,6 @@ func (e *ExportError) Error() string {
 // Unwrap returns the cause.
 func (e *ExportError) Unwrap() error { return e.Err }
 
-// errNotObject is the cause of a decode that yields no object map.
-var errNotObject = errors.New("the exported JSON is not an object")
-
 // Export exports each resource from CUE exactly once, in input order, and
 // returns one [Exported] per input, index-aligned. Each object is decoded from
 // the bytes of that one export. A value whose JSON is not an object (a list,
@@ -80,33 +81,9 @@ var errNotObject = errors.New("the exported JSON is not an object")
 // Export never changes or drops its input. The caller drops its Resources
 // after the export to release the CUE build they pin. A nil Resource in the
 // input, or one with no CUE value, fails at [ExportMarshal].
-func Export(resources []*Resource) ([]Exported, error) {
-	out := make([]Exported, len(resources))
-	for i, r := range resources {
-		if r == nil {
-			return nil, &ExportError{Index: i, Resource: "<nil>", Step: ExportMarshal, Err: errors.New("nil resource")}
-		}
-		if !r.Value.Exists() {
-			return nil, &ExportError{Index: i, Resource: "<no value>", Step: ExportMarshal, Err: errors.New("resource has no value")}
-		}
-		b, err := r.MarshalJSON()
-		if err != nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportMarshal, Err: err}
-		}
-		var obj map[string]any
-		if err := json.Unmarshal(b, &obj); err != nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportDecode, Err: err}
-		}
-		if obj == nil {
-			return nil, &ExportError{Index: i, Resource: r.String(), Step: ExportDecode, Err: errNotObject}
-		}
-		out[i] = Exported{
-			JSON:        b,
-			Object:      &unstructured.Unstructured{Object: obj},
-			Instance:    r.Instance,
-			Component:   r.Component,
-			Transformer: r.Transformer,
-		}
-	}
-	return out, nil
+//
+// Compile-only stub of the new form: it takes the compiled objects of a
+// render and is not implemented yet.
+func Export(compiled []*kernel.Compiled) ([]Exported, error) {
+	panic("not implemented")
 }

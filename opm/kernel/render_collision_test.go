@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"cuelang.org/go/cue"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -41,9 +40,9 @@ func logCompiled(t *testing.T, res *kernel.RenderResult) {
 		return
 	}
 	for _, c := range res.Compiled {
-		kind, _ := c.Value.LookupPath(cue.ParsePath("kind")).String()
-		name, _ := c.Value.LookupPath(cue.ParsePath("metadata.name")).String()
-		by, _ := c.Value.LookupPath(cue.ParsePath(`metadata.annotations."built-by"`)).String()
+		kind, _ := compiledString(c, "kind")
+		name, _ := compiledString(c, "metadata", "name")
+		by, _ := compiledString(c, "metadata", "annotations", "built-by")
 		t.Logf("rendered %s %s built-by=%q (transformer %s)", kind, name, by, c.Transformer)
 	}
 }

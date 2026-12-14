@@ -106,10 +106,8 @@ func compiledSummary(t *testing.T, compiled []*kernel.Compiled) []string {
 	t.Helper()
 	out := make([]string, 0, len(compiled))
 	for _, c := range compiled {
-		kind, err := c.Value.LookupPath(cue.ParsePath("kind")).String()
-		require.NoError(t, err)
-		name, err := c.Value.LookupPath(cue.ParsePath("metadata.name")).String()
-		require.NoError(t, err)
+		kind := mustCompiledString(t, c, "kind")
+		name := mustCompiledString(t, c, "metadata", "name")
 		out = append(out, c.Component+"/"+kind+"/"+name)
 	}
 	return out
@@ -145,8 +143,7 @@ func TestRender_HappyOnDiskInputs(t *testing.T) {
 		assert.Equal(t, "web-demo", c.Instance)
 		assert.NotEmpty(t, c.Component)
 		assert.True(t, strings.HasPrefix(c.Transformer, renderTxPath+"/"), c.Transformer)
-		managedBy, err := c.Value.LookupPath(cue.ParsePath(`metadata.labels."app.kubernetes.io/managed-by"`)).String()
-		require.NoError(t, err)
+		managedBy := mustCompiledString(t, c, "metadata", "labels", "app.kubernetes.io/managed-by")
 		assert.Equal(t, "render-test", managedBy, "#runtimeName reaches every rendered object through core's #context projection")
 	}
 
@@ -630,20 +627,16 @@ func TestRender_RepeatedRendersShareNothing(t *testing.T) {
 	assert.Equal(t, first.Diagnostics, second.Diagnostics)
 	require.Len(t, second.Compiled, len(first.Compiled))
 	for i := range first.Compiled {
-		a, err := first.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		b, err := second.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		assert.Equal(t, string(a), string(b), "render %d is byte-identical", i)
+		assert.NotEmpty(t, first.Compiled[i].JSON, "render %d carries its JSON", i)
+		assert.Equal(t, string(first.Compiled[i].JSON), string(second.Compiled[i].JSON), "render %d is byte-identical", i)
 		assert.Equal(t, first.Compiled[i].Component, second.Compiled[i].Component)
 		assert.Equal(t, first.Compiled[i].Transformer, second.Compiled[i].Transformer)
 	}
-	// Value.Context is deprecated for combining values, which is not what
-	// happens here: it is read only to assert the lifetime rule (enhancement 0019: each
-	// render builds in its own context, never the Kernel's).
-	assert.NotSame(t, first.Compiled[0].Value.Context(), second.Compiled[0].Value.Context(), //nolint:staticcheck // lifetime assertion (enhancement 0019), not value combination
-		"each render builds in its own context")
-	assert.NotSame(t, plat.Package.Context(), first.Compiled[0].Value.Context(), "the platform's context is the acquire's, not the render's") //nolint:staticcheck // same
+	// The two results hold no built value, so nothing of the two builds is
+	// shared: the bytes of one render are not the bytes of the other.
+	require.NotEmpty(t, first.Compiled[0].JSON)
+	require.NotEmpty(t, second.Compiled[0].JSON)
+	assert.NotSame(t, &first.Compiled[0].JSON[0], &second.Compiled[0].JSON[0], "each render makes its own bytes")
 }
 
 // The single-provider guard in-build (enhancement 0010; library-render-cutover),
@@ -741,11 +734,11 @@ func TestRender_WithRegistryDoesNotMutateEnv(t *testing.T) {
 func summarize(compiled []*kernel.Compiled) ([]string, error) {
 	out := make([]string, 0, len(compiled))
 	for _, c := range compiled {
-		kind, err := c.Value.LookupPath(cue.ParsePath("kind")).String()
+		kind, err := compiledString(c, "kind")
 		if err != nil {
 			return nil, err
 		}
-		name, err := c.Value.LookupPath(cue.ParsePath("metadata.name")).String()
+		name, err := compiledString(c, "metadata", "name")
 		if err != nil {
 			return nil, err
 		}
@@ -796,7 +789,7 @@ func TestRender_ConcurrentKernelsShareNothing(t *testing.T) {
 				return
 			}
 			for _, c := range res.Compiled {
-				managedBy, err := c.Value.LookupPath(cue.ParsePath(`metadata.labels."app.kubernetes.io/managed-by"`)).String()
+				managedBy, err := compiledString(c, "metadata", "labels", "app.kubernetes.io/managed-by")
 				if err != nil {
 					results[i] = result{err: err}
 					return
@@ -857,15 +850,11 @@ func TestRender_LayeredInstanceReflectsValues(t *testing.T) {
 		"web/Service/web-partial-web",
 	}, compiledSummary(t, res.Compiled))
 	for _, c := range res.Compiled {
-		if kind, _ := c.Value.LookupPath(cue.ParsePath("kind")).String(); kind != "Deployment" {
+		if kind, _ := compiledString(c, "kind"); kind != "Deployment" {
 			continue
 		}
-		replicas, err := c.Value.LookupPath(cue.ParsePath("spec.replicas")).Int64()
-		require.NoError(t, err)
-		assert.Equal(t, int64(5), replicas, "the layered value reaches the rendered object")
-		image, err := c.Value.LookupPath(cue.ParsePath("spec.image")).String()
-		require.NoError(t, err)
-		assert.Equal(t, "nginx:1.27", image)
+		assert.Equal(t, "5", mustCompiledNumber(t, c, "spec", "replicas"), "the layered value reaches the rendered object")
+		assert.Equal(t, "nginx:1.27", mustCompiledString(t, c, "spec", "image"))
 	}
 }
 
@@ -1015,15 +1004,15 @@ values: {
 }
 
 // deploymentOf returns the rendered Deployment among compiled.
-func deploymentOf(t *testing.T, compiled []*kernel.Compiled) cue.Value {
+func deploymentOf(t *testing.T, compiled []*kernel.Compiled) *kernel.Compiled {
 	t.Helper()
 	for _, c := range compiled {
-		if kind, _ := c.Value.LookupPath(cue.ParsePath("kind")).String(); kind == "Deployment" {
-			return c.Value
+		if kind, _ := compiledString(c, "kind"); kind == "Deployment" {
+			return c
 		}
 	}
 	t.Fatal("no Deployment rendered")
-	return cue.Value{}
+	return nil
 }
 
 func TestRender_LocalReplacementRefusedUnlessEnabled(t *testing.T) {
@@ -1055,8 +1044,7 @@ func TestRender_PlatformLocalReplacementRendersTheDirectory(t *testing.T) {
 	require.NoError(t, err)
 	assertGateAgrees(t, built, false)
 
-	label, err := deploymentOf(t, res.Compiled).LookupPath(cue.ParsePath(`metadata.labels."render.test/catalog"`)).String()
-	require.NoError(t, err)
+	label := mustCompiledString(t, deploymentOf(t, res.Compiled), "metadata", "labels", "render.test/catalog")
 	assert.Equal(t, "local", label, "the build evaluated the directory's transformer bytes")
 	assert.Equal(t, []kernel.Replacement{{Path: renderCatPath + "@v0", Target: catDir, By: "platform"}}, res.Diagnostics.Replacements)
 	// The replaced path keeps its pinned versions on the resolved rows.
@@ -1076,8 +1064,7 @@ func TestRender_InstanceLocalReplacementRendersNeverPublishedModule(t *testing.T
 
 	res, err := k.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt", LocalReplacements: true})
 	require.NoError(t, err)
-	image, err := deploymentOf(t, res.Compiled).LookupPath(cue.ParsePath("spec.image")).String()
-	require.NoError(t, err)
+	image := mustCompiledString(t, deploymentOf(t, res.Compiled), "spec", "image")
 	assert.Equal(t, "nginx:from-lib", image, "the instance's import resolved from the replacement directory")
 	assert.Equal(t, []kernel.Replacement{{Path: libModulePath, Target: libDir, By: "instance"}}, res.Diagnostics.Replacements)
 	for _, r := range res.Diagnostics.ResolvedVersions {
@@ -1120,10 +1107,9 @@ func TestRender_InstanceReplacementOnPlatformPathIsInert(t *testing.T) {
 	res, err := k.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt", LocalReplacements: true})
 	require.NoError(t, err)
 	deployment := deploymentOf(t, res.Compiled)
-	label := deployment.LookupPath(cue.ParsePath(`metadata.labels."render.test/catalog"`))
-	assert.False(t, label.Exists(), "the build evaluated the platform's pinned catalog bytes, not the instance's redirected copy")
-	image, err := deployment.LookupPath(cue.ParsePath("spec.image")).String()
-	require.NoError(t, err)
+	_, labelErr := compiledString(deployment, "metadata", "labels", "render.test/catalog")
+	assert.Error(t, labelErr, "the build evaluated the platform's pinned catalog bytes, not the instance's redirected copy")
+	image := mustCompiledString(t, deployment, "spec", "image")
 	assert.Equal(t, "nginx:from-lib", image, "the instance-only replacement beside it is still honoured")
 	assert.Equal(t, []kernel.Replacement{{Path: libModulePath, Target: libDir, By: "instance"}}, res.Diagnostics.Replacements,
 		"no row names the platform-named path")
@@ -1173,12 +1159,8 @@ func TestRender_ReplacementRowsAreDataInPathOrder(t *testing.T) {
 		{Path: renderCatPath + "@v0", Target: catDir, By: "platform"},
 	}, res.Diagnostics.Replacements, "one row per honoured replacement, path-sorted, each naming its source")
 	deployment := deploymentOf(t, res.Compiled)
-	image, err := deployment.LookupPath(cue.ParsePath("spec.image")).String()
-	require.NoError(t, err)
-	assert.Equal(t, "nginx:from-lib", image)
-	label, err := deployment.LookupPath(cue.ParsePath(`metadata.labels."render.test/catalog"`)).String()
-	require.NoError(t, err)
-	assert.Equal(t, "local", label)
+	assert.Equal(t, "nginx:from-lib", mustCompiledString(t, deployment, "spec", "image"))
+	assert.Equal(t, "local", mustCompiledString(t, deployment, "metadata", "labels", "render.test/catalog"))
 }
 
 func TestRender_LocalReplacementsFlagIsInertWithoutTheFile(t *testing.T) {
@@ -1196,11 +1178,8 @@ func TestRender_LocalReplacementsFlagIsInertWithoutTheFile(t *testing.T) {
 	assert.Equal(t, off.Diagnostics, on.Diagnostics, "diagnostics are identical under either setting")
 	require.Len(t, on.Compiled, len(off.Compiled))
 	for i := range off.Compiled {
-		a, err := off.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		b, err := on.Compiled[i].Value.MarshalJSON()
-		require.NoError(t, err)
-		assert.Equal(t, string(a), string(b), "object %d is byte-identical", i)
+		assert.NotEmpty(t, off.Compiled[i].JSON, "object %d carries its JSON", i)
+		assert.Equal(t, string(off.Compiled[i].JSON), string(on.Compiled[i].JSON), "object %d is byte-identical", i)
 	}
 }
 

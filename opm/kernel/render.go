@@ -90,6 +90,10 @@ type Compiled struct {
 	// fully evaluated — safe to encode directly to YAML or JSON.
 	Value cue.Value
 
+	// JSON is the rendered object as JSON. Compile-only stub: the render does
+	// not fill it yet.
+	JSON []byte
+
 	// Instance is the name of the ModuleInstance that produced this resource.
 	Instance string
 
