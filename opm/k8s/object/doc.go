@@ -33,8 +33,9 @@
 // render order. It reads exactly four fields from the JSON of each object
 // (apiVersion, kind, metadata.namespace, metadata.name) and validates nothing
 // else. An object with no kind or no metadata.name, and JSON that is not an
-// object, is not a Kubernetes object: it is skipped, never refused, because a frontend that requires manifests already
-// fails at conversion with a better message. [DuplicateIdentitiesError] turns
+// object, is not a Kubernetes object: it is skipped, never refused, because a
+// frontend that requires manifests already fails at conversion with a better
+// message. [DuplicateIdentitiesError] turns
 // the rows into the refusal itself, worded once so every runtime says the
 // same thing. A runtime calls it between render and apply, on the
 // []*kernel.Compiled the kernel returned: the cli in its render workflow, so

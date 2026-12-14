@@ -125,7 +125,7 @@ The case where an instance Module requires a newer OPM-namespace Catalog build t
 _Avoid_: Version drift, mismatch
 
 **Compiled**:
-One rendered object from Render, with instance, component and Transformer provenance and no platform-native fields.
+One rendered object from Render, as JSON bytes, with instance, component and Transformer provenance and no platform-native fields. It holds no CUE value.
 _Avoid_: Manifest, output, resource
 
 ### Schema

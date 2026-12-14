@@ -50,7 +50,7 @@ opm/
     inventory/            Entry + NewEntry, SameObject, the component-blind StaleSet, the canonical inventory Digest and the RenderDigest both runtimes compute equally
     labels/               OPM label keys and values + IsOPMManagedBy, and the AnnotationAdopt key; standard library only; names labels, never stamps them
     lifecycle/            The deletion protocol: NewDeletionPlan (descending kind weight, safety exclusions up front), Advance (one read, delete, skip or done per call, from a caller-owned JSON State) and MayReleaseHold, the hold verdict
-    object/               Resource (a Compiled with Kubernetes accessors), Export (one CUE export per object), the kind-class Weight table, Sort, Stages, Duplicates + DuplicateIdentitiesError
+    object/               Export (decodes each Compiled object's JSON once into the bytes, the object and the provenance), the kind-class Weight table, Sort, Stages, Duplicates + DuplicateIdentitiesError
     ownership/            CanApply and CanDelete, the pure apply and delete ownership verdicts with their reasons, the opmodel.dev/adopt override and SafetyExcluded
   internal/loader/        The kernel's one artifact loader: shape gate, LoadDir (the one build-and-gate step, directory or overlay), FetchArtifact (a published artifact by path@version: fetch, stage as an overlay, build through LoadDir like a directory artifact, gated to the shape the caller names) with FetchModule the #Module entry over it, adding the coordinate identity check
   internal/synth/         Instance synthesis from typed inputs, built inside the module's own staged tree
@@ -67,7 +67,7 @@ The OPM core schema is no longer vendored or embedded — it is fetched at runti
 
 ## Render
 
-`Kernel.Render` is the kernel's single render verb. It renders one instance against one platform as one CUE build: matching and transformer execution are CUE inside the build, not Go, the build reports its verdicts as data, and the kernel's fail-closed gate refuses from them with a `*kernel.RenderError`. Every step, the gate's typed causes and their order, the skip switch and the local-replacements opt-in are specified in the [`opm/kernel` package documentation](opm/kernel/doc.go) (`go doc ./opm/kernel`). The kernel's terminal output is `*kernel.Compiled`, which each frontend wraps in its own resource type.
+`Kernel.Render` is the kernel's single render verb. It renders one instance against one platform as one CUE build: matching and transformer execution are CUE inside the build, not Go, the build reports its verdicts as data, and the kernel's fail-closed gate refuses from them with a `*kernel.RenderError`. Every step, the gate's typed causes and their order, the skip switch and the local-replacements opt-in are specified in the [`opm/kernel` package documentation](opm/kernel/doc.go) (`go doc ./opm/kernel`). The kernel's terminal output is `*kernel.Compiled`: one rendered object as JSON bytes, with its instance, component and transformer provenance and no CUE value, so a held result keeps no build alive. A frontend reads the JSON with the decoder it has; a Kubernetes frontend passes the result to `opm/k8s/object`.
 
 A single Kernel is safe for concurrent use across its method calls, and every operation builds in a context of its own, so a consumer shares one Kernel per process; see the same package documentation for the context lifetime and how to size a render pool.
 

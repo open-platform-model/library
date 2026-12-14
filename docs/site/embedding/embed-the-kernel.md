@@ -43,7 +43,7 @@ Check against: library/opm/kernel/doc.go, library/docs/getting-started.md (Remov
 
 ## What you built
 
-<!-- Two or three sentences on the result: one Go program and one Kernel took a published module and a values file to Kubernetes objects in memory. Each Compiled value carries the instance, component and transformer that produced it; applying the objects, and wrapping them in platform-specific types, is the embedding program's job. -->
+<!-- Two or three sentences on the result: one Go program and one Kernel took a published module and a values file to Kubernetes objects in memory. Each Compiled value carries the instance, component and transformer that produced it; applying the objects, and reading them into platform-specific types, is the embedding program's job. -->
 
 ## Next steps
 
