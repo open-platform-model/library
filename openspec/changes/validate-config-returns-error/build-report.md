@@ -155,3 +155,4 @@ Check command: `task check:commit`, exit 0 at the fix commit (28 passed, 0 faile
 ### Answers
 
 - Answer: past | ab46772d3d2dfd2367c72b1c8a22340fcc041b50 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:35Z
+- Answer: past | d47a3787d108a73f4bc390bf73f40c65975609bf | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:42Z
