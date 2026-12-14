@@ -85,7 +85,7 @@ A Component's requirement of a Contract: every declared Resource is a required d
 _Avoid_: Request, dependency
 
 **Resource**:
-A kind of Contract (`#Resource`) that a Catalog defines in `#resources` and a Component declares. Not a Kubernetes object and not `object.Resource`.
+A kind of Contract (`#Resource`) that a Catalog defines in `#resources` and a Component declares. Not a Kubernetes object.
 _Avoid_: Object, manifest
 
 **Trait**:

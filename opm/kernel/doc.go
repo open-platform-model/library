@@ -81,8 +81,9 @@
 // [Kernel.Render] shares nothing between renders (enhancement 0019). Each
 // render is its own CUE build in a fresh cue.Context created for that call;
 // the kernel drops its own references to it when Render returns and retains
-// no built value between calls. A [Compiled] the caller holds keeps its
-// render's build alive until released. A consumer rendering from several
+// no built value between calls. A [Compiled] holds JSON bytes and no
+// reference to its render's build, so a caller that holds one keeps no build
+// alive. A consumer rendering from several
 // goroutines calls Render on one Kernel with no mutex, and may share one
 // acquired platform across them: each render builds the platform from its
 // Source in its own context and reads no Package (the core floor reads the
@@ -159,7 +160,8 @@
 // itself served from memory, so a render writes no staging file), builds it
 // once, and decodes the matching verdicts ([RenderDiagnostics]) and the
 // rendered output ([RenderResult.Compiled], one entry per rendered object as a
-// [*Compiled] carrying instance, component and transformer provenance).
+// [*Compiled] carrying instance, component and transformer provenance, with
+// the object as JSON bytes that the build exported once).
 // Matching and transformer execution are CUE inside the build, not Go; the
 // build reports its verdicts as data and the kernel's fail-closed gate turns
 // them into a [*RenderError] that carries the full diagnostics, with the typed
