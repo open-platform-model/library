@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-beta.13](https://github.com/open-platform-model/library/compare/v1.0.0-beta.12...v1.0.0-beta.13) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kernel:** Kernel.ValidateConfigDetailed returns only an error and no longer returns the merged CUE value. At each call, remove the first result: write err := k.ValidateConfigDetailed(schema, sources). The values that the method refuses and its errors are unchanged, and a call with no values still returns nil. A caller that needs the merged values reads Instance.Values() of the instance that it builds.
+
+### Features
+
+* **kernel:** return only an error from ValidateConfigDetailed ([#275](https://github.com/open-platform-model/library/issues/275)) ([4dd8091](https://github.com/open-platform-model/library/commit/4dd809159eb36cf18a98943e4fb17af167752a8c))
+
 ## [1.0.0-beta.12](https://github.com/open-platform-model/library/compare/v1.0.0-beta.11...v1.0.0-beta.12) (2026-12-14)
 
 
