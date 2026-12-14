@@ -44,18 +44,24 @@ The decisions stand in `decisions.md`. This section holds what the research foun
 **Context**: The size of the break depends on who reads the merged value.
 **Explored**: Every call of the method in the library, the cli, the controller and the portal, each at its `main`: `evidence/01-readers-of-the-result/README.md`.
 **Finding**: No production code reads the value. The cli drops it at both call sites. The controller has no call: it removed its check before synthesis, and a comment in `opm/kernel/required_config_test.go` still says that it makes the check. Tests read a field of the value at 7 places in the library and at 2 in the cli.
+**Decision**: The method returns only an error. A consumer that wants the merged values reads `Instance.Values()` of the instance that it builds, and no new function is added. The stale test comment about the controller is corrected in this change.
+**Rationale**: No production code reads the value, so removing it breaks no reader, and after 1.0.0 the removal would need a new major. The instance already holds the merged values, and a new public symbol waits until a consumer needs it.
 
 ### How a test proves a fact without the value
 
 **Context**: Seven tests of the library read a field of the merged value to show that sources were merged, that a top-level `values:` field was unwrapped, that the loaded bytes were the compiled bytes, or that an import resolved through the registry. Without the value they need another proof.
 **Explored**: A probe that runs each form of proof against the method as it is today: `evidence/01-readers-of-the-result/probe_test.go.txt`, with its result in the `README.md` beside it.
 **Finding**: Three forms work. A schema field with a type and no value shows that a source set the field, because the check for concreteness passes only then. An expected value passed as one more source shows the exact value: an equal value unifies, and another value is refused as a conflict. A closed schema of the inner fields shows the unwrap. One form does not work: a schema that pins the value itself is concrete already, so it passes when a source is missing.
+**Decision**: The tests prove each fact through the method itself: a typed schema field shows that a source set it, an expected value passed as one more source shows the exact value, and a closed schema of the inner fields shows the unwrap. No test pins the value in the schema.
+**Rationale**: These three forms ran against the method and worked, and the pinned form passes when a source is missing, so it proves nothing.
 
 ### What the API diff shows
 
 **Context**: The change must break one signature and nothing else.
 **Explored**: `.tasks/api-diff.sh`. It compares the branch with the nearest release tag that the base commit reaches.
 **Finding**: The tag `v1.0.0-beta.12` stands on the base commit of this branch, so `task api:diff` lists only what this change alters. The tag is a prerelease, so the task warns and passes.
+**Decision**: The change breaks the one signature of `ValidateConfigDetailed` and nothing else, and the pull request is a `feat(kernel)!` with a `BREAKING CHANGE` footer that is the migration note. `task api:diff` is the check that nothing else moved.
+**Rationale**: The tag stands on the base commit, so the diff lists only what this change alters. A diff with one entry shows that the break is as small as the owner asked.
 
 ## Decisions
 
@@ -149,7 +155,7 @@ Settled at Slices and tests.
 
 ### New
 
-- An embedder must learn where the merged values are when the check no longer returns them: `Instance.Values()` of the instance that it builds. `docs/getting-started.md` says it in its part on validation.
+- An embedder must learn where the merged values are when the check no longer returns them. The godoc of `Kernel.ValidateConfigDetailed` holds that contract; `docs/getting-started.md` points to it in its part on validation and does not restate it.
 
 ### Changed
 
