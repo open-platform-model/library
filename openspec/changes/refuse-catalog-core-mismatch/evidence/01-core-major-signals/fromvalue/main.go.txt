@@ -1,0 +1,66 @@
+// Scratch prototype: does a built cue.Value give back its load graph, so the
+// core majors can be read from the value at platform construction?
+package main
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/build"
+	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/load"
+)
+
+func main() {
+	insts := load.Instances([]string{"."}, &load.Config{Dir: os.Args[1]})
+	ctx := cuecontext.New()
+	val := ctx.BuildInstance(insts[0])
+	if err := val.Err(); err != nil {
+		fmt.Println("build error:", err)
+	}
+	bi := val.BuildInstance()
+	if bi == nil {
+		fmt.Println("val.BuildInstance() is nil")
+		return
+	}
+	fmt.Printf("from the value: Module=%q ImportPaths=%v imports=%d\n", bi.Module, bi.ImportPaths, len(bi.Imports))
+	// A value looked up below the root (what an accessor holds).
+	sub := val.LookupPath(cue.MakePath(cue.Def("registry")))
+	fmt.Printf("sub value has a build instance: %v\n", sub.BuildInstance() != nil)
+	seen := map[*build.Instance]bool{}
+	cores := map[string]map[string]bool{}
+	var walk func(i *build.Instance)
+	walk = func(i *build.Instance) {
+		if seen[i] {
+			return
+		}
+		seen[i] = true
+		for _, ip := range i.ImportPaths {
+			if strings.HasPrefix(ip, "opmodel.dev/core@") {
+				if cores[i.Module] == nil {
+					cores[i.Module] = map[string]bool{}
+				}
+				cores[i.Module][ip] = true
+			}
+		}
+		for _, d := range i.Imports {
+			walk(d)
+		}
+	}
+	walk(bi)
+	mods := make([]string, 0, len(cores))
+	for m := range cores {
+		mods = append(mods, m)
+	}
+	sort.Strings(mods)
+	for _, m := range mods {
+		var cs []string
+		for c := range cores[m] {
+			cs = append(cs, c)
+		}
+		fmt.Printf("  %s imports %v\n", m, cs)
+	}
+}

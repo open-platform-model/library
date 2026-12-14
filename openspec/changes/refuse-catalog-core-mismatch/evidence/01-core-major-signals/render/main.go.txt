@@ -1,0 +1,84 @@
+// Scratch prototype: render one instance against one platform dir with the
+// kernel, and print the error or the rendered pairs.
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"strings"
+
+	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/kernel"
+)
+
+func main() {
+	platDir, instDir := os.Args[1], os.Args[2]
+	reg := os.Getenv("CUE_REGISTRY")
+	k := kernel.New(kernel.WithRegistry(reg))
+	ctx := context.Background()
+	plat, err := k.AcquirePlatformFromDir(ctx, platDir)
+	if err != nil {
+		fmt.Println("ACQUIRE PLATFORM ERROR:", firstLines(err.Error(), 6))
+		return
+	}
+	fmt.Println("platform acquired:", plat.Metadata.Name)
+	if bi := plat.Package.BuildInstance(); bi == nil {
+		fmt.Println("  Platform.Package.BuildInstance() is nil")
+	} else {
+		fmt.Printf("  Platform.Package.BuildInstance(): module=%s imports=%v\n", bi.Module, bi.ImportPaths)
+		for _, d := range bi.Imports {
+			fmt.Printf("    import %s (module %s) imports %v\n", d.ImportPath, d.Module, d.ImportPaths)
+		}
+	}
+	if cf := plat.CoreFloor(); cf != nil {
+		fmt.Println("core floor:", cf)
+	}
+	inst, err := k.AcquireInstanceFromDir(ctx, instDir)
+	if err != nil {
+		fmt.Println("ACQUIRE INSTANCE ERROR:", firstLines(err.Error(), 6))
+		return
+	}
+	res, err := k.Render(ctx, kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "proto"})
+	if err != nil {
+		fmt.Println("RENDER ERROR:", firstLines(err.Error(), 3))
+		var walk func(e error)
+		walk = func(e error) {
+			if te, ok := e.(*oerrors.TransformError); ok {
+				fmt.Printf("  TRANSFORM ERROR component=%s transformer=%s\n    cause: %s\n", te.Component, te.Transformer, firstLines(te.Cause.Error(), 2))
+				return
+			}
+			switch u := e.(type) {
+			case interface{ Unwrap() []error }:
+				for _, x := range u.Unwrap() {
+					walk(x)
+				}
+			case interface{ Unwrap() error }:
+				if x := u.Unwrap(); x != nil {
+					walk(x)
+				}
+			}
+		}
+		walk(err)
+		return
+	}
+	fmt.Printf("RENDER OK: %d objects\n", len(res.Compiled))
+	h := sha256.New()
+	for _, c := range res.Compiled {
+		fmt.Printf("  %s <- %s\n", c.Component, c.Transformer)
+		h.Write(c.JSON)
+	}
+	fmt.Printf("  sha256 of all object JSON, in order: %x\n", h.Sum(nil))
+	for _, r := range res.Diagnostics.ResolvedVersions {
+		fmt.Printf("  resolved %s module=%s platform=%s newer=%v\n", r.Path, r.ModuleVersion, r.PlatformVersion, r.Newer)
+	}
+}
+
+func firstLines(s string, n int) string {
+	ls := strings.Split(s, "\n")
+	if len(ls) > n {
+		ls = append(ls[:n], fmt.Sprintf("... (%d more lines)", len(ls)-n))
+	}
+	return strings.Join(ls, "\n")
+}

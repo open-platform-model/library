@@ -1,0 +1,656 @@
+idea: "The kernel refuses a catalog whose core major differs from its own, with one plain error, before the render"
+idea_history: []
+claims:
+  - id: "c1"
+    claim: "A render fails when the core major of the tool differs from the core major of the catalog"
+    mark: false
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c2"
+    claim: "A render fails with 'output is not concrete' when the core major that the platform package imports differs from the core major that a registered catalog imports, for a component that the deployment transformer renders"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c3"
+    claim: "A wrong pairing of platform and catalog fails every render"
+    mark: false
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c4"
+    claim: "A wrong pairing that renders gives the same bytes as the right pairing (one module, two objects)"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c5"
+    claim: "The load graph of the platform package names, for each module, the core import paths of its packages, with no evaluation and no extra registry call"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c6"
+    claim: "cue.Value.BuildInstance on the root value of a built platform package returns that load graph"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c7"
+    claim: "The module file of a platform lists both core majors exactly when the pairing is wrong (four pairings), and does not say which module asked for which"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c8"
+    claim: "Catalog 4.8.0 lists only core 2 and catalog 4.9.0 lists only core 1 in its published module file and in all its import lines"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c9"
+    claim: "A module with no core at the kernel's major in its dependency list fails in Kernel.SynthesizeInstance with 'cannot find module providing package opmodel.dev/core@v1', before any platform is read"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c10"
+    claim: "Kernel.AcquirePlatformFromDir passes on a wrong pairing and Platform.CoreFloor reports nothing"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c11"
+    claim: "The render refuses a platform on an old core before staging, with a typed error of opm/errors that Platform.CoreFloor also returns, from a fact recorded at construction"
+    mark: true
+    source: "opm/kernel/doc.go:196"
+    read_at: "932ecdbe"
+  - id: "c12"
+    claim: "The controller and the cli both generate the platform module with platformmodule.Roots, Closure and Generate, which pin core at the kernel's major, and then call AcquirePlatformFromDir"
+    mark: true
+    source: "opm/helper/platformmodule/generate.go:75"
+    read_at: "932ecdbe"
+  - id: "c13"
+    claim: "Catalog.Requires returns the committed dependency list of an acquired catalog as plain strings"
+    mark: true
+    source: "opm/catalog/requires.go:41"
+    read_at: "932ecdbe"
+  - id: "c14"
+    claim: "On a wrong pairing each of the five workload transformers of the catalog fails the kernel's own concreteness check, with the same cause text"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c15"
+    claim: "On a platform with two catalogs on different core majors only a pair of the catalog on the other major fails, and the registry key of an entry equals the module path in the load graph"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c16"
+    claim: "A disabled registry entry on another core major stays in the load graph, composes no transformer and does not stop a render"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c17"
+    claim: "A copy of the repo's fixture catalog on core 2, served by an in-process registry, renders on a core 1 platform and reaches the concreteness check for an output that never becomes concrete"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c18"
+    claim: "The loader classifies a failed package load, so a missing core in synthesis is a resolution error of the kind import unprovided inside the returned error"
+    mark: true
+    source: "opm/internal/loader/load.go:124"
+    read_at: "932ecdbe"
+  - id: "c19"
+    claim: "The controller gives a failed synthesis and a failed transform the reason RenderFailed and prints the kernel's message as it is"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c20"
+    claim: "The cli prints a render error and its rows, and any other error through its shared print, with the kernel's message as it is"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c21"
+    claim: "A copy of the fixture catalog on core 2, served as a newer version of the same path, renders the repo's committed fixtures on a platform that pins it: the healthy instance gives 3 objects, the incomplete scenario fails the concreteness check, and the failing scenario gives an output with a CUE error"
+    mark: true
+    source: "evidence/01-core-major-signals"
+    read_at: "932ecdbe"
+  - id: "c22"
+    claim: "The spec requires that a synthesis of a module without the core major of the kernel returns an error that names the package opmodel.dev/core at that major"
+    mark: true
+    source: "openspec/specs/schema-dispatch/spec.md"
+    read_at: "932ecdbe"
+  - id: "c23"
+    claim: "The spec lists the kinds of exported names of opm/errors, and the list holds no cause for a core major"
+    mark: true
+    source: "openspec/specs/config-validation/spec.md"
+    read_at: "932ecdbe"
+critical:
+  - behaviour: "A render that works is never refused for its core majors"
+    criterion: "public-contract"
+    why: "Both frontends render through this verb, and a refusal of a working render would stop deployments after an upgrade of the tool."
+    by: "agent"
+    at: "2026-12-14T22:11:40Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+  - behaviour: "CatalogCoreMismatchError carries the platform, the catalog and both core paths"
+    criterion: "public-contract"
+    why: "The type and its fields are exported API that the 1.0.0 release freezes."
+    by: "agent"
+    at: "2026-12-14T22:11:40Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+  - behaviour: "ModuleCoreMissingError carries the module, the missing core package and the cause"
+    criterion: "public-contract"
+    why: "The type and its fields are exported API that the 1.0.0 release freezes."
+    by: "agent"
+    at: "2026-12-14T22:11:40Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+entries:
+  - id: "q1"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:22Z"
+    question: "When does the kernel give the plain error for a platform and a catalog on different core majors?"
+    background: "Measured on the released kernel: a platform on core 1 with catalog 4.8.0 (core 2), and the reverse, fail the Deployment render but render a module with only config maps, with the same bytes as the right pairing. So a refusal of every wrong pairing before the render refuses renders that work today."
+    options:
+      a: "Before the render, for every wrong pairing"
+      b: "Only when a transformer of a catalog on another core major gives an output that is not concrete: the plain error replaces the confusing one"
+      c: "As b, and the platform also reports the pairing so that a frontend can warn before any render"
+    pros:
+      a: "One rule, known before any build; the controller can show it once on the Platform"
+      b: "Never refuses a render that works; the error names the same facts"
+      c: "No false refusal, and the operator can see the pairing early"
+    cons:
+      a: "Refuses a module that renders today (measured: config maps); refuses every render if a later CUE release repairs the cause"
+      b: "The render build runs first; a wrong pairing stays silent until a workload is rendered"
+      c: "One more exported accessor, and each frontend needs a change to show the warning"
+    recommended: "b"
+    reason: "A false refusal is worse than the confusing error, and b has none; the user still gets one plain error with both core majors and the catalog"
+    stakes: "It decides where the check lives in the kernel and whether a working render can be refused"
+    stopped: "the write stage of the change"
+    holds_up: null
+    predicted_answer: "b"
+    predicted_outcome: "none"
+    answer:
+      choice: "b"
+      text: null
+      why: "The owner's words, 2026-12-14, Plannotator Inbox, passed on by the starter: 'Only when a transformer of a catalog on another core major gives an output that is not concrete; the plain error replaces the confusing one and keeps the cause'"
+      by: "owner"
+      rule: null
+      at: "2026-12-14T21:53:04Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
+  - id: "q2"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:22Z"
+    question: "From what does the kernel learn the core major of the platform and of each catalog?"
+    background: "Four ways were measured or weighed on catalog 4.8.0 and 4.9.0. The built platform value gives back its load graph, which names the core import of the platform module and of each catalog module, with no evaluation and no extra registry call."
+    options:
+      a: "The load graph of the built platform package (the import paths of each module)"
+      b: "The dependency list of the platform module file"
+      c: "The dependency list of each catalog module file"
+      d: "A new field that core or the catalog publishes"
+    pros:
+      a: "Exact per catalog, already in memory, no release of core or the catalog"
+      b: "Already read by the render before staging"
+      c: "A plain published fact; Catalog.Requires returns it today"
+      d: "An explicit contract"
+    cons:
+      a: "Rests on the CUE Go API that returns the build instance of a root value (measured on CUE 0.17.1 only)"
+      b: "A flat list: both majors appear, but not which module asked for which; any other dependency on the second major gives a false refusal"
+      c: "The render takes a platform, not catalogs: a registry read per catalog or a second input; a requirement is not an import"
+      d: "Needs a release of core or of the catalog; no released catalog carries it, so 4.8.0 and older stay unknown"
+    recommended: "a"
+    reason: "It is the one signal that names the catalog and its major with no new input, no release and no registry call"
+    stakes: "It decides whether a release of core or of the catalog comes first, and how exact the error is"
+    stopped: "the write stage of the change"
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: "The owner's words, 2026-12-14, Plannotator Inbox, passed on by the starter: 'The load graph of the built platform package: it names the core import of the platform and of each catalog'"
+      by: "owner"
+      rule: null
+      at: "2026-12-14T21:53:04Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
+  - id: "q3"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:22Z"
+    question: "What does the kernel's message tell the user to change?"
+    background: "The kernel knows the platform, its core major, the catalog, its release and its core major. It does not know which catalog release is built on the right major, nor where the platform came from: a cluster Platform, a platform folder, or the catalog pins of the module (the cli builds a platform from them)."
+    options:
+      a: "The facts and one neutral action: use a release of that catalog built on the platform's core major"
+      b: "As a, and also the second way out: a tool built on the catalog's core major"
+      c: "The facts only; each frontend words the action"
+    pros:
+      a: "True for every platform source; the cli can add its own hint for a module pin, as it does for other refusals"
+      b: "Complete"
+      c: "No promise that the kernel cannot keep"
+    cons:
+      a: "Names no release number, so the user must find the release"
+      b: "Points the user to an older or a prerelease tool, which is rarely the wanted fix"
+      c: "The controller shows the kernel's message as it is, so its users get no action"
+    recommended: "a"
+    reason: "The kernel can keep that promise from what it knows; the fields of the typed error let a frontend say more"
+    stakes: "The message is part of the typed error and both frontends print it as it is"
+    stopped: "the write stage of the change"
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: "The question was not put to the owner; the starter said to take the recommendation as an agent choice. The kernel can keep the promise of one neutral action from what it knows"
+      by: "agent"
+      rule: null
+      at: "2026-12-14T21:53:04Z"
+    thoughts: "Doubt: the message names no release number; the owner can strike the action sentence in the plan review"
+    evidence: null
+    leads_to: "none"
+    doubt: "The message names no release of the catalog to move to, so a user must still find the release that is built on the right core major."
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
+  - id: "q4"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:47Z"
+    question: "Which error does the kernel return for the wrong pairing?"
+    options:
+      a: "A new typed error in opm/errors with the platform, its core major, the catalog, its release and its core major as fields"
+      b: "The existing skew error"
+      c: "A plain error with a sentinel"
+    cons:
+      b: "The skew error compares two versions of one path; here two paths of one module family differ, and the controller would show the reason SkewRefused"
+      c: "A frontend could not read the catalog and the majors without a text match, which both frontends forbid"
+    recommended: "a"
+    reason: "It follows the error for a platform on an old core: additive exported API, a feat with no break, and both frontends print an unknown typed error as it is"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T21:49:47Z"
+    thoughts: "Doubt: the name and the fields wait for the owner's answer on when the kernel refuses"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q5"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "replaced"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:47Z"
+    question: "What does the kernel do for a module whose dependency list holds no core at the kernel's major?"
+    options:
+      a: "A second typed error from the instance synthesis, checked on the module's dependency list before the build, as a slice of this change"
+      b: "The same error as the wrong pairing"
+      c: "Nothing in this change"
+    cons:
+      b: "Another verb, another cause and another fix: the module's dependency list, and no platform or catalog takes part"
+      c: "The user keeps 'cannot find module providing package', which is the same confusion from the same move to core 1"
+    recommended: "a"
+    reason: "The check cannot refuse a build that works: an import of a module that the dependency list does not hold always fails"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T21:49:47Z"
+    thoughts: "Doubt: a local replacement of core was not measured; the size of the change grows by one slice"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q6"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T21:49:47Z"
+    question: "Which modules of the platform's load graph does the kernel compare with the platform's core major?"
+    options:
+      a: "Only the catalog modules of enabled registry entries, by the core imports of all their packages"
+      b: "Every module of the load graph"
+    cons:
+      b: "A disabled entry or a helper module on another major composes no transformer, so it would refuse a platform that renders"
+    recommended: "a"
+    reason: "Only a registered, enabled catalog gives transformers that the platform types with its own core"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T21:49:47Z"
+    thoughts: "Doubt: not measured with two catalogs, a disabled entry or a catalog that imports two majors; with several wrong catalogs the error lists each one"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q7"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "Which condition does the kernel test before it gives the pairing error?"
+    options:
+      a: "A matched pair fails the kernel's own concreteness check, its transformer is listed by an enabled registry entry, and the catalog module of that entry imports a core major that the platform module does not import"
+      b: "As a, and also a pair whose output carries a CUE error"
+      c: "A match on the text of the CUE error"
+    cons:
+      b: "The owner's answer names an output that is not concrete; an output with a CUE error has a cause of its own that was never measured on a wrong pairing"
+      c: "The text belongs to CUE and changes with it; both frontends forbid a text match"
+    recommended: "a"
+    reason: "Each part is a fact that the kernel holds as data, and a right pairing can never meet the third part"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: on a wrong pairing a value that the module really left out meets the condition too; the error keeps the cause, so the user still sees the field"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: "On a wrong pairing, a value that the module really left out also meets the condition, so the first line of the error can point at the pairing when the module is at fault."
+    observed: null
+  - id: "q8"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "What form does the pairing error take when several pairs fail?"
+    options:
+      a: "One error for each catalog on another core major, which holds the transform errors of its pairs as its causes"
+      b: "One error for each failed pair"
+    cons:
+      b: "The same sentence would repeat for each pair: five times for a module with five workloads"
+    recommended: "a"
+    reason: "The user reads the plain sentence once, each cause stays in the text and in the chain, and a search for a transform error still finds each pair"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: a frontend that counts transform errors at the top of the join finds them one level deeper; no frontend does so today"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q9"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "When does the kernel read the load graph of the platform package?"
+    options:
+      a: "Only after a pair failed the concreteness check, from the package value of the platform that the caller passed"
+      b: "At the construction of the platform, as a recorded fact with an accessor"
+    cons:
+      b: "It adds exported API and work to every platform build; the owner did not choose the report on the platform"
+    recommended: "a"
+    reason: "A render that works pays nothing, and the change adds no exported symbol outside opm/errors"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: a platform value with no load graph (built from a value in a test or by an embedder) gives no pairing error; the plain transform error stays, which is today's behaviour"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: "The kernel reads the load graph of the platform value that the caller passed; the graph of the render build itself was not read, and a platform value with no load graph gets no mismatch error."
+    observed: null
+  - id: "q10"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "Through which seams do the tests of the pairing error go?"
+    options:
+      a: "Kernel.Render with a copy of the repo's fixture catalog on core 2 served by the in-process test registry, one flow test on the published catalog 4.8.0, and the reader of the load graph on packages loaded from the test registry"
+      b: "Only the flow test on published catalogs"
+      c: "Only unit tests on hand-built graphs"
+    cons:
+      b: "It needs the public registry, so it skips in a short run, and it stops failing when CUE repairs the cause"
+      c: "A hand-built graph cannot show that a CUE bump changed what the API returns"
+    recommended: "a"
+    reason: "The fixture path was run: the kernel reaches the concreteness check for a fixture catalog on core 2, and the cause does not depend on the CUE defect"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: the fixture catalog on core 2 pulls core 2.0.0-beta.4 from the public registry once for each private test cache"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: "The tests of the render error pull core 2.0.0-beta.4 from the public registry, and the test with two catalogs needs an instance package that the test authors, which was run with a module file that the cue tool wrote, not one that a test wrote."
+    observed: null
+  - id: "q11"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "Through which seam do the tests of the missing-core error go?"
+    options:
+      a: "Kernel.SynthesizeInstance with module fixtures of the in-process test registry and a kernel whose loader pins another core major"
+      b: "A unit test of the check alone"
+    cons:
+      b: "It would not show that the error leaves the verb with the cause and its class"
+    recommended: "a"
+    reason: "The repo has a test of this refusal at this seam today, which the change rewrites"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: none found; the existing test already drives this path"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    kept:
+      - after: "q14"
+        why: "The seam is the same verb in both forms of the check: the test drives Kernel.SynthesizeInstance and reads the error that leaves it"
+        at: "2026-12-14T22:01:57Z"
+    observed: null
+  - id: "q12"
+    type: "decision"
+    phase: "idea"
+    scope: "slices"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-14T22:01:40Z"
+    question: "How does the repo notice that a CUE release changed what the load graph API returns?"
+    options:
+      a: "A test of the reader loads a platform package from the test registry and fails with a message that names the CUE version when the graph is missing or holds other strings"
+      b: "No test; the flow test shows it"
+    cons:
+      b: "The flow test skips without the public registry, and it would fail with a message about a render, not about the API"
+    recommended: "a"
+    reason: "The API was measured on CUE 0.17.1 only, and a silent change would turn the pairing error off without any failing test"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:40Z"
+    thoughts: "Doubt: the test needs core from the public registry or the shared cache, like every test of the in-process registry"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q13"
+    type: "decision"
+    phase: "idea"
+    scope: "flow"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T22:01:41Z"
+    question: "What is the title and the release class of the change?"
+    options:
+      a: "feat(kernel): name a core major mismatch in a failed render (minor on the beta line, releases as library 1.0.0-beta.14)"
+      b: "fix(kernel)"
+    cons:
+      b: "The change adds two exported error types, which is new API"
+    recommended: "a"
+    reason: "Two exported types are added and no exported symbol changes its signature or its meaning; a failed render stays a failed render"
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:41Z"
+    thoughts: "Doubt: the text of two error messages changes; a consumer that matched the old text breaks, and both frontends forbid text matches"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q14"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "question"
+    status: "settled"
+    opened_by: "q1"
+    replaces: "q5"
+    asked: "2026-12-14T22:01:51Z"
+    question: "What does the kernel do for a module whose dependency list holds no core at the kernel's major?"
+    background: null
+    options:
+      a: "When the load of the synthesized package fails with an import that no module provides, and the module's dependency list holds no core at the kernel's major, a second typed error replaces the confusing one and keeps the cause, as a slice of this change"
+      b: "The check on the dependency list runs before the build"
+      c: "The same error as the wrong pairing"
+      d: "Nothing in this change"
+    pros:
+      a: "Nothing that builds is refused, and the cause stays with its class"
+      b: "No failing build runs first"
+      c: "One error type"
+      d: "A smaller change"
+    cons:
+      a: "A module whose load fails for another unprovided import, and that lists no core at the kernel's major, gets this error too"
+      b: "The error would lose the classified cause that the loader gives today, and a check before a build can refuse where the owner chose to refuse nothing that works"
+      c: "Another verb, another cause and another fix: the module's dependency list, and no platform or catalog takes part"
+      d: "The user keeps 'cannot find module providing package', which is the same confusion from the same move to core 1"
+    recommended: "a"
+    reason: "It follows the owner's answer for the pairing error: nothing that builds is refused, and the cause stays in the error with its class"
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: "It follows the owner's answer for the pairing error: nothing that builds is refused, and the cause stays in the error with its class"
+      by: "agent"
+      rule: null
+      at: "2026-12-14T22:01:51Z"
+    thoughts: "Doubt: a module whose load fails for another unprovided import and that also lists no core at the kernel's major gets this error; the kept cause names the real import"
+    evidence: "evidence/01-core-major-signals"
+    leads_to: "none"
+    doubt: "The check after the failed build was not run as code; the failure and its class were measured, the wrap was not."
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null

@@ -1,0 +1,205 @@
+// Scratch prototype: can a small committed fixture catalog on core 2 carry
+// the tests? It serves the library's committed render fixture registry plus
+// a copy of its fixture catalog moved to core 2, and renders the
+// "incomplete output" scenario on a core 1 platform that registers it.
+package main
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing/fstest"
+
+	"cuelang.org/go/mod/modregistrytest"
+
+	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/helper/platformmodule"
+	"github.com/open-platform-model/library/opm/kernel"
+	"github.com/open-platform-model/library/opm/platform"
+)
+
+const prefix = "testing.opmodel.dev/library-render"
+
+var catRef = regexp.MustCompile(`library-render/cat([@/"])`)
+
+func must(err error) {
+	if err != nil {
+		fmt.Println("FATAL:", err)
+		os.Exit(1)
+	}
+}
+
+func main() {
+	regDir, work := os.Args[1], os.Args[2]
+	mapfs := fstest.MapFS{}
+	const catDir = "testing.opmodel.dev_library-render_cat_v0.1.0"
+	must(filepath.WalkDir(regDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(regDir, p)
+		rel = filepath.ToSlash(rel)
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		mapfs[rel] = &fstest.MapFile{Data: data}
+		if strings.HasPrefix(rel, catDir+"/") {
+			s := catRef.ReplaceAllString(string(data), "library-render/catv2$1")
+			s = strings.ReplaceAll(s, "opmodel.dev/core@v1", "opmodel.dev/core@v2")
+			s = strings.ReplaceAll(s, `"v1.2.0"`, `"v2.0.0-beta.4"`)
+			s = strings.Replace(s, "\npackage cat\n", "\npackage catv2\n", 1)
+			mapfs["testing.opmodel.dev_library-render_catv2_v0.1.0/"+strings.TrimPrefix(rel, catDir+"/")] = &fstest.MapFile{Data: []byte(s)}
+		}
+		return nil
+	}))
+	reg, err := modregistrytest.New(mapfs, "")
+	must(err)
+	defer reg.Close()
+	registry := prefix + "=" + reg.Host() + "+insecure,opmodel.dev=ghcr.io/open-platform-model,registry.cue.works"
+	os.Setenv("CUE_REGISTRY", registry)
+	os.Setenv("CUE_CACHE_DIR", filepath.Join(work, "cache"))
+	ctx := context.Background()
+	k := kernel.New(kernel.WithRegistry(registry))
+
+	mkPlatform := func(name, cat string) *platform.Platform {
+		entries := []platformmodule.Entry{{Path: prefix + "/" + cat + "@v0", Version: "v0.1.0", Enable: true}}
+		ms, err := platformmodule.NewRegistry(platformmodule.RegistryConfig{Registry: registry})
+		must(err)
+		deps, err := platformmodule.Closure(ctx, ms, platformmodule.Roots(entries))
+		must(err)
+		files, err := platformmodule.Generate(platformmodule.Input{Name: name, Type: "kubernetes", ModulePath: "opmodel.dev/platforms/" + name + "@v0", Entries: entries, Deps: deps})
+		must(err)
+		dir := filepath.Join(work, "platform-"+name)
+		must(files.WriteTo(dir))
+		p, err := k.AcquirePlatformFromDir(ctx, dir)
+		must(err)
+		return p
+	}
+	mkScenario := func(name, cat string, withHole bool) string {
+		dir := filepath.Join(work, "scen-"+name)
+		must(os.MkdirAll(dir, 0o755))
+		run(dir, "cue", "mod", "init", prefix+"/scen"+name+"@v0")
+		hole := ""
+		if withHole {
+			hole = `
+		hole: {
+			#resources: (cat.#IncompleteResource.metadata.fqn): cat.#IncompleteResource
+			spec: incomplete: note: "never concrete"
+		}`
+		}
+		must(os.WriteFile(filepath.Join(dir, "instance.cue"), []byte(`package scen
+
+import (
+	c "opmodel.dev/core@v1"
+	cat "`+prefix+`/`+cat+`@v0"
+)
+
+c.#ModuleInstance
+
+metadata: {
+	name:      "demo"
+	namespace: "default"
+}
+
+#module: {
+	metadata: {
+		name:       "scen`+name+`"
+		modulePath: "`+prefix+`/scen`+name+`@v0"
+		version:    "0.1.0"
+	}
+	#config: {}
+	#components: {
+		web: {
+			#resources: (cat.#ContainerResource.metadata.fqn): cat.#ContainerResource
+			spec: container: image: "nginx:1.27"
+		}`+hole+`
+	}
+}
+
+values: {}
+`), 0o644))
+		run(dir, "cue", "mod", "get", "opmodel.dev/core@v1.2.0", prefix+"/"+cat+"@v0.1.0")
+		run(dir, "cue", "mod", "tidy")
+		return dir
+	}
+	render := func(label string, p *platform.Platform, dir string) {
+		fmt.Println("-- render", label)
+		inst, err := k.AcquireInstanceFromDir(ctx, dir)
+		if err != nil {
+			fmt.Println("   ACQUIRE INSTANCE ERROR:", cut(err.Error()))
+			return
+		}
+		res, err := k.Render(ctx, kernel.RenderInput{Instance: inst, Platform: p, RuntimeName: "proto"})
+		if err != nil {
+			fmt.Println("   RENDER ERROR:", cut(err.Error()))
+			var re *kernel.RenderError
+			if asErr(err, &re) {
+				fmt.Printf("   FailedPairs: %d\n", len(re.Diagnostics.FailedPairs))
+			}
+			walk(err)
+			return
+		}
+		fmt.Printf("   RENDER OK: %d objects\n", len(res.Compiled))
+	}
+	right := mkPlatform("right", "cat")
+	wrong := mkPlatform("wrong", "catv2")
+	render("right pairing (cat on core 1), output that never becomes concrete", right, mkScenario("a", "cat", true))
+	render("wrong pairing (catv2 on core 2), output that never becomes concrete", wrong, mkScenario("b", "catv2", true))
+	render("wrong pairing (catv2 on core 2), healthy component only", wrong, mkScenario("c", "catv2", false))
+}
+
+func asErr(err error, target **kernel.RenderError) bool {
+	for err != nil {
+		if re, ok := err.(*kernel.RenderError); ok {
+			*target = re
+			return true
+		}
+		u, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return false
+		}
+		err = u.Unwrap()
+	}
+	return false
+}
+
+func run(dir, name string, args ...string) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.Env = os.Environ()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		fmt.Printf("FATAL: %s %v in %s: %v\n%s\n", name, args, dir, err, out)
+		os.Exit(1)
+	}
+}
+
+func cut(s string) string {
+	ls := strings.Split(s, "\n")
+	if len(ls[0]) > 420 {
+		ls[0] = ls[0][:420] + "..."
+	}
+	return ls[0]
+}
+
+func walk(e error) {
+	if te, ok := e.(*oerrors.TransformError); ok {
+		fmt.Printf("     TRANSFORM ERROR component=%s transformer=%s\n       cause: %s\n", te.Component, te.Transformer, cut(te.Cause.Error()))
+		return
+	}
+	switch u := e.(type) {
+	case interface{ Unwrap() []error }:
+		for _, x := range u.Unwrap() {
+			walk(x)
+		}
+	case interface{ Unwrap() error }:
+		if x := u.Unwrap(); x != nil {
+			walk(x)
+		}
+	}
+}

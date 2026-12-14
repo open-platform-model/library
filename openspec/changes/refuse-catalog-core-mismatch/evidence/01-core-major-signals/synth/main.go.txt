@@ -1,0 +1,58 @@
+// Scratch prototype: acquire a module from a dir, synthesize an instance with
+// the kernel (core 1), then render it against a platform dir.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/kernel"
+)
+
+func main() {
+	modDir, platDir := os.Args[1], os.Args[2]
+	k := kernel.New(kernel.WithRegistry(os.Getenv("CUE_REGISTRY")))
+	ctx := context.Background()
+	mod, err := k.AcquireModuleFromDir(ctx, modDir)
+	if err != nil {
+		fmt.Println("ACQUIRE MODULE ERROR:", first(err.Error()))
+		return
+	}
+	fmt.Println("module acquired:", mod.Metadata.Name)
+	inst, err := k.SynthesizeInstance(ctx, kernel.InstanceInput{Module: mod, Name: "demo", Namespace: "default"})
+	if err != nil {
+		fmt.Println("SYNTHESIZE ERROR:", first(err.Error()))
+		var re *oerrors.ResolutionError
+		fmt.Printf("  errors.As ResolutionError=%v", errors.As(err, &re))
+		if re != nil {
+			fmt.Printf(" kind=%q", re.Kind.String())
+		}
+		var fe *oerrors.FetchError
+		fmt.Printf(" FetchError=%v transient=%v\n", errors.As(err, &fe), errors.Is(err, oerrors.ErrTransient))
+		return
+	}
+	fmt.Println("instance synthesized")
+	plat, err := k.AcquirePlatformFromDir(ctx, platDir)
+	if err != nil {
+		fmt.Println("ACQUIRE PLATFORM ERROR:", first(err.Error()))
+		return
+	}
+	res, err := k.Render(ctx, kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "proto"})
+	if err != nil {
+		fmt.Println("RENDER ERROR:", first(err.Error()))
+		return
+	}
+	fmt.Printf("RENDER OK: %d objects\n", len(res.Compiled))
+}
+
+func first(s string) string {
+	ls := strings.Split(s, "\n")
+	if len(ls) > 8 {
+		ls = append(ls[:8], fmt.Sprintf("... (%d more lines)", len(ls)-8))
+	}
+	return strings.Join(ls, "\n")
+}

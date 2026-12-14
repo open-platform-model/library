@@ -1,0 +1,19 @@
+package platform
+
+import (
+	core "opmodel.dev/core@v2"
+	cat0 "opmodel.dev/catalogs/opm@v4"
+)
+
+core.#Platform
+
+metadata: name: "proto"
+type: "kubernetes"
+
+#registry: {
+	"opmodel.dev/catalogs/opm@v4": {
+		enable:   true
+		version:  "4.9.0"
+		#catalog: cat0
+	}
+}

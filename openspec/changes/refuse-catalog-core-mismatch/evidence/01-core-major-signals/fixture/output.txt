@@ -1,0 +1,12 @@
+-- render right pairing (cat on core 1), output that never becomes concrete
+   RENDER ERROR: render refused: executing transforms: component "hole", transformer "testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0": output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0".output.metadata.name: incomplete value string
+   FailedPairs: 0
+     TRANSFORM ERROR component=hole transformer=testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0
+       cause: output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0".output.metadata.name: incomplete value string
+-- render wrong pairing (catv2 on core 2), output that never becomes concrete
+   RENDER ERROR: render refused: executing transforms: component "hole", transformer "testing.opmodel.dev/library-render/catv2/transformers/incomplete-transformer@0.1.0": output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/catv2/transformers/incomplete-transformer@0.1.0".output.metadata.name: incomplete value string
+   FailedPairs: 0
+     TRANSFORM ERROR component=hole transformer=testing.opmodel.dev/library-render/catv2/transformers/incomplete-transformer@0.1.0
+       cause: output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/catv2/transformers/incomplete-transformer@0.1.0".output.metadata.name: incomplete value string
+-- render wrong pairing (catv2 on core 2), healthy component only
+   RENDER OK: 1 objects

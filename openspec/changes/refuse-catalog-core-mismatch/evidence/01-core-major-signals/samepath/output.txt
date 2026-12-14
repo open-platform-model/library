@@ -1,0 +1,31 @@
+-- render wrong pairing, platform Package replaced by an empty value, committed fixture scenarios/incomplete
+   RENDER ERROR: render refused: executing transforms: component "hole", transformer "testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0": output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0".output.
+   FailedPairs: 0
+     TRANSFORM ERROR component=hole transformer=testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0
+       cause: output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0".output.metadata.name: incomplete value string
+-- render wrong pairing, platform Package replaced by an empty value, committed fixture instance
+   RENDER OK: 3 objects
+-- render right pairing (cat 0.1.0 on core 1), committed fixture scenarios/incomplete
+   RENDER ERROR: render refused: executing transforms: component "hole", transformer "testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0": output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0".output.
+   FailedPairs: 0
+     TRANSFORM ERROR component=hole transformer=testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0
+       cause: output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.1.0".output.metadata.name: incomplete value string
+-- render wrong pairing (cat 0.3.0 on core 2), committed fixture scenarios/incomplete
+   RENDER ERROR: render refused: executing transforms: component "hole", transformer "testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0": output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0".output.
+   FailedPairs: 0
+     TRANSFORM ERROR component=hole transformer=testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0
+       cause: output is not concrete: rendered."hole :: testing.opmodel.dev/library-render/cat/transformers/incomplete-transformer@0.3.0".output.metadata.name: incomplete value string
+-- render right pairing (cat 0.1.0 on core 1), committed fixture scenarios/failing
+   RENDER ERROR: render refused: executing transforms: component "crash", transformer "testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.1.0": rendered."crash :: testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.1.0".output: 2 errors in empty disjunction
+   FailedPairs: 1
+     TRANSFORM ERROR component=crash transformer=testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.1.0
+       cause: rendered."crash :: testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.1.0".output: 2 errors in empty disjunction: (and 2 more errors)
+-- render wrong pairing (cat 0.3.0 on core 2), committed fixture scenarios/failing
+   RENDER ERROR: render refused: executing transforms: component "crash", transformer "testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.3.0": rendered."crash :: testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.3.0".output: 3 errors in empty disjunction
+   FailedPairs: 1
+     TRANSFORM ERROR component=crash transformer=testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.3.0
+       cause: rendered."crash :: testing.opmodel.dev/library-render/cat/transformers/broken-transformer@0.3.0".output: 3 errors in empty disjunction: (and 3 more errors)
+-- render right pairing (cat 0.1.0 on core 1), committed fixture instance
+   RENDER OK: 3 objects
+-- render wrong pairing (cat 0.3.0 on core 2), committed fixture instance
+   RENDER OK: 3 objects

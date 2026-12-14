@@ -1,0 +1,69 @@
+package web_app
+
+import (
+	bp "opmodel.dev/catalogs/opm/blueprints/v1beta1"
+	res "opmodel.dev/catalogs/opm/resources/v1beta1"
+)
+
+_c: {
+	name:  "main"
+	image: #config.image
+}
+
+#components: {
+	web: {
+		metadata: name: "web"
+		bp.#StatelessWorkload
+		spec: statelessWorkload: {
+			container: _c
+			scaling: count: #config.replicas
+			restartPolicy: "Always"
+			updateStrategy: type: "RollingUpdate"
+		}
+	}
+	daemon: {
+		metadata: name: "daemon"
+		bp.#DaemonWorkload
+		spec: daemonWorkload: {
+			container: _c
+			restartPolicy: "Always"
+			updateStrategy: type: "RollingUpdate"
+		}
+	}
+	stateful: {
+		metadata: name: "stateful"
+		bp.#StatefulWorkload
+		spec: statefulWorkload: {
+			container: _c
+			restartPolicy: "Always"
+			scaling: count: 1
+			updateStrategy: type: "RollingUpdate"
+		}
+	}
+	task: {
+		metadata: name: "task"
+		bp.#TaskWorkload
+		spec: taskWorkload: {
+			container: _c
+			jobConfig: completions: 1
+			restartPolicy: "Never"
+		}
+	}
+	sched: {
+		metadata: name: "sched"
+		bp.#ScheduledTaskWorkload
+		spec: scheduledTaskWorkload: {
+			container: _c
+			cronJobConfig: scheduleCron: "0 * * * *"
+			restartPolicy: "Never"
+		}
+	}
+	config: {
+		metadata: name: "config"
+		res.#ConfigMaps
+		spec: configMaps: "app-config": {
+			immutable: false
+			data: LOG_LEVEL: "info"
+		}
+	}
+}
