@@ -1,0 +1,32 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The change breaks the public Go API of the kernel and of the Kubernetes tier. The plan rested on five choices that no answer of the owner covered: the removal of the wrapper type, the three points outside the change, and build or park.",
+    "result": "approve",
+    "comments": [
+      {
+        "comment": "Remove `Resource`; `Export` takes the kernel's list.",
+        "change": "None: the plan says this."
+      },
+      {
+        "comment": "Keep the artifact values at 1.0.0.",
+        "change": "design.md: the open questions now state this answer."
+      },
+      {
+        "comment": "Drop the result of `ValidateConfigDetailed` in its own small breaking change before 1.0.0.",
+        "change": "design.md: the open questions now state this answer. The change itself is not part of this plan."
+      },
+      {
+        "comment": "Leave the schema access, and plan a kernel verb for that check as a later feature.",
+        "change": "design.md: the open questions now state this answer."
+      },
+      {
+        "comment": "Approve and build.",
+        "change": "None: the build starts after the push and the draft pull request."
+      }
+    ],
+    "datetime": "2026-12-14T16:36:43Z"
+  }
+}
