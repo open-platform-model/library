@@ -2,7 +2,7 @@
 
 This guide walks through embedding the OPM kernel in a Go program: loading a Module, validating user values against its `#config` schema, acquiring an instance and a platform module, and rendering the instance down to `*kernel.Compiled` values.
 
-The recommended entry point is the `kernel.Kernel` struct, which owns the schema cache used by every operation and no build context: every operation creates its own `cue.Context`, builds in it, and drops it when the call returns, so an artifact you hold pins the context that built it, a rendered `*kernel.Compiled` holds JSON bytes and pins no build, and the Kernel retains nothing (ADR-005, ADR-007). **A single Kernel is safe for concurrent use across its method calls**; construct one per process and share it between goroutines, with nothing else shared.
+The recommended entry point is the `kernel.Kernel` struct, which owns the schema cache used by every operation and no build context: every operation creates its own `cue.Context`, builds in it, and drops it when the call returns, so an artifact you hold pins the context that built it, what a rendered `*kernel.Compiled` holds is stated in the [`opm/kernel` package documentation](../opm/kernel/doc.go), and the Kernel retains nothing (ADR-005, ADR-007). **A single Kernel is safe for concurrent use across its method calls**; construct one per process and share it between goroutines, with nothing else shared.
 
 ## Prerequisites
 
@@ -259,7 +259,7 @@ for _, r := range result.Compiled {
 }
 ```
 
-Each `*kernel.Compiled` carries Instance / Component / Transformer FQN provenance and the object as JSON bytes, with no reference to the build. Platform identity for compiled output is the frontend's concern: a Kubernetes frontend passes `result.Compiled` to `object.Export` (package `opm/k8s/object`), and any other frontend reads `Compiled.JSON` with the decoder it has.
+Each `*kernel.Compiled` carries Instance / Component / Transformer FQN provenance and the object in `JSON`; the `Compiled` doc comment and the [`opm/kernel` package documentation](../opm/kernel/doc.go) state the contract. Platform identity for compiled output is the frontend's concern: a Kubernetes frontend passes `result.Compiled` to `object.Export` (package `opm/k8s/object`), and any other frontend reads `Compiled.JSON` with the decoder it has.
 
 ### Dry run
 

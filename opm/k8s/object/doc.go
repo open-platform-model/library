@@ -4,10 +4,8 @@
 // a depguard rule in .golangci.yml keeps it that way, and a frontend that
 // applies to Kubernetes uses it instead of a copy of its own.
 //
-// A [kernel.Compiled] holds one rendered object as JSON bytes with its
-// instance, component and transformer provenance, and no CUE value: the kernel
-// exported the object once when it rendered, so a held result keeps no build
-// alive and the tier imports no CUE SDK.
+// What a [kernel.Compiled] holds is stated on [kernel.Compiled]; this tier
+// imports no CUE SDK.
 // [Export] takes the compiled objects of a render, [kernel.RenderResult]'s
 // Compiled, and hands back, index-aligned, the JSON bytes of each, the object
 // decoded from those same bytes and the provenance, so a digest, the apply

@@ -108,7 +108,7 @@ type RenderResult struct {
 	// Compiled is the rendered output, one entry per rendered object, in
 	// the build's deterministic pair order, each carrying the object's JSON
 	// and its instance, component and transformer provenance. The result
-	// holds no CUE value: no type it reaches is a type of the CUE SDK.
+	// holds no CUE value; see [Compiled].
 	Compiled []*Compiled
 
 	// Diagnostics are the matching verdicts and version rows decoded from
@@ -318,9 +318,8 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // root, since the build would read it beneath the overlay.
 //
 // The Kernel holds no context of its own, and no built value survives the
-// call: the returned output is JSON bytes (each [Compiled] carries the object
-// as CUE exports it, read-only) and holds no CUE value, so a held result keeps
-// no build alive. An output that passes the concreteness check and does not
+// call: the returned output holds no CUE value and each object is JSON bytes
+// (see [Compiled]). An output that passes the concreteness check and does not
 // export fails the render with a [*oerrors.TransformError] whose cause starts
 // with "exporting output to JSON". Repeated renders share nothing. A render
 // writes no staging file, success or failure: the generated module reaches
