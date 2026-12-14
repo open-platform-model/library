@@ -1,0 +1,541 @@
+idea: "Library's render output holds no CUE value: every rendered object that the kernel hands to a frontend is plain data. Breaking for a consumer of the Go package; it releases as the next beta, before 1.0.0. Part of the road to 1.0.0, open-platform-model/.github#38."
+idea_history: []
+claims:
+  - id: "c1"
+    claim: "kernel.Compiled holds Value cue.Value and three provenance strings, and it is the only field of a CUE type that the result of Render reaches"
+    mark: true
+    source: "opm/kernel/render.go:84"
+    read_at: "c642d9ce"
+  - id: "c2"
+    claim: "Render checks each pair output for concreteness, then makes one Compiled from a struct and one for each item of a list"
+    mark: true
+    source: "opm/kernel/render_decode.go:199"
+    read_at: "c642d9ce"
+  - id: "c3"
+    claim: "object.Export makes the one JSON export of each value with cue.Value.MarshalJSON and decodes the object from those bytes, and Exported holds no CUE value"
+    mark: true
+    source: "opm/k8s/object/export.go:83"
+    read_at: "c642d9ce"
+  - id: "c4"
+    claim: "object.Duplicates reads apiVersion, kind, namespace and name off the CUE value of each Compiled"
+    mark: true
+    source: "opm/k8s/object/duplicates.go:76"
+    read_at: "c642d9ce"
+  - id: "c5"
+    claim: "object.Resource is the wrapper of a Compiled, field for field, with accessors, MarshalJSON and ToUnstructured"
+    mark: true
+    source: "opm/k8s/object/resource.go:1"
+    read_at: "c642d9ce"
+  - id: "c6"
+    claim: "The render digest reads only Exported.JSON"
+    mark: true
+    source: "opm/k8s/inventory/render_digest.go:1"
+    read_at: "c642d9ce"
+  - id: "c7"
+    claim: "ADR-005 records that render output moves from a CUE value to bytes before GA at the latest, in the last breaking beta"
+    mark: true
+    source: "adr/005-shares-nothing-renders.md:5"
+    read_at: "c642d9ce"
+  - id: "c8"
+    claim: "The strict allow list of the Kubernetes tier admits cuelang.org/go/cue for non-test files"
+    mark: true
+    source: ".golangci.yml:132"
+    read_at: "c642d9ce"
+  - id: "c9"
+    claim: "On the beta line a break lands only as feat! whose BREAKING CHANGE footer is the migration note, and it advances the beta counter"
+    mark: true
+    source: "openspec/config.yaml:76"
+    read_at: "c642d9ce"
+  - id: "c10"
+    claim: "The JSON that the kernel makes inside Render equals today's export byte for byte, for the 226 objects of the kernel tests and the 22 objects of the controller's install module, and the install manifest keeps its bytes"
+    mark: true
+    source: "evidence/01-kernel-json-bytes"
+    read_at: "c642d9ce"
+  - id: "c11"
+    claim: "None of 21 forms of value passes the concreteness check and fails the JSON export"
+    mark: true
+    source: "evidence/01-kernel-json-bytes"
+    read_at: "c642d9ce"
+  - id: "c12"
+    claim: "Production code of the controller and of the cli reaches a rendered object only through object.Duplicates, object.Resources, object.Export and inventory.RenderDigest"
+    mark: true
+    source: "evidence/02-frontend-use"
+    read_at: "c642d9ce"
+  - id: "c13"
+    claim: "Both call sites of Kernel.ValidateConfigDetailed in the cli drop the returned CUE value"
+    mark: true
+    source: "evidence/02-frontend-use"
+    read_at: "c642d9ce"
+  - id: "c14"
+    claim: "The requirement 'Compiled is declared in opm/kernel only' names the field Value cue.Value and has one scenario"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md"
+    read_at: "c642d9ce"
+  - id: "c15"
+    claim: "The requirement 'Each render creates a fresh context, evaluates once and shares no built value' says that a held Compiled keeps the build alive and has two scenarios"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md"
+    read_at: "c642d9ce"
+  - id: "c16"
+    claim: "The requirement 'A returned value keeps its operation's context alive as long as the caller holds it' names a Compiled beside an artifact's Package"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md"
+    read_at: "c642d9ce"
+  - id: "c17"
+    claim: "The requirement 'Kernel.Render shares nothing between renders' says that a held Compiled keeps its render's build alive"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md"
+    read_at: "c642d9ce"
+  - id: "c18"
+    claim: "The requirement 'The kernel retains no built value between calls' says that each Compiled carries a cue.Value into the build"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md"
+    read_at: "c642d9ce"
+  - id: "c19"
+    claim: "The requirement 'ADR-005 records that Render output moves to bytes before GA' asks for a status that says the value stays for now"
+    mark: true
+    source: "openspec/specs/kernel-runtime/spec.md"
+    read_at: "c642d9ce"
+  - id: "c20"
+    claim: "The requirement 'The Kubernetes tier imports no cluster client or controller framework' allows the CUE SDK that the kernel's output types carry"
+    mark: true
+    source: "openspec/specs/kubernetes-tier/spec.md"
+    read_at: "c642d9ce"
+  - id: "c21"
+    claim: "The requirement 'Non-test files of the Kubernetes tier import from a strict allow list' lists cuelang.org/go/cue and its subpackages"
+    mark: true
+    source: "openspec/specs/kubernetes-tier/spec.md"
+    read_at: "c642d9ce"
+  - id: "c22"
+    claim: "The requirement 'The kernel stays neutral' says that the check reads the identity off Compiled.Value"
+    mark: true
+    source: "openspec/specs/duplicate-object-identities/spec.md"
+    read_at: "c642d9ce"
+  - id: "c23"
+    claim: "The requirement 'Objects without an apply identity are skipped' has one scenario, on a value without a name"
+    mark: true
+    source: "openspec/specs/duplicate-object-identities/spec.md"
+    read_at: "c642d9ce"
+critical:
+  - behaviour: "Each rendered object is its JSON export"
+    criterion: "public-contract"
+    why: "Both frontends write these bytes to a cluster or a file and store a digest of them, so another byte changes what every consumer applies."
+    by: "agent"
+    at: "2026-12-14T14:52:01Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+  - behaviour: "One export returns each rendered object's JSON, decoded object and provenance"
+    criterion: "public-contract"
+    why: "The cli and the controller call this function for every object that they apply, and its signature changes."
+    by: "agent"
+    at: "2026-12-14T14:52:01Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+  - behaviour: "Compiled is declared in opm/kernel only"
+    criterion: "public-contract"
+    why: "The field set of this exported type is what every embedder of the kernel compiles against, and one field changes its name and type."
+    by: "agent"
+    at: "2026-12-14T14:52:01Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+entries:
+  - id: "q1"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T14:46:19Z"
+    question: "Which CUE values of the public API does the change remove?"
+    options:
+      a: "Only the rendered objects: kernel.Compiled and the types of the Kubernetes tier that are built on it"
+      b: "Every CUE value of the public API: the artifact values, their accessors, the config validation and the schema access too"
+    cons:
+      b: "The cli works on CUE itself in its eval, vet, publish and instance commands, so hiding those values needs new kernel verbs: feature work of several changes, and no cheap break before 1.0.0"
+    recommended: "a"
+    reason: "The owner decided on the render output. The other values are inputs that the caller hands to the kernel or schema that the caller reads as CUE; each one is listed as an open point for the owner with a recommendation."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:19Z"
+    thoughts: null
+    evidence: "evidence/02-frontend-use"
+    leads_to: "none"
+    doubt: "The owner may read the rule that a frontend calls the kernel and nothing else as covering the artifact values and the schema access too, before 1.0.0."
+    observed: null
+  - id: "q2"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T14:46:19Z"
+    question: "What form does a rendered object take in the output of the kernel?"
+    options:
+      a: "The JSON bytes of the object as CUE exports them, made once inside Render"
+      b: "A decoded tree of Go maps and lists"
+      c: "An unstructured Kubernetes object"
+      d: "Both the bytes and a decoded tree"
+    cons:
+      b: "A decoded map loses the order of the fields and forces one form of each number, and the render digest reads the number literals from the bytes"
+      c: "The kernel imports no Kubernetes package"
+      d: "Two forms of one fact, and a consumer that needs only the bytes pays for a decode"
+    recommended: "a"
+    reason: "ADR-005 records the move to bytes. The bytes are the ones that the export of the Kubernetes tier hands out today, so nothing that a frontend writes or hashes changes: the prototype found equal bytes for every object."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "adr/005-shares-nothing-renders.md"
+      at: "2026-12-14T14:46:19Z"
+    thoughts: null
+    evidence: "evidence/01-kernel-json-bytes"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q3"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-14T14:46:19Z"
+    question: "Where is the JSON made, and what happens when a value does not export?"
+    options:
+      a: "In the decode step of Render, after the concreteness check. A value that does not export is a transform error of its pair, and the render fails"
+      b: "Later, when the caller first reads the object"
+    cons:
+      b: "A late export must keep the CUE value, and the change exists to remove it"
+    recommended: "a"
+    reason: "The export is the same call that the Kubernetes tier makes today, moved before the return of Render, so the build can be collected when Render returns. No probed value passes the concreteness check and fails the export, so the new error is a guard."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:19Z"
+    thoughts: null
+    evidence: "evidence/01-kernel-json-bytes"
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q4"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "What happens to object.Resource and to the steps of the export?"
+    options:
+      a: "Remove Resource, NewResource, Resources and the methods of Resource. Export takes the kernel's Compiled. ExportStep and its two values go"
+      b: "Keep Resource with a JSON field in place of the CUE value, keep its accessors and the two steps"
+    cons:
+      b: "Resource would repeat Compiled field for field, the marshal step could no longer fail in the tier, and both frontends change each place that builds a Resource in any case"
+    recommended: "a"
+    reason: "After the change a Resource is a Compiled. The production code of both frontends calls no accessor of Resource and reads each object from the result of Export. One type and one enum less stand on the public surface at 1.0.0."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: "evidence/02-frontend-use"
+    leads_to: "none"
+    doubt: "The owner may want the smaller break, because about 20 test files of the controller build a Resource and about 6 call ToUnstructured."
+    observed: null
+  - id: "q5"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "Does the Kubernetes tier keep its permission to import the CUE SDK?"
+    options:
+      a: "No. The lint allow list of the tier drops the CUE SDK for non-test files"
+      b: "Yes. The allow list stays as it is"
+    cons:
+      b: "The reason for the permission is gone, because the output types of the kernel carry no CUE type, and without the rule nothing proves that the tier stays free of CUE values"
+    recommended: "a"
+    reason: "After the change no non-test file of the tier imports CUE. With the rule, the lint gate fails when a CUE value comes back into the tier."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "A later package of the tier may need CUE for something that is no rendered object, and must then open the fence again."
+    observed: null
+  - id: "q6"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "How is the decision recorded?"
+    options:
+      a: "An amendment of ADR-005: its status says that render output is bytes, and its second rule loses the sentence on a held build"
+      b: "A new decision record"
+    cons:
+      b: "The decision is not new: ADR-005 made it, and a new record would repeat it"
+    recommended: "a"
+    reason: "ADR-005 holds the decision and its deadline. The repo amended the status of that record in the same way on 2026-10-03."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "adr/005-shares-nothing-renders.md"
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q7"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q3"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "Test seam of the render output: where do its tests go?"
+    options:
+      a: "Kernel.Render over the fixture trees and the parity harness, and the decode step inside the kernel package for the two cases that no render reaches: a number literal and a value that does not export"
+    cons: null
+    recommended: "a"
+    reason: "The repo tests a render through Kernel.Render and holds its bytes against the pure-CUE oracle in the parity harness. No fixture renders a float, and no value reaches the export failure, so those two tests hand the decode step a value."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q8"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "Test seam of the Kubernetes export: where do its tests go?"
+    options:
+      a: "object.Export, object.Duplicates and inventory.RenderDigest, with kernel.Compiled values built by hand"
+    cons: null
+    recommended: "a"
+    reason: "The packages of the tier are tested through their exported functions today, and a Compiled is now plain data that a test builds from a JSON literal."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q9"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "Test seam of the tier fence: where do its tests go?"
+    options:
+      a: "Not proven by a test. The lint gate passes only when no non-test file of the tier imports CUE; the refusal itself has no test, because the repo has no negative test for a lint rule"
+    cons: null
+    recommended: "a"
+    reason: "The other lint rules of the tier are held the same way: by the lint gate on the real tree."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q10"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q6"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "Test seam of the records and the docs: where do its tests go?"
+    options:
+      a: "Not proven by a test. Verify reads the docs list of the design"
+    cons: null
+    recommended: "a"
+    reason: "The repo has no test that reads the words of a record or of a guide."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q11"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-14T14:46:20Z"
+    question: "What are the names and the shape of the changed surface?"
+    options:
+      a: "Compiled.JSON holds the bytes. Export takes the list of Compiled and returns the same Exported as today. ExportError names the position, the component and the transformer. Exported.JSON is the slice of the Compiled, not a copy"
+      b: "ExportError keeps naming the object by kind, namespace and name, and Export copies the bytes"
+    cons:
+      b: "A failed decode has no kind and no name to print, while the pair that made the object is always known; a copy of each object costs memory for a case that no caller has"
+    recommended: "a"
+    reason: "The field name matches Exported.JSON. The pair is the provenance that every Compiled holds, so the error can always name it."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:20Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "A caller that changes the bytes of Exported.JSON changes the Compiled too, because the two share one slice."
+    observed: null
+  - id: "q12"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-14T14:46:21Z"
+    question: "Which version and which note does the change take?"
+    options:
+      a: "The title is feat with the breaking mark and the scope kernel, the footer says what a consumer must change, and the change releases as the next beta, 1.0.0-beta.12"
+    cons: null
+    recommended: "a"
+    reason: "The rule of the repo for a break on the beta line. Other cheap breaking items are listed for the owner and are not added to this change."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "openspec/config.yaml"
+      at: "2026-12-14T14:46:21Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q13"
+    type: "decision"
+    phase: "idea"
+    scope: "slices"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-14T14:46:21Z"
+    question: "How is the change cut into slices?"
+    options:
+      a: "Two slices: first the code (the kernel, the Kubernetes tier, the lint fence, their doc comments and tests), then the records and the docs"
+      b: "Three slices: add the bytes beside the CUE value, switch the tier, then remove the value and Resource"
+    cons:
+      b: "The middle state needs a Resource that carries both forms, which is code that the next slice deletes"
+    recommended: "a"
+    reason: "The type of one field changes, and the kernel, the tier and their tests compile only together. The records and the docs make no test red and follow as their own slice."
+    predicted_answer: null
+    predicted_outcome: "none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-14T14:46:21Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "The first slice is large: the kernel, the tier and about fifteen test files are true only together."
+    observed: null
