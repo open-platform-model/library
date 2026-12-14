@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-beta.12](https://github.com/open-platform-model/library/compare/v1.0.0-beta.11...v1.0.0-beta.12) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kernel:** the render output holds no CUE value. kernel.Compiled.Value is replaced by kernel.Compiled.JSON, the JSON of the object as CUE exports it. In opm/k8s/object, Resource, NewResource and Resources are removed: pass RenderResult.Compiled to Export and read each object from Exported.Object and Exported.JSON. ExportStep, ExportMarshal, ExportDecode and ExportError.Step are removed, and ExportError.Resource is replaced by ExportError.Component and ExportError.Transformer. An output that CUE cannot export to JSON now fails Render with a transform error. A kernel.Compiled value is no longer comparable with ==, because it holds a byte slice; a pointer to one still is.
+
+### Features
+
+* **kernel:** return each rendered object as JSON bytes ([#273](https://github.com/open-platform-model/library/issues/273)) ([442dc50](https://github.com/open-platform-model/library/commit/442dc509163710ae2fa5f9423759f87f508686bf))
+
 ## [1.0.0-beta.11](https://github.com/open-platform-model/library/compare/v1.0.0-beta.10...v1.0.0-beta.11) (2026-12-14)
 
 
