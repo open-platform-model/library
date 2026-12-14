@@ -149,6 +149,20 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 
 Check command: `task check:commit`, exit 0
 
+### After the second verify pass
+
+The second verify pass reported five findings. No finding needed a change of behaviour. The session corrected the texts, by the owner's standing answer of 2026-12-12 for every V1 change, and no further verify pass ran.
+
+- The usage of the task `test:run` in `Taskfile.yml` named a test of the removed type. It names a test that exists (`030abcb7`).
+- The comment of the snippet in `docs/getting-started.md` restated the contract of `Compiled`. It says only how to read the bytes, and the snippet uses its variable, so it compiles as written (`b4750609`).
+- Lead: `kernel.Compiled` is no longer comparable, and the breaking note did not say so. The breaking note in `design.md` now says it.
+- Two branch commits have a title finding, `3c123a92` (the scope `kernel` on a commit that changes only this report) and `aa99a487` (a tests commit title that says what the commit does). The owner's standing answers keep them; the records are below.
+- ADR-013 holds many decisions in one record, which the ADR rules of the repo name as never an ADR. This change adds one dated amendment to one row, and did not cause the form. The finding is with the owner at the result gate.
+
+Leads of the second pass, not fixed: the leads of the first pass, and the test `TestTier_NonTestFilesImportNoCUESDK` checks what the lint rule enforces too, as the plan asks.
+
+`task check:commit` exit 0 before each commit.
+
 ### Answers
 
 - Answer: past | 40aa32f296f977ba3718fb814eebdde47a201c43 | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
@@ -156,3 +170,5 @@ Check command: `task check:commit`, exit 0
 - Answer: past | 67ef4946c1cddcda8bf61763fa599e27a542d6e2 | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
 - Answer: past | d89629fab4a2e75b8550eb1bf98b5692e4e4fc5b | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
 - Answer: past | df64c81fbae2bb7598189ded1bc08d8cb43edeec | keep | scope openspec is not in the scope list of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:22Z
+- Answer: past | 3c123a92047faf6af70e6e505604e3cf555e3145 | keep | scope kernel on a commit that changes only the build report, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-14T17:32Z
+- Answer: past | aa99a487af7a31a6a7329fd20da819ae4f7ef62c | keep | a tests commit title that says what the commit does, owner's standing answer of 2026-12-14 on branch commit titles | 2026-12-14T17:32Z

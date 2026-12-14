@@ -121,7 +121,7 @@ ADR-005 gets one more sentence in its status, in the form of its earlier amendme
 The pull request body holds this footer in a fenced block, and the merge passes the same text as the squash message:
 
 ```text
-BREAKING CHANGE: the render output holds no CUE value. kernel.Compiled.Value is replaced by kernel.Compiled.JSON, the JSON of the object as CUE exports it. In opm/k8s/object, Resource, NewResource and Resources are removed: pass RenderResult.Compiled to Export and read each object from Exported.Object and Exported.JSON. ExportStep, ExportMarshal, ExportDecode and ExportError.Step are removed, and ExportError.Resource is replaced by ExportError.Component and ExportError.Transformer. An output that CUE cannot export to JSON now fails Render with a transform error.
+BREAKING CHANGE: the render output holds no CUE value. kernel.Compiled.Value is replaced by kernel.Compiled.JSON, the JSON of the object as CUE exports it. In opm/k8s/object, Resource, NewResource and Resources are removed: pass RenderResult.Compiled to Export and read each object from Exported.Object and Exported.JSON. ExportStep, ExportMarshal, ExportDecode and ExportError.Step are removed, and ExportError.Resource is replaced by ExportError.Component and ExportError.Transformer. An output that CUE cannot export to JSON now fails Render with a transform error. A kernel.Compiled value is no longer comparable with ==, because it holds a byte slice; a pointer to one still is.
 ```
 
 ### What the frontends change after the release
