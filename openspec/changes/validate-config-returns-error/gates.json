@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The change breaks an exported signature of the kernel, with `!` in the title. The plan rested on four choices that no answer of the owner covered: no new function for the merged values, the corrected test comment, the unexported functions behind the method, and how the tests prove what they read off the value today.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-14T19:12:40Z"
+  }
+}
