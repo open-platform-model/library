@@ -106,7 +106,7 @@ if vErr != nil {
 }
 ```
 
-`ValidateConfigDetailed` is the whole validation surface: a single value is a one-element `[]kernel.Source`, and there is no partial-mode entry. It returns only an error and no merged value; the merged values are read from `Instance.Values()` of the instance that you build. Compose it with the `ConfigSchema()` accessors on `*module.Module` / `*module.Instance` — see the `opm/kernel` package documentation.
+`ValidateConfigDetailed` is the whole validation surface: a single value is a one-element `[]kernel.Source`, and there is no partial-mode entry. For what it returns, and where to read the merged values, see the godoc of `Kernel.ValidateConfigDetailed`. Compose it with the `ConfigSchema()` accessors on `*module.Module` / `*module.Instance` — see the `opm/kernel` package documentation.
 
 ## Acquire an instance
 
