@@ -116,6 +116,8 @@ The rule `k8s-tier-allow-list` in `.golangci.yml` loses its two CUE entries. Tes
 
 ADR-005 gets one more sentence in its status, in the form of its earlier amendments: the day, the name of this change, and that render output is JSON bytes. Its second rule loses the sentence on a held build and says that a `*Compiled` holds JSON bytes and no reference to the build. The option, the drivers and the consequences of the record stay, so this is an amendment and no new record.
 
+ADR-013 held the table of the walkthrough decisions, and this change amends its row on the render output. At the result gate the owner read the record and found that it decides no architecture, so it is no ADR. The table moves to `references/walkthrough-decisions.md`, a decision log, with the words that named it an ADR changed and nothing else. `adr/013-kernel-plan-walkthrough-decisions.md` stays as a short pointer with the status "Withdrawn as an ADR", so that every citation of the form `ADR-013, decision <id>` still resolves, in the library and in the cli. No citation is rewritten. The requirement "Each runtime contract has one home" of `kernel-runtime` names the log in its two scenarios on those citations, and `CONTEXT.md` routes to the log.
+
 ### The breaking note
 
 The pull request body holds this footer in a fenced block, and the merge passes the same text as the squash message:
@@ -226,7 +228,7 @@ Settled at Slices and tests.
 - `object.Resource`, `object.NewResource`, `object.Resources` and `ToUnstructured`. `GLOSSARY.md` names `object.Resource` in its entry on the Resource contract.
 - `object.ExportStep`, `object.ExportMarshal` and `object.ExportDecode`.
 
-The records of the past keep these names: ADR-013, the earlier amendments in the status of ADR-005, `docs/design/transformer-output-hidden-field-scope-bug.md`, `CHANGELOG.md` and the archived changes.
+The records of the past keep these names: the log of the walkthrough decisions (`references/walkthrough-decisions.md`), the earlier amendments in the status of ADR-005, `docs/design/transformer-output-hidden-field-scope-bug.md`, `CHANGELOG.md` and the archived changes.
 
 ### Removed
 

@@ -157,7 +157,7 @@ The second verify pass reported five findings. No finding needed a change of beh
 - The comment of the snippet in `docs/getting-started.md` restated the contract of `Compiled`. It says only how to read the bytes, and the snippet uses its variable, so it compiles as written (`b4750609`).
 - Lead: `kernel.Compiled` is no longer comparable, and the breaking note did not say so. The breaking note in `design.md` now says it.
 - Two branch commits have a title finding, `3c123a92` (the scope `kernel` on a commit that changes only this report) and `aa99a487` (a tests commit title that says what the commit does). The owner's standing answers keep them; the records are below.
-- ADR-013 holds many decisions in one record, which the ADR rules of the repo name as never an ADR. This change adds one dated amendment to one row, and did not cause the form. The finding is with the owner at the result gate.
+- ADR-013 holds a table of many decisions, and the ADR checklist of the flow names several decisions in one record as never an ADR. This change adds one dated amendment to one row, and did not cause the form. At the result gate the owner read the record and found that it is no ADR at all: it is a log of decisions. By the owner's answer the table moved to `references/walkthrough-decisions.md`, and ADR-013 stays as a pointer, so that every citation resolves. The session made the move; it changes records, one spec delta and the router, and no code and no test.
 
 Leads of the second pass, not fixed: the leads of the first pass, and the test `TestTier_NonTestFilesImportNoCUESDK` checks what the lint rule enforces too, as the plan asks.
 

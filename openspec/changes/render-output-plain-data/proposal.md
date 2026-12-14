@@ -34,7 +34,7 @@ None.
 ### Modified Capabilities
 
 - `single-build-render`: `Compiled` holds `JSON []byte` in place of the CUE value; each rendered object is its JSON export (added); an output that does not export fails the render (added); the result of a render holds no CUE value (added); a held result keeps no build alive.
-- `kernel-runtime`: a `*kernel.Compiled` keeps no build alive; the holder-bounded rule stays for an artifact's `Package` only; the docs requirement on a held `Compiled` is replaced; ADR-005 records that the move to bytes is made.
+- `kernel-runtime`: a `*kernel.Compiled` keeps no build alive; the holder-bounded rule stays for an artifact's `Package` only; the docs requirement on a held `Compiled` is replaced; ADR-005 records that the move to bytes is made; the two scenarios on `ADR-013, decision <id>` citations name the decision log `references/walkthrough-decisions.md`, where the table of ADR-013 moves by the owner's answer at the result gate.
 - `kubernetes-tier`: the five requirements on `Resource` and on its export are removed, and three requirements on the export of compiled objects take their place; the tier's allow list holds no CUE SDK.
 - `duplicate-object-identities`: the check reads the identity off the JSON of each compiled object, and skips JSON that is not an object.
 
