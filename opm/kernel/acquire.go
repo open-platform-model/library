@@ -493,14 +493,14 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 // processing step afterwards.
 func checkInstanceValues(spec cue.Value, compiled []cue.Value) error {
 	configSchema := spec.LookupPath(schema.Module).LookupPath(corepath.Config)
-	if _, err := validateCompiled(configSchema, compiled, false); err != nil {
+	if err := validateCompiled(configSchema, compiled, false); err != nil {
 		return fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err)
 	}
 	built := spec.LookupPath(corepath.Values)
 	if !configSchema.Exists() || !built.Exists() {
 		return nil
 	}
-	if _, err := validateValues(configSchema, []cue.Value{built}, false); err != nil {
+	if err := validateValues(configSchema, []cue.Value{built}, false); err != nil {
 		return fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err)
 	}
 	return nil
@@ -546,8 +546,7 @@ func valuesConflict(authored cue.Value, compiled []cue.Value) error {
 		all = append(all, own)
 	}
 	all = append(all, compiled...)
-	_, err := validateCompiled(configSchema, all, false)
-	return err
+	return validateCompiled(configSchema, all, false)
 }
 
 // sourceForDir describes an on-disk package directory as a Source: Root is

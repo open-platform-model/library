@@ -93,7 +93,7 @@ defaults, _ := k.LoadSourceFromBytes("embedded", []byte(`replicas: 1`))
 user, _    := k.LoadSourceFromFile("./values.cue")
 prod, _    := k.LoadSourceFromFile("./prod.cue")
 
-userValues, vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{
+vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{
     defaults, user, prod,
 })
 if vErr != nil {
@@ -106,7 +106,7 @@ if vErr != nil {
 }
 ```
 
-`ValidateConfigDetailed` is the whole validation surface: a single value is a one-element `[]kernel.Source`, and there is no partial-mode entry. Compose it with the `ConfigSchema()` accessors on `*module.Module` / `*module.Instance` — see the `opm/kernel` package documentation.
+`ValidateConfigDetailed` is the whole validation surface: a single value is a one-element `[]kernel.Source`, and there is no partial-mode entry. It returns only an error and no merged value; the merged values are read from `Instance.Values()` of the instance that you build. Compose it with the `ConfigSchema()` accessors on `*module.Module` / `*module.Instance` — see the `opm/kernel` package documentation.
 
 ## Acquire an instance
 

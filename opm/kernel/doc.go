@@ -291,7 +291,9 @@
 // One primitive forms the validation surface: [Kernel.ValidateConfigDetailed]
 // accepts an ordered slice of [Source], compiles each in the schema's own
 // context, unifies in stack order, then validates the merged value against the
-// schema with concreteness enforced. A single value is a one-element slice. A
+// schema with concreteness enforced. It returns only an error: a caller that
+// needs the merged values reads them from [module.Instance.Values] of the
+// instance it builds. A single value is a one-element slice. A
 // [Source] is CUE source bytes plus their origin and is bound to no context;
 // per-source attribution flows through [token.Pos.Filename], populated from
 // [cue.Filename](Origin) when the kernel compiles the source where it is used.
