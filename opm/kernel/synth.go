@@ -202,7 +202,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	// its extra values; concreteness of the whole instance is enforced by
 	// processInstance afterwards.
 	configSchema := spec.LookupPath(schema.Module).LookupPath(corepath.Config)
-	if _, vErr := validateCompiled(configSchema, compiled, false); vErr != nil {
+	if vErr := validateCompiled(configSchema, compiled, false); vErr != nil {
 		return nil, fmt.Errorf("Kernel.SynthesizeInstance: instance %q: %w", bestEffortInstanceName(spec), vErr)
 	}
 	if err := ctx.Err(); err != nil {

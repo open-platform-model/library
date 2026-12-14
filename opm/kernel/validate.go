@@ -25,9 +25,11 @@ const fieldNotAllowed = "field not allowed"
 // [Kernel.LoadSourceFromFile] and [Kernel.LoadSourceFromBytes] for the
 // constructors, and [Source] for what a file-backed origin means.
 //
-// Returns the merged [cue.Value] on success and the zero value on failure.
-// Values that do not satisfy the schema (a disallowed field, a type or
-// constraint violation, a field left non-concrete) fail with a
+// Returns nil when the values satisfy the schema, and an error otherwise; the
+// method returns no value, so a caller that needs the merged values reads
+// them from the instance it builds. Values that do not satisfy the schema (a
+// disallowed field, a type or constraint violation, a field left
+// non-concrete) fail with a
 // [*oerrors.ConfigValidationError], which wraps the raw CUE error tree
 // unchanged: test for it with [errors.As], and walk the returned error via
 // [cuelang.org/go/cue/errors.Errors] and
@@ -40,9 +42,9 @@ const fieldNotAllowed = "field not allowed"
 // required.
 //
 // Empty sources, a zero schema, or a merged value that does not exist all
-// short-circuit to (zero, nil) — the "no values supplied" path documented
-// across the kernel's validation surface.
-func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) (cue.Value, error) {
+// succeed with a nil error — the "no values supplied" path documented across
+// the kernel's validation surface.
+func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) error {
 	return validateSources(schema, sources, k.loadOptions(), true)
 }
 
@@ -56,37 +58,36 @@ func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) (cue
 // file-backed source's load uses ([Kernel.loadOptions]); the zero value
 // reads the process environment and lets cue/load build its own registry.
 //
-// Returns the unified value on success and the zero value plus an error on
-// failure: the raw error of a source that does not compile or load, or a
+// Returns nil when the values are valid and an error otherwise: the raw error
+// of a source that does not compile or load, or a
 // [*oerrors.ConfigValidationError] around the raw CUE error tree of the
 // validation step. Callers wrap with [fmt.Errorf] if they want context
 // framing. Empty sources, a zero schema or a merged value that does not
-// exist short-circuit to (zero, nil).
-func validateSources(schema cue.Value, sources []Source, opts loader.Options, requireConcrete bool) (cue.Value, error) {
+// exist succeed with a nil error.
+func validateSources(schema cue.Value, sources []Source, opts loader.Options, requireConcrete bool) error {
 	if len(sources) == 0 || !schema.Exists() {
-		return cue.Value{}, nil
+		return nil
 	}
 	// The sources are compiled in the context that built the schema so the
 	// two can unify; Value.Context is deprecated for combining values from
 	// different contexts, which is exactly what compiling here avoids.
 	values, err := compileSources(schema.Context(), sources, opts) //nolint:staticcheck // the schema's own context is the one the sources must be built in
 	if err != nil {
-		return cue.Value{}, err
+		return err
 	}
-	merged, err := validateCompiled(schema, values, requireConcrete)
-	if err != nil {
-		return cue.Value{}, &oerrors.ConfigValidationError{Err: err}
+	if err := validateCompiled(schema, values, requireConcrete); err != nil {
+		return &oerrors.ConfigValidationError{Err: err}
 	}
-	return merged, nil
+	return nil
 }
 
 // validateCompiled is the validation step of [validateSources] for values
 // already compiled in the schema's context, returning the raw CUE error
-// tree without the marker: no values or a zero schema short-circuit to
-// (zero, nil), anything else goes to [validateValues].
-func validateCompiled(schema cue.Value, values []cue.Value, requireConcrete bool) (cue.Value, error) {
+// tree without the marker: no values or a zero schema succeed with a nil
+// error, anything else goes to [validateValues].
+func validateCompiled(schema cue.Value, values []cue.Value, requireConcrete bool) error {
 	if len(values) == 0 || !schema.Exists() {
-		return cue.Value{}, nil
+		return nil
 	}
 	return validateValues(schema, values, requireConcrete)
 }
@@ -97,13 +98,12 @@ func validateCompiled(schema cue.Value, values []cue.Value, requireConcrete bool
 // the source's own position, then CUE's own Validate on the unified value,
 // with concreteness enforced when requireConcrete is set.
 //
-// Returns the unified value on success and the zero value plus the raw CUE
-// error tree on failure. A merged value that does not exist short-circuits
-// to (zero, nil).
-func validateValues(schema cue.Value, values []cue.Value, requireConcrete bool) (cue.Value, error) {
+// Returns nil when the values are valid and the raw CUE error tree
+// otherwise. A merged value that does not exist succeeds with a nil error.
+func validateValues(schema cue.Value, values []cue.Value, requireConcrete bool) error {
 	merged := unifyValues(values)
 	if !merged.Exists() {
-		return cue.Value{}, nil
+		return nil
 	}
 
 	acc := walkDisallowed(schema, merged, nil, nil)
@@ -124,9 +124,9 @@ func validateValues(schema cue.Value, values []cue.Value, requireConcrete bool) 
 		}
 	}
 	if acc != nil {
-		return cue.Value{}, acc
+		return acc
 	}
-	return unified, nil
+	return nil
 }
 
 // walkDisallowed reports every field of val that schema does not allow, at

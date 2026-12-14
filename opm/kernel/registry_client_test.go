@@ -209,12 +209,12 @@ func TestRegistryClient_FileBackedValuesResolveThroughTheClient(t *testing.T) {
 
 	src, err := k.LoadSourceFromFile(writeValuesModule(t, defaultsPath+"@v0", "v0.0.1"))
 	require.NoError(t, err)
-	configSchema := cuecontext.New().CompileString(`{ sentinel: string }`)
+	// A constraint that one value satisfies is not concrete, so the check
+	// passes only when the source sets sentinel, and only to that value.
+	configSchema := cuecontext.New().CompileString(`{ sentinel: =~"^from-registry$" }`)
 	require.NoError(t, configSchema.Err())
 
-	merged, err := k.ValidateConfigDetailed(configSchema, []kernel.Source{src})
-	require.NoError(t, err)
-	assert.Equal(t, "from-registry", lookupString(t, merged, "sentinel"))
+	require.NoError(t, k.ValidateConfigDetailed(configSchema, []kernel.Source{src}), "the import resolved to from-registry")
 	require.Len(t, p.operations(), 1, "the values compilation is one operation through the shared client")
 	assert.True(t, p.last(t).named(defaultsPath+"@v0"), "the import resolved through the shared client")
 	assert.Equal(t, int64(1), p.constructions.Load())

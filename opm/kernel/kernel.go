@@ -9,8 +9,8 @@ import (
 // [*schema.Cache] for its lifetime and no build context: every operation
 // that evaluates CUE creates its own [cue.Context], builds in it, and lets
 // it go when it returns, so the values an operation returns (an artifact's
-// Package, a validated value) keep that operation's runtime alive for
-// exactly as long as the caller holds them, and nothing else does.
+// Package, for one) keep that operation's runtime alive for exactly as long
+// as the caller holds them, and nothing else does.
 //
 // A single Kernel is safe for concurrent use across its method calls — see
 // the package documentation.

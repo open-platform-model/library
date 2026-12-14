@@ -217,12 +217,13 @@ Every kernel operation that builds an artifact (module, platform and instance ac
 - **THEN** the process heap after the twentieth acquisition is within noise of the heap after the first, and no accessor on the Kernel reaches a built value
 
 ### Requirement: Returned values keep their operation's runtime alive while the caller holds them
-The values an operation returns (an artifact's `Package`, a validated value) SHALL keep that operation's runtime alive for exactly as long as the caller holds them.
+The values an operation returns (an artifact's `Package`) SHALL keep that operation's runtime alive for exactly as long as the caller holds them. Validation returns no value, so a call of `ValidateConfigDetailed` SHALL leave its caller nothing that keeps a runtime alive.
 
 #### Scenario: A held value keeps its operation's runtime alive
 
-- **WHEN** a caller holds an artifact's `Package` or a validated value
+- **WHEN** a caller holds an artifact's `Package`
 - **THEN** the value keeps that operation's runtime alive for exactly as long as the caller holds it
+- **AND** a caller that has validated values holds no value from that call
 
 ### Requirement: No kernel method takes a cue.Value as a values input or returns one to unify across calls
 No kernel method SHALL take a `cue.Value` from the caller as a values input (the schema `ValidateConfigDetailed` validates against is the one `cue.Value` a caller passes in), and no kernel method SHALL return a value the caller is expected to unify with a value from another kernel call.
@@ -280,7 +281,8 @@ The canonical Go implementation of layered values validation and of instance pro
 #### Scenario: ValidateConfigDetailed is a kernel method
 
 - **WHEN** a caller invokes `k.ValidateConfigDetailed(schema, sources)`
-- **THEN** the method unifies the sources in order, then validates the merged value with concreteness enforced and returns the merged `cue.Value` plus a CUE-native error
+- **THEN** the method unifies the sources in order, then validates the merged value with concreteness enforced and returns a CUE-native error, or nil when the values satisfy the schema
+- **AND** it returns no CUE value
 - **AND** no `opm/validate/` or `opm/helper/values/` import is required by callers
 
 #### Scenario: ValidateConfig is a kernel method

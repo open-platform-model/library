@@ -3,7 +3,11 @@ package kernel_test
 import (
 	"context"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -115,13 +119,74 @@ func TestKernel_ValidateConfigDetailed_HappyPath(t *testing.T) {
 	require.NoError(t, schema.Err())
 	values := mustSource(t, k, "values.cue", `{ replicas: 3, name: "demo" }`)
 
-	gotMerged, gotErr := k.ValidateConfigDetailed(schema, []kernel.Source{values})
-	require.NoError(t, gotErr)
-	require.True(t, gotMerged.Exists())
+	// The schema gives both fields a type and no value, so the check passes
+	// only when the source sets them.
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{values}))
 
-	gotName, err := gotMerged.LookupPath(cue.ParsePath("name")).String()
+	// The expected value as one more source: an equal value unifies, another
+	// value is refused as a conflict.
+	expect := mustSource(t, k, "expect.cue", `name: "demo"`)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{values, expect}), "the merged name is demo")
+}
+
+// config-validation spec, "The method returns one result", and
+// kernel-runtime spec, "ValidateConfigDetailed is a kernel method" and "A
+// held value keeps its operation's runtime alive": the method takes the
+// schema and the sources and no option, and hands back an error and nothing
+// else, so a caller that has validated values holds no value from the call.
+func TestKernel_ValidateConfigDetailed_ReturnsOnlyAnError(t *testing.T) {
+	m, ok := reflect.TypeOf(&kernel.Kernel{}).MethodByName("ValidateConfigDetailed")
+	require.True(t, ok, "*kernel.Kernel exports ValidateConfigDetailed")
+
+	mt := m.Type
+	require.Equal(t, 3, mt.NumIn(), "the receiver, the schema and the sources: %s", mt)
+	assert.Equal(t, reflect.TypeFor[cue.Value](), mt.In(1), "the schema is a cue.Value")
+	assert.Equal(t, reflect.TypeFor[[]kernel.Source](), mt.In(2), "the sources are a []kernel.Source")
+	assert.False(t, mt.IsVariadic(), "the method accepts no option arguments")
+
+	require.Equal(t, 1, mt.NumOut(), "the method has exactly one result: %s", mt)
+	assert.Equal(t, reflect.TypeFor[error](), mt.Out(0), "the one result is an error")
+}
+
+// config-validation spec, "No single-value or partial variant is exported":
+// the package declares none of the retired validation identifiers. The
+// method set of Kernel is pinned by TestKernel_ExportedSurface; this reads
+// the package-level declarations of the non-test files.
+func TestKernel_NoValidationVariantExported(t *testing.T) {
+	files, err := filepath.Glob("*.go")
 	require.NoError(t, err)
-	assert.Equal(t, "demo", gotName)
+	fset := token.NewFileSet()
+	declared := map[string]bool{}
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		require.NoError(t, err)
+		for _, decl := range f.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				if d.Recv == nil {
+					declared[d.Name.Name] = true
+				}
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					switch s := spec.(type) {
+					case *ast.TypeSpec:
+						declared[s.Name.Name] = true
+					case *ast.ValueSpec:
+						for _, n := range s.Names {
+							declared[n.Name] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	require.True(t, declared["New"], "the parse reached the package's declarations")
+	for _, retired := range []string{"ValidateConfig", "ValidateConfigPartial", "ValidateOption", "Partial"} {
+		assert.False(t, declared[retired], "opm/kernel must not declare %s", retired)
+	}
 }
 
 // Instance processing is kernel-internal; its behaviour (concreteness on

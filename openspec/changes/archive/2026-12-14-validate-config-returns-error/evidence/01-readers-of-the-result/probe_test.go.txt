@@ -1,0 +1,76 @@
+package kernel_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"cuelang.org/go/cue/cuecontext"
+	"github.com/stretchr/testify/require"
+
+	"github.com/open-platform-model/library/opm/kernel"
+)
+
+// Throwaway probe: a schema that pins the expected value proves what the
+// merged value proved. Not part of the change.
+func TestProbe_PinnedSchema(t *testing.T) {
+	k := kernel.New()
+	dir := t.TempDir()
+	wrapped := filepath.Join(dir, "values.cue")
+	require.NoError(t, os.WriteFile(wrapped, []byte("package x\n\nvalues: {\n\treplicas: 3\n\tname: \"demo\"\n}\n"), 0o644))
+	src, err := k.LoadSourceFromFile(wrapped)
+	require.NoError(t, err)
+
+	pin := func(s string) error {
+		schema := cuecontext.New().CompileString(s)
+		require.NoError(t, schema.Err())
+		_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+		return vErr
+	}
+	require.NoError(t, pin(`close({ replicas: 3, name: "demo" })`), "the inner object is validated, and no outer values field reaches a closed schema")
+	require.Error(t, pin(`close({ replicas: 4, name: "demo" })`), "a pinned value that differs is refused")
+	require.Error(t, pin(`close({ values: { replicas: 3, name: "demo" } })`), "the wrapped shape is not what is validated")
+
+	a, err := k.LoadSourceFromBytes("a.cue", []byte(`replicas: 1`))
+	require.NoError(t, err)
+	b, err := k.LoadSourceFromBytes("b.cue", []byte(`image: "nginx"`))
+	require.NoError(t, err)
+	// A pinned field is concrete in the schema, so it cannot show that a
+	// source set it: one source alone passes.
+	pinned := cuecontext.New().CompileString(`{ replicas: 1, image: "nginx" }`)
+	_, vErr := k.ValidateConfigDetailed(pinned, []kernel.Source{a})
+	require.NoError(t, vErr, "a pinned field hides a missing source")
+
+	// A typed field shows presence: the schema leaves it open, so only a
+	// source makes it concrete.
+	typed := cuecontext.New().CompileString(`{ replicas: int & >0, image: string }`)
+	_, vErr = k.ValidateConfigDetailed(typed, []kernel.Source{a, b})
+	require.NoError(t, vErr, "both sources are in the merged value")
+	_, vErr = k.ValidateConfigDetailed(typed, []kernel.Source{a})
+	require.Error(t, vErr, "one source alone leaves image unset")
+	_, vErr = k.ValidateConfigDetailed(typed, []kernel.Source{b})
+	require.Error(t, vErr, "one source alone leaves replicas unset")
+
+	// A constraint that one value satisfies shows presence and the value in
+	// one call: it is not concrete, and it refuses any other value.
+	exact := cuecontext.New().CompileString(`{ replicas: int & >0, image: =~"^nginx$" }`)
+	_, vErr = k.ValidateConfigDetailed(exact, []kernel.Source{a, b})
+	require.NoError(t, vErr)
+	_, vErr = k.ValidateConfigDetailed(exact, []kernel.Source{a})
+	require.Error(t, vErr, "the constraint alone is not concrete")
+	c, err := k.LoadSourceFromBytes("c.cue", []byte(`image: "httpd"`))
+	require.NoError(t, err)
+	_, vErr = k.ValidateConfigDetailed(exact, []kernel.Source{a, c})
+	require.Error(t, vErr, "another value is refused")
+
+	// For a number: a second source that pins the value conflicts when the
+	// first holds another value, and the error names both origins.
+	one, err := k.LoadSourceFromBytes("expect.cue", []byte(`replicas: 1`))
+	require.NoError(t, err)
+	_, vErr = k.ValidateConfigDetailed(typed, []kernel.Source{a, b, one})
+	require.NoError(t, vErr, "an equal value unifies")
+	two, err := k.LoadSourceFromBytes("expect.cue", []byte(`replicas: 2`))
+	require.NoError(t, err)
+	_, vErr = k.ValidateConfigDetailed(typed, []kernel.Source{a, b, two})
+	require.Error(t, vErr, "another value conflicts")
+}

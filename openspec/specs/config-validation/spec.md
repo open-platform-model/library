@@ -65,15 +65,21 @@ The library SHALL NOT expose a print helper, formatter, or any other presentatio
 - **AND** schema-internal path prefixes (`#module.#config.`, `#config.`) are stripped at the frontend if user-facing display requires it
 
 ### Requirement: Single Kernel Validation Primitive
-The library SHALL expose exactly one validation method on `*Kernel` in `opm/kernel/`: `ValidateConfigDetailed(schema cue.Value, sources []Source) (cue.Value, error)`. The kernel SHALL NOT expose a single-value or a partial-mode variant: a single value is a one-element `[]Source`, and partial validation is an internal mode the kernel uses for per-source attribution under `AcquireInstanceFromDir` with extra values and under `SynthesizeInstance`, not a public entry.
+The library SHALL expose exactly one validation method on `*Kernel` in `opm/kernel/`: `ValidateConfigDetailed(schema cue.Value, sources []Source) error`. The method SHALL return the error and no value. The kernel SHALL NOT expose a single-value or a partial-mode variant: a single value is a one-element `[]Source`, and partial validation is an internal mode of `AcquireInstanceFromDir` with extra values and of `SynthesizeInstance`, not a public entry.
 
 #### Scenario: ValidateConfigDetailed signature and behavior
 
 - **WHEN** a caller invokes `k.ValidateConfigDetailed(schema, sources)`
 - **THEN** the method compiles each source in the schema's context with its `Origin` as the position filename, unifies the compiled values in stack order (`sources[0]`, then `sources[1]`, …), then validates the merged value against `schema` with concreteness enforced
 - **AND** disallowed fields under closed schemas are reported with source positions via the internal `walkDisallowed` mechanism
-- **AND** returns `(cue.Value, error)` with the merged value on success and the zero value on failure
+- **AND** it returns a nil error when the merged value satisfies the schema
 - **AND** the error of a failed validation step is a `*ConfigValidationError` whose `Err` implements `cuelang.org/go/cue/errors.Error`, and the returned error is walkable via `cueerrors.Errors(err)`
+
+#### Scenario: The method returns one result
+
+- **WHEN** a consumer inspects the type of the method `ValidateConfigDetailed` of `*Kernel`
+- **THEN** the method has exactly one result
+- **AND** the type of that result is `error`
 
 #### Scenario: No single-value or partial variant is exported
 
@@ -84,7 +90,7 @@ The library SHALL expose exactly one validation method on `*Kernel` in `opm/kern
 #### Scenario: Empty inputs short-circuit to success
 
 - **WHEN** `ValidateConfigDetailed` receives an empty `[]Source`, a zero schema, or sources whose merged value does not exist
-- **THEN** the method returns `(cue.Value{}, nil)` without performing validation
+- **THEN** the method returns a nil error without performing validation
 - **AND** the behavior is documented as "no values supplied"
 
 #### Scenario: Errors carry source positions when filename was set at compile time

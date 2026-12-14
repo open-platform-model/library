@@ -3,6 +3,7 @@ package kernel_test
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -21,9 +22,18 @@ func TestKernel_ValidateConfigDetailed_ZeroValueSourceIsNoOp(t *testing.T) {
 	schema := cuecontext.New().CompileString(`{ replicas: int & >0 }`)
 	require.NoError(t, schema.Err())
 
-	got, err := k.ValidateConfigDetailed(schema, []kernel.Source{{Origin: "none"}})
+	err := k.ValidateConfigDetailed(schema, []kernel.Source{{Origin: "none"}})
 	require.NoError(t, err, "a source carrying no payload MUST be treated as 'no values' and succeed")
-	assert.False(t, got.Exists(), "no values supplied → returned cue.Value is the zero value")
+}
+
+// config-validation spec, "Empty inputs short-circuit to success": a zero
+// schema is "no values supplied", so even a source that a schema would
+// refuse gives nil, since no validation runs.
+func TestKernel_ValidateConfigDetailed_ZeroSchemaIsNoOp(t *testing.T) {
+	k := kernel.New()
+	src := mustSource(t, k, "values.cue", `{ replicas: -1 }`)
+
+	require.NoError(t, k.ValidateConfigDetailed(cue.Value{}, []kernel.Source{src}))
 }
 
 func TestKernel_ValidateConfigDetailed_SchemaErrorReturnsCueError(t *testing.T) {
@@ -32,7 +42,7 @@ func TestKernel_ValidateConfigDetailed_SchemaErrorReturnsCueError(t *testing.T) 
 	require.NoError(t, schema.Err())
 	bad := mustSource(t, k, "bad.cue", `{ replicas: -1 }`)
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{bad})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{bad})
 	require.Error(t, vErr)
 	// Error MUST be walkable as a CUE error tree.
 	require.NotEmpty(t, cueerrors.Errors(vErr), "validation error MUST yield at least one cueerrors.Error")
@@ -44,7 +54,7 @@ func TestKernel_ValidateConfigDetailed_FieldNotAllowed(t *testing.T) {
 	require.NoError(t, schema.Err())
 	stray := mustSource(t, k, "stray.cue", `{ replicas: 1, stray: "x" }`)
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{stray})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{stray})
 	require.Error(t, vErr, "field outside the closed schema MUST surface")
 }
 
@@ -56,18 +66,17 @@ func TestKernel_ValidateConfigDetailed_MissingRequiredFieldFails(t *testing.T) {
 	// Only `replicas` is set; `name` is missing.
 	partial := mustSource(t, k, "partial.cue", `{ replicas: 3 }`)
 
-	_, err := k.ValidateConfigDetailed(schema, []kernel.Source{partial})
+	err := k.ValidateConfigDetailed(schema, []kernel.Source{partial})
 	require.Error(t, err, "the one public primitive is concrete-only: a missing required field MUST fail")
 }
 
-func TestKernel_ValidateConfigDetailed_EmptySourcesReturnsZeroNil(t *testing.T) {
+func TestKernel_ValidateConfigDetailed_EmptySourcesReturnsNil(t *testing.T) {
 	k := kernel.New()
 	schema := cuecontext.New().CompileString(`{ replicas: int & >0 }`)
 	require.NoError(t, schema.Err())
 
-	got, err := k.ValidateConfigDetailed(schema, nil)
-	require.NoError(t, err)
-	assert.False(t, got.Exists(), "empty sources MUST return zero cue.Value, nil error")
+	err := k.ValidateConfigDetailed(schema, nil)
+	require.NoError(t, err, "empty sources MUST return a nil error")
 }
 
 func TestKernel_ValidateConfigDetailed_SingleSourceSuccess(t *testing.T) {
@@ -76,9 +85,8 @@ func TestKernel_ValidateConfigDetailed_SingleSourceSuccess(t *testing.T) {
 	require.NoError(t, schema.Err())
 	v := mustSource(t, k, "user.cue", `replicas: 3`)
 
-	merged, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{v})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{v})
 	require.NoError(t, vErr)
-	assert.True(t, merged.Exists())
 }
 
 func TestKernel_ValidateConfigDetailed_TwoSourceUnifySuccess(t *testing.T) {
@@ -89,13 +97,14 @@ func TestKernel_ValidateConfigDetailed_TwoSourceUnifySuccess(t *testing.T) {
 	a := mustSource(t, k, "defaults.cue", `replicas: 1`)
 	b := mustSource(t, k, "user.cue", `image: "nginx"`)
 
-	merged, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{a, b})
-	require.NoError(t, vErr)
-	require.True(t, merged.Exists())
+	// Both schema fields have a type and no value, so the check passes only
+	// when the merged value holds a field of each source.
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{a, b}))
 
-	// Sanity: both fields present in the merged value.
-	rep, _ := merged.LookupPath(cue.ParsePath("replicas")).Int64()
-	assert.Equal(t, int64(1), rep)
+	// The expected value as one more source: an equal value unifies, another
+	// value is refused as a conflict.
+	expect := mustSource(t, k, "expect.cue", `replicas: 1`)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{a, b, expect}), "the merged replicas is 1")
 }
 
 func TestKernel_ValidateConfigDetailed_ConflictSurfacesBothPositions(t *testing.T) {
@@ -106,7 +115,7 @@ func TestKernel_ValidateConfigDetailed_ConflictSurfacesBothPositions(t *testing.
 	a := mustSource(t, k, "a.cue", `replicas: 3`)
 	b := mustSource(t, k, "b.cue", `replicas: 5`)
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{a, b})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{a, b})
 	require.Error(t, vErr, "conflicting concrete values MUST fail")
 
 	filenames := map[string]bool{}
@@ -199,25 +208,23 @@ func TestKernel_ValidateConfigDetailed_ComposedWithModuleConfigSchema(t *testing
 	f := newConfigFixture(t)
 
 	values := mustSource(t, k, "values.cue", `{ replicas: 3, name: "demo" }`)
-	merged, err := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{values})
+	err := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{values})
 	require.NoError(t, err)
-	assert.True(t, merged.Exists())
 
 	bad := mustSource(t, k, "bad.cue", `{ replicas: -1, name: "demo" }`)
-	_, vErr := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{bad})
+	vErr := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{bad})
 	require.Error(t, vErr)
 
 	// Only replicas set; name missing — the concrete check flags it.
 	partial := mustSource(t, k, "partial.cue", `{ replicas: 3 }`)
-	_, fullErr := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{partial})
+	fullErr := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{partial})
 	require.Error(t, fullErr, "concrete check MUST flag missing required field")
 
 	// Layered: two sources together satisfy the schema.
 	a := mustSource(t, k, "defaults.cue", `replicas: 1`)
 	b := mustSource(t, k, "user.cue", `name: "prod"`)
-	layered, vErr := k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{a, b})
+	vErr = k.ValidateConfigDetailed(f.mod.ConfigSchema(), []kernel.Source{a, b})
 	require.NoError(t, vErr)
-	assert.True(t, layered.Exists())
 }
 
 func TestKernel_ValidateConfigDetailed_ComposedWithInstanceConfigSchema(t *testing.T) {
@@ -225,15 +232,13 @@ func TestKernel_ValidateConfigDetailed_ComposedWithInstanceConfigSchema(t *testi
 	f := newConfigFixture(t)
 
 	values := mustSource(t, k, "values.cue", `{ replicas: 3, name: "demo" }`)
-	merged, err := k.ValidateConfigDetailed(f.inst.ConfigSchema(), []kernel.Source{values})
+	err := k.ValidateConfigDetailed(f.inst.ConfigSchema(), []kernel.Source{values})
 	require.NoError(t, err)
-	assert.True(t, merged.Exists())
 
 	a := mustSource(t, k, "a.cue", `replicas: 2`)
 	b := mustSource(t, k, "b.cue", `name: "inst"`)
-	layered, vErr := k.ValidateConfigDetailed(f.inst.ConfigSchema(), []kernel.Source{a, b})
+	vErr := k.ValidateConfigDetailed(f.inst.ConfigSchema(), []kernel.Source{a, b})
 	require.NoError(t, vErr)
-	assert.True(t, layered.Exists())
 }
 
 // config-validation spec, "Positions survive compilation at use": a source
@@ -251,7 +256,7 @@ func TestKernel_ValidateConfigDetailed_ViolationPositionedAtOriginLine(t *testin
 	data := []byte("name: \"demo\"\n// the violation is on the next line\nreplicas: -1\n")
 	src := kernel.Source{Origin: origin, Data: data}
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr)
 
 	var positions []string
@@ -285,7 +290,7 @@ func TestKernel_ValidateConfigDetailed_FailureIsTyped(t *testing.T) {
 			require.NoError(t, schema.Err())
 			src := mustSource(t, k, "values.cue", tc.values)
 
-			_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+			vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 			require.Error(t, vErr)
 			wrapped := fmt.Errorf("module %q: %w", "demo", fmt.Errorf("values: %w", vErr))
 
@@ -312,7 +317,7 @@ func TestKernel_ValidateConfigDetailed_CompileFailureIsNotMarked(t *testing.T) {
 	require.NoError(t, schema.Err())
 	src := kernel.Source{Origin: "broken.cue", Data: []byte(`{ replicas: `)}
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr)
 	var cve *oerrors.ConfigValidationError
 	assert.False(t, errors.As(vErr, &cve), "a compile failure is not a validation failure: %v", vErr)
@@ -323,7 +328,61 @@ func TestKernel_ValidateConfigDetailed_SuccessReturnsNoMarker(t *testing.T) {
 	schema := cuecontext.New().CompileString(`{ replicas: int & >0 }`)
 	require.NoError(t, schema.Err())
 
-	merged, err := k.ValidateConfigDetailed(schema, []kernel.Source{mustSource(t, k, "ok.cue", `{ replicas: 2 }`)})
+	err := k.ValidateConfigDetailed(schema, []kernel.Source{mustSource(t, k, "ok.cue", `{ replicas: 2 }`)})
 	require.NoError(t, err, "a nil validation result must stay a nil error, never a typed nil")
-	assert.True(t, merged.Exists())
+}
+
+// config-validation spec, "Errors carry source positions when filename was
+// set at compile time": a disallowed field is reported with the source's
+// Origin as its primary position, and each per-branch error of a
+// disjunction that a source fails names the source's Origin. The summary
+// error of the disjunction may carry no position.
+func TestKernel_ValidateConfigDetailed_PositionsNameTheSource(t *testing.T) {
+	k := kernel.New()
+	const origin = "/values/user.cue"
+
+	t.Run("a disallowed field at the primary position", func(t *testing.T) {
+		schema := cuecontext.New().CompileString(`close({ replicas: int })`)
+		require.NoError(t, schema.Err())
+		src := mustSource(t, k, origin, "replicas: 1\nstray: \"x\"\n")
+
+		vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+		var cve *oerrors.ConfigValidationError
+		require.ErrorAs(t, vErr, &cve)
+
+		var disallowed []cueerrors.Error
+		for _, ce := range cueerrors.Errors(vErr) {
+			if msg, _ := ce.Msg(); msg == "field not allowed" {
+				disallowed = append(disallowed, ce)
+			}
+		}
+		require.Len(t, disallowed, 1, "one disallowed field: %v", vErr)
+		pos := disallowed[0].Position()
+		assert.Equal(t, origin, pos.Filename(), "the primary position names the Origin")
+		assert.Equal(t, 2, pos.Line(), "the stray field is on line 2")
+	})
+
+	t.Run("each branch of a failed disjunction", func(t *testing.T) {
+		schema := cuecontext.New().CompileString(`{ mode: "a" | "b" }`)
+		require.NoError(t, schema.Err())
+		src := mustSource(t, k, origin, `mode: "c"`)
+
+		vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+		var cve *oerrors.ConfigValidationError
+		require.ErrorAs(t, vErr, &cve)
+
+		branches := 0
+		for _, ce := range cueerrors.Errors(vErr) {
+			if msg, _ := ce.Msg(); strings.Contains(msg, "empty disjunction") {
+				continue
+			}
+			branches++
+			var filenames []string
+			for _, p := range cueerrors.Positions(ce) {
+				filenames = append(filenames, p.Filename())
+			}
+			assert.Contains(t, filenames, origin, "a branch error names the Origin: %v", ce)
+		}
+		assert.Equal(t, 2, branches, "one error per branch of \"a\" | \"b\": %v", vErr)
+	})
 }

@@ -23,7 +23,7 @@ Check against: library/opm/kernel/doc.go, library/docs/getting-started.md (Remov
 
 ## 3. Check your values
 
-<!-- File edit: create values.cue holding replicas: 2 (web_app's #config gives every other field a default). In main.go: vals, err := k.LoadSourceFromFile("values.cue"), then _, err = k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{vals}); on error print it with cueerrors.Print(os.Stderr, err, nil) from cuelang.org/go/cue/errors. Command: go run . Output to show: the step 2 line plus "values OK" (the program's own message). Optionally show that replicas: 0 fails with a position in values.cue (Verify: the exact error text before quoting it). Check against: library/opm/kernel/validate.go, library/opm/kernel/source_loader.go, modules/web_app/module.cue (#config) -->
+<!-- File edit: create values.cue holding replicas: 2 (web_app's #config gives every other field a default). In main.go: vals, err := k.LoadSourceFromFile("values.cue"), then err = k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{vals}); on error print it with cueerrors.Print(os.Stderr, err, nil) from cuelang.org/go/cue/errors. Command: go run . Output to show: the step 2 line plus "values OK" (the program's own message). Optionally show that replicas: 0 fails with a position in values.cue (Verify: the exact error text before quoting it). Check against: library/opm/kernel/validate.go, library/opm/kernel/source_loader.go, modules/web_app/module.cue (#config) -->
 
 ## 4. Build an instance
 
