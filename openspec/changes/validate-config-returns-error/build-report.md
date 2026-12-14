@@ -132,3 +132,26 @@ Check command: `task check:commit`, exit 0 at both fix commits (28 passed, 0 fai
 - Answer: past | 5e203e28597642a63a4e233aec18a0c4a4860776 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
 - Answer: past | 875795026042f68363e1c0c4c33a551610afccb0 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
 - Answer: past | 095c243df8640a612fdac024e185bab4ea01c815 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:26Z
+
+## Fix round
+
+The extra round for text-only findings. The owner's standing answer of 2026-12-12 ("Is a second fix round allowed without asking, when all that is left is wrong text?", answered "Yes, in all seven changes", which holds for every V1 change) allows one more round with a fresh writer and one more verify pass.
+
+Base: origin/main. The second verify pass (`Verify rules: openspec/verify.md`) reported two findings:
+
+1. Code review, a breach of `AGENTS.md`, "A statement has one home": the validation paragraph of the `opm/kernel` package doc (`opm/kernel/doc.go`) restated what `ValidateConfigDetailed` returns and where the merged values are, which the method's godoc holds. The code commit `540b3256` had added the sentence; the first pass listed it as a lead. Route: Fix, text only. Outcome: the sentence is now "[Kernel.ValidateConfigDetailed] says what it returns." The writer found no other copy of the contract in the diff. Commit `1b5427d0` docs(kernel): link the package doc to the validation godoc.
+2. Code review, past commit: `ab46772d`, the report commit of the first fix round, uses the scope `openspec`, and no record answered it, because a commit cannot record itself. Route: Past commit. Outcome: answered by the owner's standing answer on commit scopes, recorded below. The commit that adds this section also uses the scope `openspec` and cannot record itself.
+
+Leads of the second pass, not fixed: the proof "the expected value as one more source" repeats in five tests, and the registry constraint schema in two; `validateCompiled` only guards empty input before it calls `validateValues` (the same shape as before the change); the Research & Decisions blocks of `design.md` keep a Finding field beside the four fields of the format; the `consumer-build` job fails for the cli by design; the clause on schema positions has no test (an OpenSpec suggestion).
+
+Writer of the round: one fresh code writer, comment text only. Its assumptions: the godoc of the unexported `validateSources` states that function's own return and is no copy of the method's contract; the wrap of the next sentence stays as it was.
+
+Checks of the round: test lock against `ab46772d`, no test file differs; `task test` exit 0, 23 packages ok.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+Check command: `task check:commit`, exit 0 at the fix commit (28 passed, 0 failed)
+
+### Answers
+
+- Answer: past | ab46772d3d2dfd2367c72b1c8a22340fcc041b50 | keep | commit scope openspec is not in the scope list of the repo guide, owner's standing answer on commit scopes | 2026-12-14T20:35Z
