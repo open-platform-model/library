@@ -28,5 +28,19 @@
       }
     ],
     "datetime": "2026-12-14T16:36:43Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "open-finding"],
+    "reason": "Verify needed a fix round, and its second pass left leads and one finding for the owner: ADR-013 holds a table of many decisions, a form that is older than this change. The build report names no disputed test, no bug and no stop.",
+    "result": "approve-with-changes",
+    "comments": [
+      {
+        "comment": "ADR-013 is not an ADR at all. Move the table to a decision log under `references/`; ADR-013 stays as a short pointer, so every citation resolves.",
+        "change": "The table is in `references/walkthrough-decisions.md`. `adr/013-kernel-plan-walkthrough-decisions.md` is a pointer with the status Withdrawn as an ADR. The `kernel-runtime` delta names the log in two scenarios, and `CONTEXT.md` routes to it. No citation is rewritten."
+      }
+    ],
+    "datetime": "2026-12-14T18:02:39Z"
   }
 }
