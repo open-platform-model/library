@@ -1,13 +1,13 @@
 package kernel
 
 import (
+	"errors"
 	"slices"
 
 	"cuelang.org/go/cue"
 	cueerrors "cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
 
-	oerrors "github.com/open-platform-model/library/opm/errors"
 	"github.com/open-platform-model/library/opm/internal/loader"
 )
 
@@ -42,8 +42,8 @@ const fieldNotAllowed = "field not allowed"
 // Empty sources, a zero schema, or a merged value that does not exist all
 // short-circuit to (zero, nil) — the "no values supplied" path documented
 // across the kernel's validation surface.
-func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) (cue.Value, error) {
-	return validateSources(schema, sources, k.loadOptions(), true)
+func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) error {
+	return errors.New("not implemented")
 }
 
 // validateSources compiles sources in the schema's own context, in stack
@@ -62,22 +62,8 @@ func (k *Kernel) ValidateConfigDetailed(schema cue.Value, sources []Source) (cue
 // validation step. Callers wrap with [fmt.Errorf] if they want context
 // framing. Empty sources, a zero schema or a merged value that does not
 // exist short-circuit to (zero, nil).
-func validateSources(schema cue.Value, sources []Source, opts loader.Options, requireConcrete bool) (cue.Value, error) {
-	if len(sources) == 0 || !schema.Exists() {
-		return cue.Value{}, nil
-	}
-	// The sources are compiled in the context that built the schema so the
-	// two can unify; Value.Context is deprecated for combining values from
-	// different contexts, which is exactly what compiling here avoids.
-	values, err := compileSources(schema.Context(), sources, opts) //nolint:staticcheck // the schema's own context is the one the sources must be built in
-	if err != nil {
-		return cue.Value{}, err
-	}
-	merged, err := validateCompiled(schema, values, requireConcrete)
-	if err != nil {
-		return cue.Value{}, &oerrors.ConfigValidationError{Err: err}
-	}
-	return merged, nil
+func validateSources(schema cue.Value, sources []Source, opts loader.Options, requireConcrete bool) error {
+	return errors.New("not implemented")
 }
 
 // validateCompiled is the validation step of [validateSources] for values

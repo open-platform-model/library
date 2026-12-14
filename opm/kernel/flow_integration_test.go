@@ -68,9 +68,8 @@ func TestFlow_WebApp_OnOpmPlatform(t *testing.T) {
 	require.NoError(t, err)
 	src, err := k.LoadSourceFromBytes(moduleDir, rendered)
 	require.NoError(t, err)
-	validated, err := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
+	err = k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
 	require.NoError(t, err, "real debugValues must satisfy the real #config schema")
-	assert.True(t, validated.Exists())
 
 	// ── Acquire the Platform module ──────────────────────────────────
 	plat, err := k.AcquirePlatformFromDir(ctx, platformDir)

@@ -78,7 +78,7 @@ func TestKernel_LoadSourceFromFile_ImportsResolveThroughKernelRegistry(t *testin
 
 	t.Run("a kernel without the option fails at the import", func(t *testing.T) {
 		plain := kernel.New()
-		_, err := plain.ValidateConfigDetailed(newConfigSchema(t), []kernel.Source{src})
+		err := plain.ValidateConfigDetailed(newConfigSchema(t), []kernel.Source{src})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), defaultsPath, "the failure names the unresolvable import: %v", err)
 
@@ -96,9 +96,12 @@ func TestKernel_LoadSourceFromFile_ImportsResolveThroughKernelRegistry(t *testin
 	})
 
 	t.Run("ValidateConfigDetailed", func(t *testing.T) {
-		merged, err := k.ValidateConfigDetailed(newConfigSchema(t), []kernel.Source{src})
-		require.NoError(t, err, "the import resolves through the kernel mapping")
-		assert.Equal(t, "from-registry", lookupString(t, merged, "sentinel"))
+		// A constraint that one value satisfies is not concrete, so the check
+		// passes only when the source sets sentinel, and only to that value.
+		exact := cuecontext.New().CompileString(`{ sentinel: =~"^from-registry$" }`)
+		require.NoError(t, exact.Err())
+		err := k.ValidateConfigDetailed(exact, []kernel.Source{src})
+		require.NoError(t, err, "the import resolves through the kernel mapping, to from-registry")
 	})
 
 	t.Run("AcquireInstanceFromDir with a trailing value", func(t *testing.T) {

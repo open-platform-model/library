@@ -82,7 +82,7 @@ func TestKernel_SynthesizeInstance_UnreadRequiredConfigUnset(t *testing.T) {
 	k, mod := publishSynthModule(t, "demo", "0.1.0", unreadRequiredBody)
 	src := mustSource(t, k, "/values/a.cue", `replicas: 2`)
 
-	_, vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
 	require.Error(t, vErr)
 	for _, field := range []string{"image", "tag", "any"} {
 		assert.True(t, hasErrorPath(vErr, "#config."+field), "ValidateConfigDetailed does not name %s: %v", field, vErr)
@@ -153,9 +153,10 @@ const parityBody = "#config: {\n" +
 	"#components: foo: {metadata: name: \"foo\", _r: #config.replicas & int, _h: #config.host & string, _p: #config.port & int}\n"
 
 // kernel-runtime spec, "The refused set matches ValidateConfigDetailed": the
-// controller checks one values source with ValidateConfigDetailed before
-// SynthesizeInstance; synthesis alone refuses every value that check
-// refuses, so the controller's pre-check adds nothing (library#211). The one
+// controller once checked one values source with ValidateConfigDetailed
+// before SynthesizeInstance, and it removed that check; synthesis alone
+// refuses every value that check refuses, so such a pre-check adds nothing
+// (library#211). The one
 // difference runs the other way and predates the required-config check: a
 // source that gives a defaulted field a bare type keeps the #config default
 // for ValidateConfigDetailed, while the built-spec check refuses the bare
@@ -187,7 +188,7 @@ func TestKernel_SynthesizeInstance_RequiredConfigMatchesValidateConfigDetailed(t
 		t.Run(tc.name, func(t *testing.T) {
 			src := mustSource(t, k, "/values/a.cue", tc.values)
 
-			_, vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
+			vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
 			inst, sErr := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
 				Module: mod, Name: "myrel", Namespace: "default", Values: []kernel.Source{src},
 			})
@@ -214,7 +215,7 @@ func TestKernel_SynthesizeInstance_EmptyDocumentOverDefaultsAccepted(t *testing.
 	k, mod := publishSynthModule(t, "demo", "0.1.0", emptyDocBody)
 	src := mustSource(t, k, "/values/empty.cue", `{}`)
 
-	_, vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{src})
 	require.NoError(t, vErr)
 	inst, err := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
 		Module: mod, Name: "myrel", Namespace: "default", Values: []kernel.Source{src},
@@ -481,7 +482,7 @@ func TestKernel_SynthesizeInstance_UnsetValuesPositionedAtConfig(t *testing.T) {
 
 	// Every field ValidateConfigDetailed names at #config.<field> for the
 	// same source is named here at values.<field>.
-	_, vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{mustSource(t, k, "/values/a.cue", `{}`)})
+	vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{mustSource(t, k, "/values/a.cue", `{}`)})
 	var cerr cueerrors.Error
 	require.ErrorAs(t, vErr, &cerr)
 	named := 0

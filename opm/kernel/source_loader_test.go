@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +25,7 @@ func TestKernel_LoadSourceFromBytes_FilenameCarriedIntoErrors(t *testing.T) {
 	schema := cuecontext.New().CompileString(`{ replicas: string }`)
 	require.NoError(t, schema.Err())
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr)
 	assert.True(t, positionsName(vErr, "user.cue"), "error positions MUST report Origin via pos.Filename()")
 }
@@ -40,7 +39,7 @@ func TestKernel_LoadSourceFromBytes_NonFileOriginCarriedIntoErrors(t *testing.T)
 	schema := cuecontext.New().CompileString(`{ replicas: string }`)
 	require.NoError(t, schema.Err())
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr)
 	assert.True(t, positionsName(vErr, "config://overlay"), "non-file Origins (e.g. config:// URIs) MUST flow through unchanged")
 }
@@ -67,7 +66,7 @@ func TestKernel_LoadSourceFromBytes_EvaluationErrorFailsAtUse(t *testing.T) {
 
 	schema := cuecontext.New().CompileString(`{ replicas: int }`)
 	require.NoError(t, schema.Err())
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr, "the conflict surfaces where the source is compiled")
 	assert.True(t, positionsName(vErr, "conflict.cue"), "positioned at Origin: %v", vErr)
 }
@@ -89,7 +88,7 @@ func TestKernel_LoadSourceFromFile_FilenameMatchesAbsolutePath(t *testing.T) {
 	schema := cuecontext.New().CompileString(`{ replicas: string }`)
 	require.NoError(t, schema.Err())
 
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr)
 	assert.True(t, positionsName(vErr, absPath), "error positions MUST cite the absolute file path")
 }
@@ -115,25 +114,18 @@ values: {
 	absPath, _ := filepath.Abs(path)
 	assert.Equal(t, absPath, src.Origin)
 
-	schema := cuecontext.New().CompileString(`{ replicas: int, name: string }`)
-	require.NoError(t, schema.Err())
-	merged, err := k.ValidateConfigDetailed(schema, []kernel.Source{src})
-	require.NoError(t, err)
-
 	// Auto-unwrap: the value validated is the inner object, not the wrapping
-	// `values:` field.
-	replicas, err := merged.LookupPath(cue.ParsePath("replicas")).Int64()
-	require.NoError(t, err)
-	assert.Equal(t, int64(3), replicas)
+	// `values:` field. A closed schema of the inner fields, each with a type
+	// and no value, accepts it only when the outer field is gone and the
+	// source sets both inner fields.
+	inner := cuecontext.New().CompileString(`close({ replicas: int, name: string })`)
+	require.NoError(t, inner.Err())
+	require.NoError(t, k.ValidateConfigDetailed(inner, []kernel.Source{src}), "values field must have been unwrapped")
 
-	name, err := merged.LookupPath(cue.ParsePath("name")).String()
-	require.NoError(t, err)
-	assert.Equal(t, "demo", name)
-
-	// The outer "values" field MUST NOT be reachable on the validated value
-	// — auto-unwrap compiled the inner object.
-	outer := merged.LookupPath(cue.ParsePath("values"))
-	assert.False(t, outer.Exists(), "values field must have been unwrapped")
+	// The expected values as one more source: equal values unify, another
+	// value is refused as a conflict.
+	expect := mustSource(t, k, "expect.cue", `{ replicas: 3, name: "demo" }`)
+	require.NoError(t, k.ValidateConfigDetailed(inner, []kernel.Source{src, expect}), "the inner object holds replicas 3 and name demo")
 }
 
 // kernel-runtime spec, "File without values field passes through": a file
@@ -149,18 +141,16 @@ name: "flat"
 	src, err := k.LoadSourceFromFile(path)
 	require.NoError(t, err)
 
+	// Both schema fields have a type and no value, so the check passes only
+	// when the file itself sets them.
 	schema := cuecontext.New().CompileString(`{ replicas: int, name: string }`)
 	require.NoError(t, schema.Err())
-	merged, err := k.ValidateConfigDetailed(schema, []kernel.Source{src})
-	require.NoError(t, err)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{src}))
 
-	replicas, err := merged.LookupPath(cue.ParsePath("replicas")).Int64()
-	require.NoError(t, err)
-	assert.Equal(t, int64(5), replicas)
-
-	name, err := merged.LookupPath(cue.ParsePath("name")).String()
-	require.NoError(t, err)
-	assert.Equal(t, "flat", name)
+	// The expected values as one more source: equal values unify, another
+	// value is refused as a conflict.
+	expect := mustSource(t, k, "expect.cue", `{ replicas: 5, name: "flat" }`)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{src, expect}), "the file is validated whole: replicas 5, name flat")
 }
 
 // kernel-runtime spec, "Syntax errors fail at load, schema errors at use":
@@ -185,7 +175,7 @@ func TestKernel_LoadSourceFromFile_SyntaxAtLoadSchemaAtUse(t *testing.T) {
 
 	schema := cuecontext.New().CompileString(`{ replicas: int }`)
 	require.NoError(t, schema.Err())
-	_, vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
+	vErr := k.ValidateConfigDetailed(schema, []kernel.Source{src})
 	require.Error(t, vErr, "the violation surfaces where the source is applied")
 	assert.True(t, positionsName(vErr, violating), "positioned at the file's path: %v", vErr)
 }
@@ -205,9 +195,10 @@ func TestKernel_LoadSourceFromFile_CompilesCarriedBytes(t *testing.T) {
 
 	schema := cuecontext.New().CompileString(`{ replicas: int }`)
 	require.NoError(t, schema.Err())
-	merged, err := k.ValidateConfigDetailed(schema, []kernel.Source{src})
-	require.NoError(t, err, "the bytes loaded are the bytes compiled")
-	replicas, err := merged.LookupPath(cue.ParsePath("replicas")).Int64()
-	require.NoError(t, err)
-	assert.Equal(t, int64(3), replicas)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{src}), "the bytes loaded are the bytes compiled")
+
+	// The expected value as one more source: the loaded bytes hold replicas
+	// 3, and another value is refused as a conflict.
+	expect := mustSource(t, k, "expect.cue", `replicas: 3`)
+	require.NoError(t, k.ValidateConfigDetailed(schema, []kernel.Source{src, expect}), "the compiled replicas is 3")
 }
