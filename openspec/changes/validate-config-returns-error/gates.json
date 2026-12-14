@@ -7,5 +7,14 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-14T19:12:40Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "open-finding"],
+    "reason": "Verify needed two fix rounds, both of text only: two docs restated the contract of the method. The last pass left one finding, the commit scope of the last report commit, which the owner's standing answer on scopes covers and a record answers. Leads stand in the verify report.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-14T21:18:40Z"
   }
 }
