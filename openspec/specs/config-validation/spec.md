@@ -258,7 +258,7 @@ The library SHALL define exactly one Go type for a configuration validation fail
 #### Scenario: opm/errors carries no validation projections
 
 - **WHEN** a developer reads `opm/errors/`
-- **THEN** its exported identifiers are the acquisition and synthesis sentinels, the acquisition identity error (`IdentityError`), `TransformError`, the fetch and resolution classification, the render verdict rows and refusal causes (skew, routing, contract, demand, unmatched-component and core-floor), and the one validation marker `ConfigValidationError`, which wraps a CUE validation error and projects nothing
+- **THEN** its exported identifiers are the acquisition and synthesis sentinels, the acquisition identity error (`IdentityError`), `TransformError`, the fetch and resolution classification, the render verdict rows and refusal causes (skew, routing, contract, demand, unmatched-component and core-floor), the two core major causes (`CatalogCoreMismatchError` for a platform and a catalog on different core majors, `ModuleCoreMissingError` for a module without the core major of the kernel), and the one validation marker `ConfigValidationError`, which wraps a CUE validation error and projects nothing
 - **AND** no `ConfigError`, `ValidationError`, `FieldError`, `ErrorLocation`, or `GroupedError` types are present
 
 #### Scenario: Frontends rely on cuelang.org/go/cue/errors

@@ -217,6 +217,73 @@ func NewRegistryFromDir(t *testing.T, dir, prefix string) string {
 	t.Helper()
 	require.NotEmpty(t, prefix, "a module path prefix routes the fixture tree to the in-process host")
 
+	return serveTree(t, readTree(t, dir), prefix)
+}
+
+// coreTwoRelease is the opmodel.dev/core@v2 release the core 2 copy of a
+// served catalog pins. It is the one place a core 2 release is spelled in
+// this package.
+const coreTwoRelease = "v2.0.0-beta.4"
+
+// Coordinate names one served catalog build: its module path without the
+// @major suffix and its bare SemVer.
+type Coordinate struct {
+	Path    string
+	Version string
+}
+
+// NewRegistryFromDirWithCoreTwoCopy serves the tree under dir as
+// [NewRegistryFromDir] does and, beside it, a copy of the committed catalog
+// from at the coordinate to, with its core import, core pin and catalog
+// version moved to core 2. The copy may sit at the same path as the catalog
+// under a new version, or at a new path. It fails the test when the catalog
+// at from is not in the tree or does not hold the strings the copy moves.
+func NewRegistryFromDirWithCoreTwoCopy(t *testing.T, dir, prefix string, from, to Coordinate) string {
+	t.Helper()
+	require.NotEmpty(t, prefix, "a module path prefix routes the fixture tree to the in-process host")
+
+	mapfs := readTree(t, dir)
+	fromDir := coordinateDir(from)
+	toDir := coordinateDir(to)
+	fromQualified := from.Path + "@" + modversion.Major(from.Version)
+	toQualified := to.Path + "@" + modversion.Major(to.Version)
+
+	moves := []struct{ old, new string }{
+		{coreDep(DefaultCoreVersion), "opmodel.dev/core@v2"},
+		{fmt.Sprintf("%q", DefaultCoreVersion), fmt.Sprintf("%q", coreTwoRelease)},
+		{fromQualified, toQualified},
+		{fmt.Sprintf("%q", from.Version), fmt.Sprintf("%q", to.Version)},
+	}
+	copied := 0
+	for name, file := range mapfs {
+		rel, ok := strings.CutPrefix(name, fromDir+"/")
+		if !ok {
+			continue
+		}
+		data := string(file.Data)
+		for _, m := range moves {
+			data = strings.ReplaceAll(data, m.old, m.new)
+		}
+		mapfs[toDir+"/"+rel] = &fstest.MapFile{Data: []byte(data)}
+		copied++
+	}
+	require.NotZero(t, copied, "no catalog at %s in %s", fromDir, dir)
+	require.Contains(t, string(mapfs[toDir+"/cue.mod/module.cue"].Data), coreTwoRelease,
+		"the copy of %s pins core 2", fromDir)
+
+	return serveTree(t, mapfs, prefix)
+}
+
+// coordinateDir returns the directory name modregistrytest expects for a
+// served coordinate: "<path with / → _>_v<X.Y.Z>".
+func coordinateDir(c Coordinate) string {
+	return strings.ReplaceAll(c.Path, "/", "_") + "_v" + modversion.Bare(c.Version)
+}
+
+// readTree reads every file under dir into an in-memory tree keyed by its
+// slash path relative to dir.
+func readTree(t *testing.T, dir string) fstest.MapFS {
+	t.Helper()
 	mapfs := fstest.MapFS{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -237,7 +304,13 @@ func NewRegistryFromDir(t *testing.T, dir, prefix string) string {
 		return nil
 	})
 	require.NoError(t, err, "reading fixture registry tree %s", dir)
+	return mapfs
+}
 
+// serveTree stands up the in-memory registry from mapfs and wires the test
+// environment for prefix ([setEnv]). Returns the CUE_REGISTRY mapping string.
+func serveTree(t *testing.T, mapfs fstest.MapFS, prefix string) string {
+	t.Helper()
 	reg, err := modregistrytest.New(mapfs, "")
 	require.NoError(t, err, "stand up in-memory registry")
 	t.Cleanup(reg.Close)

@@ -1,0 +1,63 @@
+// Scratch prototype: what the cue/load graph of a platform package tells
+// about the core major of the platform and of each imported catalog module.
+package main
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"cuelang.org/go/cue/build"
+	"cuelang.org/go/cue/load"
+)
+
+func main() {
+	dir := os.Args[1]
+	insts := load.Instances([]string{"."}, &load.Config{Dir: dir})
+	root := insts[0]
+	if root.Err != nil {
+		fmt.Println("load error:", root.Err)
+		os.Exit(1)
+	}
+	seen := map[*build.Instance]bool{}
+	// module (by Root dir) -> set of core import paths its packages import
+	cores := map[string]map[string]bool{}
+	pkgs := map[string]int{}
+	var walk func(i *build.Instance)
+	walk = func(i *build.Instance) {
+		if seen[i] {
+			return
+		}
+		seen[i] = true
+		key := i.Module + " | root=" + i.Root
+		pkgs[key]++
+		for _, ip := range i.ImportPaths {
+			if strings.HasPrefix(ip, "opmodel.dev/core") {
+				if cores[key] == nil {
+					cores[key] = map[string]bool{}
+				}
+				cores[key][ip] = true
+			}
+		}
+		for _, d := range i.Imports {
+			walk(d)
+		}
+	}
+	walk(root)
+	fmt.Printf("root package: ImportPath=%q Module=%q\n", root.ImportPath, root.Module)
+	fmt.Printf("root ImportPaths: %v\n", root.ImportPaths)
+	keys := make([]string, 0, len(pkgs))
+	for k := range pkgs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		var cs []string
+		for c := range cores[k] {
+			cs = append(cs, c)
+		}
+		sort.Strings(cs)
+		fmt.Printf("module %s: %d packages, core imports %v\n", k, pkgs[k], cs)
+	}
+}

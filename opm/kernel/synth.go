@@ -2,13 +2,18 @@ package kernel
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sort"
+	"strings"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
 	"github.com/open-platform-model/library/opm/internal/corepath"
+	"github.com/open-platform-model/library/opm/internal/modversion"
+	"github.com/open-platform-model/library/opm/internal/renderstage"
 	"github.com/open-platform-model/library/opm/internal/synth"
 	"github.com/open-platform-model/library/opm/module"
 	"github.com/open-platform-model/library/opm/schema"
@@ -103,9 +108,11 @@ type InstanceInput struct {
 // OCILoader, or any other [schema.Loader]). The release the import
 // resolves to inside the build is the one the module's own cue.mod pins.
 // A module whose dependency list holds no core at that major fails the
-// build with "cannot find module providing package opmodel.dev/core@vN"
-// (N is the kernel's core major), so the module must list core at the
-// kernel's major, directly or through a catalog built on it.
+// build; when the failure is an import that no module provides, the error
+// wraps a [*oerrors.ModuleCoreMissingError] that names the core path of the
+// kernel and the core paths the module lists, so the module must list core at
+// the kernel's major, directly or through a catalog built on it. Another
+// failure of the build keeps its own error.
 //
 // The build runs in a [cue.Context] created for the call and reads only the
 // module's Metadata and Source, never its Package, so a module acquired by
@@ -192,6 +199,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 				}
 			}
 		}
+		err = explainMissingCore(in.Module, coreVersion, err)
 		return nil, fmt.Errorf("Kernel.SynthesizeInstance: %w", err)
 	}
 
@@ -224,6 +232,33 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	// follow-on build can import the instance as a package.
 	inst.Source = src
 	return inst, nil
+}
+
+// explainMissingCore returns err wrapped in a [*oerrors.ModuleCoreMissingError]
+// when the failed build is an import that no module provides and the module
+// file of the source lists no core at the major of coreVersion. It returns err
+// unchanged in every other case, also when the module file cannot be read.
+func explainMissingCore(mod *module.Module, coreVersion string, err error) error {
+	var res *oerrors.ResolutionError
+	if !errors.As(err, &res) || res.Kind != oerrors.ResolutionImportUnprovided {
+		return err
+	}
+	mf, rErr := renderstage.ReadModFile(mod.Source)
+	if rErr != nil {
+		return err
+	}
+	core := modversion.CoreModule + "@" + modversion.Major(coreVersion)
+	if _, ok := mf.Deps[core]; ok {
+		return err
+	}
+	var listed []string
+	for path := range mf.Deps {
+		if strings.HasPrefix(path, modversion.CoreModule+"@") {
+			listed = append(listed, path)
+		}
+	}
+	sort.Strings(listed)
+	return &oerrors.ModuleCoreMissingError{Module: mf.Module, Core: core, Listed: listed, Err: err}
 }
 
 // resolveCoreVersion returns the core release whose major the synthesized

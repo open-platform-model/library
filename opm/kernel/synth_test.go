@@ -232,6 +232,83 @@ func TestKernel_SynthesizeInstance_ModuleWithoutTheKernelsCoreMajorIsRefused(t *
 	assert.Nil(t, inst)
 	assert.Contains(t, err.Error(), "cannot find module providing package opmodel.dev/core@v2")
 	assert.Empty(t, k.SchemaCache().ResolvedVersion(), "the pinned release is never resolved")
+
+	var missing *oerrors.ModuleCoreMissingError
+	require.True(t, errors.As(err, &missing), "errors.As extracts a *ModuleCoreMissingError, got %T: %v", err, err)
+	assert.Equal(t, renderModPath+"@v0", missing.Module, "Module is the path of the module")
+	assert.Equal(t, "opmodel.dev/core@v2", missing.Core, "Core is the package of the kernel's major")
+}
+
+// synthMissingCoreError synthesizes an instance of the served render module on
+// a kernel whose loader pins core v2.0.0, a major that the module does not
+// hold, and returns the refusal.
+func synthMissingCoreError(t *testing.T) error {
+	t.Helper()
+	mapping := registrytest.NewRegistryFromDir(t, renderFixtureDir(t, "registry"), renderPrefix)
+	k := kernel.New(kernel.WithRegistry(mapping),
+		kernel.WithSchemaLoader(schema.OCILoader{Module: "opmodel.dev/core@v2.0.0"}))
+	ctx := context.Background()
+	mod, err := k.AcquireModuleFromRegistry(ctx, renderModPath+"@v0", "v0.1.0")
+	require.NoError(t, err)
+	require.True(t, mod.HasSource())
+
+	inst, err := k.SynthesizeInstance(ctx, kernel.InstanceInput{
+		Module:    mod,
+		Name:      "web-synth",
+		Namespace: "default",
+		Values:    []kernel.Source{mustSource(t, k, "values.cue", `{image: "nginx:1.27", replicas: 3}`)},
+	})
+	require.Error(t, err)
+	require.Nil(t, inst)
+	return err
+}
+
+// schema-dispatch spec, "The missing-core error names the core paths that the
+// module lists": the module lists core at major 1 only and the kernel pins
+// major 2, so Listed holds exactly the major 1 path and Core is the major 2
+// path.
+func TestKernel_SynthesizeInstance_MissingCoreErrorNamesTheListedCore(t *testing.T) {
+	err := synthMissingCoreError(t)
+
+	var missing *oerrors.ModuleCoreMissingError
+	require.True(t, errors.As(err, &missing), "errors.As extracts a *ModuleCoreMissingError, got %T: %v", err, err)
+	assert.Equal(t, []string{"opmodel.dev/core@v1"}, missing.Listed)
+	assert.Equal(t, "opmodel.dev/core@v2", missing.Core)
+}
+
+// schema-dispatch spec, "The missing-core error keeps the cause and its
+// class": the same error still matches a *ResolutionError of the kind
+// ResolutionImportUnprovided, and it is neither a *FetchError nor transient.
+func TestKernel_SynthesizeInstance_MissingCoreErrorKeepsTheCauseAndItsClass(t *testing.T) {
+	err := synthMissingCoreError(t)
+
+	var missing *oerrors.ModuleCoreMissingError
+	require.True(t, errors.As(err, &missing), "errors.As extracts a *ModuleCoreMissingError, got %T: %v", err, err)
+
+	var res *oerrors.ResolutionError
+	require.True(t, errors.As(err, &res), "errors.As extracts a *ResolutionError")
+	assert.Equal(t, oerrors.ResolutionImportUnprovided, res.Kind)
+
+	var fetch *oerrors.FetchError
+	assert.False(t, errors.As(err, &fetch), "the error is not a *FetchError")
+	assert.False(t, errors.Is(err, oerrors.ErrTransient), "the error is not transient")
+}
+
+// schema-dispatch spec, "Another failure of the synthesis keeps its error":
+// GUARD, passes before the code. A default kernel and a module that lists
+// core at major 1, with values that leave a required #config field unset,
+// give an error that holds no *ModuleCoreMissingError.
+func TestKernel_SynthesizeInstance_OtherFailureHoldsNoMissingCoreError(t *testing.T) {
+	k, mod := publishSynthModule(t, "demo", "0.1.0",
+		"#components: {}\n#config: {required!: string}\ndebugValues: {required: \"from-debug\"}\n")
+
+	_, err := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
+		Module: mod, Name: "myrel", Namespace: "default",
+	})
+	require.Error(t, err)
+
+	var missing *oerrors.ModuleCoreMissingError
+	assert.False(t, errors.As(err, &missing), "another failure of the synthesis keeps its own error, got %v", err)
 }
 
 // schema-dispatch spec, "Synthesis on a bare-major kernel resolves through

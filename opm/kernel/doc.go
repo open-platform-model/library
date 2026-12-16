@@ -181,6 +181,21 @@
 // the platform carries) marks a resolved-versions row Newer by default
 // ([SkewWarn]) or refuses before evaluation ([SkewRefuse]).
 //
+// A failed pair can also be a core major mismatch. When a matched pair fails
+// the kernel's concreteness check, its transformer is listed by an enabled
+// `#registry` entry of the platform, and the module of that entry imports an
+// opmodel.dev/core path that is not the one core path of the platform module,
+// the cause of the RenderError holds an opm/errors CatalogCoreMismatchError
+// for that catalog, one for each such catalog, in place of the transform
+// errors of its pairs. It holds those transform errors, so errors.As still
+// reaches each of them. The kernel reads the facts as data: the registry from
+// the platform package, and the core imports from the load graph that the
+// package value carries, after a pair failed and never for a render that
+// works. A pair whose output carries a CUE error, a pair of a catalog on the
+// core major of the platform, a disabled entry, and a platform value that
+// carries no load graph keep their TransformError. The kernel refuses no
+// pairing before the render.
+//
 // The render module's own gate field agrees with the kernel: it errors exactly
 // when the kernel refuses on a decoded verdict, so a staged module is
 // self-refusing under a plain cue eval. The kernel decides from the decoded

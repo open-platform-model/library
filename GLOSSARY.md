@@ -122,7 +122,19 @@ _Avoid_: Minimum version, compat check
 
 **Catalog skew**:
 The case where an instance Module requires a newer OPM-namespace Catalog build than the Platform carries. A `SkewPolicy` chooses to warn or refuse.
-_Avoid_: Version drift, mismatch
+_Avoid_: Version drift, mismatch (alone: Core major mismatch is another concept)
+
+**Core major mismatch**:
+The case where a failed Render has an enabled Catalog whose module imports another `opmodel.dev/core` major than the Platform module does. It is a cause the kernel names after a pair failed (`CatalogCoreMismatchError`), never a refusal before the render, and it concerns core majors, not the Catalog builds of Catalog skew.
+_Avoid_: Core skew, core version clash
+
+**Module core missing**:
+The case where a Module lists no `opmodel.dev/core` at the major the kernel makes an instance on, so `SynthesizeInstance` cannot build it (`ModuleCoreMissingError`). The Platform plays no part.
+_Avoid_: Missing core dependency
+
+**Load graph**:
+The record that a built CUE package value carries of the modules it was loaded from and the packages each one imports. The kernel reads from it the core module that each module of a Platform and its Catalogs resolved its core imports to (the module with its major, whatever way the import is spelled), and a value with no load graph gives no answer.
+_Avoid_: Dependency graph, import tree
 
 **Compiled**:
 One rendered object from Render, as JSON bytes, with instance, component and Transformer provenance and no platform-native fields. It holds no CUE value.

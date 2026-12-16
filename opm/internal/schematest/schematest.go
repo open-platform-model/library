@@ -35,6 +35,9 @@
 //     synth unit tests, the flow and live tests) call [SetEnv] and build
 //     against the shared cache directly.
 //
+// [LibraryRoot] gives the repo root, and [CueRelease] the cuelang.org/go
+// version its go.mod requires (the release a test names in a failure message).
+//
 // This package is under opm/internal/ — only opm/* packages may import it.
 package schematest
 
@@ -45,6 +48,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/mod/modcache"
+	"golang.org/x/mod/modfile"
 
 	"github.com/open-platform-model/library/opm/schema"
 )
@@ -55,6 +59,9 @@ import (
 // published catalogs. Served fixture prefixes are sibling top-level
 // directories and never touch it.
 const sharedNamespace = "opmodel.dev"
+
+// cueModulePath is the module whose require line [CueRelease] reads.
+const cueModulePath = "cuelang.org/go"
 
 // cacheTiers are the two subtrees of a CUE module cache under mod/:
 // extracted module trees and download artifacts (zip, mod, lock).
@@ -71,6 +78,31 @@ func LibraryRoot(t testing.TB) string {
 	}
 	// opm/internal/schematest/schematest.go → library/
 	return filepath.Clean(filepath.Join(filepath.Dir(here), "..", "..", ".."))
+}
+
+// CueRelease returns the cuelang.org/go release the tests run against: the
+// version on the cuelang.org/go require line of the go.mod at [LibraryRoot].
+// A test binary records no module dependencies, so the build info cannot
+// give it. It fails the test with t.Fatalf when the release cannot be found
+// (no go.mod, no such line, a parse error) and never returns a placeholder.
+func CueRelease(t testing.TB) string {
+	t.Helper()
+	path := filepath.Join(LibraryRoot(t), "go.mod")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("schematest: reading go.mod to find the cuelang.org/go release: %v", err)
+	}
+	mf, err := modfile.ParseLax(path, data, nil)
+	if err != nil {
+		t.Fatalf("schematest: parsing %s: %v", path, err)
+	}
+	for _, r := range mf.Require {
+		if r.Mod.Path == cueModulePath {
+			return r.Mod.Version
+		}
+	}
+	t.Fatalf("schematest: %s has no require line for %s", path, cueModulePath)
+	return ""
 }
 
 // WorkspaceCacheDir returns the absolute path to library/.cue-cache/ —

@@ -7,7 +7,8 @@ import "cuelang.org/go/cue"
 // reads is internal to the library (opm/internal/corepath) and reached
 // through an accessor: Instance.Components, Instance.Values,
 // Instance.ConfigSchema, Module.ConfigSchema, Module.DebugValues,
-// Platform.Contracts and Catalog.Provides. Each path's readers are:
+// Platform.Contracts and Catalog.Provides; only the #registry paths have no
+// accessor, and only Kernel.Render reads them. Each path's readers are:
 //
 //   - Metadata: metadata decoding of every artifact kind (including the
 //     module metadata Instance.ModuleMetadata decodes), instance processing
@@ -19,7 +20,8 @@ import "cuelang.org/go/cue"
 // Matching and execution read nothing by path from Go: the render build
 // imports the instance and the platform as packages and the generated glue
 // reads `components`, `#composedTransformers` and `#contracts` in CUE
-// (enhancement 0019).
+// (enhancement 0019). Only a failed render reads paths from Go, to name a
+// core major mismatch: the platform's `#registry` entries.
 //
 // Definition fields (those starting with "#" in CUE) use cue.MakePath with
 // cue.Def selectors; concrete fields use cue.ParsePath. The two forms are
