@@ -1,6 +1,7 @@
 package registrytest_test
 
 import (
+	"context"
 	"io"
 	"io/fs"
 	"net"
@@ -11,6 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/mod/modconfig"
+	"cuelang.org/go/mod/modfile"
+	"cuelang.org/go/mod/module"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -72,6 +76,55 @@ func TestNewStatusRegistry_AnswersEveryRequestWithItsStatus(t *testing.T) {
 		} else {
 			assert.Contains(t, string(body), `"code":"`+code+`"`)
 		}
+	}
+}
+
+// TestNewRegistryFromDirWithCoreTwoCopy_ServesTheCopyOnCoreTwo pins the helper
+// the core-major tests serve their catalogs through: the committed catalog
+// stays on core 1, and the copy, at the path and version the test names, has
+// opmodel.dev/core@v2 in its module file and in its import (and no core 1).
+func TestNewRegistryFromDirWithCoreTwoCopy_ServesTheCopyOnCoreTwo(t *testing.T) {
+	const prefix = "testing.opmodel.dev/library-render"
+	from := registrytest.Coordinate{Path: prefix + "/cat", Version: "0.1.0"}
+	cases := map[string]registrytest.Coordinate{
+		"same path, new version": {Path: prefix + "/cat", Version: "0.3.0"},
+		"new path":               {Path: prefix + "/catv2", Version: "0.1.0"},
+	}
+	for name, to := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(schematest.LibraryRoot(t), "testdata", "render", "registry")
+			mapping := registrytest.NewRegistryFromDirWithCoreTwoCopy(t, dir, prefix, from, to)
+
+			reg, err := modconfig.NewRegistry(&modconfig.Config{CUERegistry: mapping, Env: os.Environ()})
+			require.NoError(t, err)
+			ctx := context.Background()
+			fetch := func(c registrytest.Coordinate) (*modfile.File, string) {
+				mv := module.MustNewVersion(c.Path+"@v"+strings.SplitN(c.Version, ".", 2)[0], "v"+c.Version)
+				loc, err := reg.Fetch(ctx, mv)
+				require.NoErrorf(t, err, "fetching %s", mv)
+				modSrc, err := fs.ReadFile(loc.FS, filepath.ToSlash(filepath.Join(loc.Dir, "cue.mod", "module.cue")))
+				require.NoError(t, err)
+				mf, err := modfile.Parse(modSrc, "module.cue")
+				require.NoError(t, err)
+				catSrc, err := fs.ReadFile(loc.FS, filepath.ToSlash(filepath.Join(loc.Dir, "catalog.cue")))
+				require.NoError(t, err)
+				return mf, string(catSrc)
+			}
+
+			origMod, origCat := fetch(from)
+			assert.Contains(t, origMod.Deps, "opmodel.dev/core@v1", "the committed catalog stays on core 1")
+			assert.NotContains(t, origMod.Deps, "opmodel.dev/core@v2")
+			assert.Contains(t, origCat, `"opmodel.dev/core@v1"`)
+
+			copyMod, copyCat := fetch(to)
+			require.Contains(t, copyMod.Deps, "opmodel.dev/core@v2", "the copy pins core 2 in its module file")
+			assert.True(t, strings.HasPrefix(copyMod.Deps["opmodel.dev/core@v2"].Version, "v2."),
+				"the core 2 pin is a v2 release, got %q", copyMod.Deps["opmodel.dev/core@v2"].Version)
+			assert.NotContains(t, copyMod.Deps, "opmodel.dev/core@v1", "the copy keeps no core 1 pin")
+			assert.Contains(t, copyCat, `"opmodel.dev/core@v2"`, "the copy imports core 2")
+			assert.NotContains(t, copyCat, "opmodel.dev/core@v1", "the copy imports no core 1")
+			assert.Equal(t, to.Path+"@v0", copyMod.QualifiedModule(), "the copy declares the path the test named")
+		})
 	}
 }
 

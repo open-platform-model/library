@@ -244,6 +244,22 @@ func NewRegistryFromDir(t *testing.T, dir, prefix string) string {
 	return setEnv(t, prefix, reg.Host())
 }
 
+// Coordinate names one served catalog build: its module path without the
+// @major suffix and its bare SemVer.
+type Coordinate struct {
+	Path    string
+	Version string
+}
+
+// NewRegistryFromDirWithCoreTwoCopy serves the tree under dir as
+// [NewRegistryFromDir] does and, beside it, a copy of the committed catalog
+// from at the coordinate to, with its core import, core pin and catalog
+// version moved to core 2.
+func NewRegistryFromDirWithCoreTwoCopy(t *testing.T, dir, prefix string, from, to Coordinate) string {
+	t.Helper()
+	panic("not implemented")
+}
+
 // setEnv wires the test environment for a registry serving prefix at host and
 // returns the CUE_REGISTRY mapping: prefix routes to the in-process host
 // (+insecure) and every other path to the public registry; CUE_CACHE_DIR is
