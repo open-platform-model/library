@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["assumption", "contract"],
+    "reason": "The change adds two exported error types to the kernel, whose fields are frozen at 1.0.0. The plan rested on one choice that no answer of the owner covered: the message names one neutral action and no release of the catalog. The condition of the error also holds on a wrong pairing when a module left a value out.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-16T08:30:04Z"
+  }
+}
