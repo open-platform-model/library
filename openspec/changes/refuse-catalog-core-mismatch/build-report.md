@@ -142,3 +142,20 @@ Records of the verify pass after this round, by the owner's standing answer of 2
 
 - Answer: past | 62541e45b4fd1250db281105d67dfe5b5dacb957 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:11Z
 - Answer: past | 4dfe045a6433a962f6c8a3980675a7316fcc08ca | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:11Z
+
+## Fix round
+
+Base: main (ranges read against `origin/main`, as in the build). The verify pass after the second fix round held one finding of the code review and its docs finding.
+
+The owner's answer, 2026-12-16, to the question "Four CUE paths are declared outside their home. Move them in this change?": "Move them in this change; merge when verify passes with no finding, without one more review".
+
+- CUE paths declared outside their home (code review, the package doc of `opm/internal/corepath`). `opm/kernel/render_core_mismatch.go` declared four paths of its own, `#registry` and `#transformers` with `cue.ParsePath`, and `#transformers` was declared a second time beside `corepath.Transformers`. Route: Fix. `corepath` now declares `Registry` (`cue.MakePath(cue.Def("registry"))`), `RegistryEnable` and `RegistryEntryVersion` (`cue.ParsePath`, read relative to one entry). The render reads `corepath.Transformers` for the `#transformers` of an entry. The readers list of the `corepath` package doc names the new reader, and its first sentence says that only `Kernel.Render` reads the `#registry` paths, which have no accessor. No exported symbol changed, and no test changed. Commit 0ccc459d.
+- The first comment of `opm/schema/paths.go` said that every other path is reached through an accessor (docs check). Route: Fix. It now says that only the `#registry` paths have no accessor and that only a failed render reads paths from Go, to name a core major mismatch. The line of `internal/corepath/` in `references/package-map.md` speaks of what a consumer reads, and it stays true. Commit 0ccc459d.
+- The Render snippet of `design.md` said "after decodeRendered failed" and passed the joined error (a suggestion of the OpenSpec comparison in the first verify pass). Route: Fix, text only. The snippet shows the call of `decodeOutputs` and `executingTransforms(explainCoreMismatch(in.Platform, errs))`, and the paragraph under it speaks of the list of per-pair errors. The design named none of the four local path variables. Commit 9173ab52.
+
+Behaviour is unchanged. The nine `TestRenderCoreMismatch_*` tests read the moved paths (an enabled and a disabled entry, the entry version, the transformers of an entry), and all passed with `-count=1`. Test lock against d9166d39: clean. Before each of the two commits, `task check:commit` exited 0 (28 items). At the end of the round: `task test` exit 0; `task check` exit 0 (golangci-lint "0 issues.", cite-lint 0 findings, 28 items passed); `task api:diff` printed "This change adds no incompatible change since v1.0.0-beta.13."; `OPM_FLOW_TEST_FORCE=1 task cue:test:flow` exit 0, and `TestFlow_WebApp_OnOpmPlatform_PublishedCatalogOnCore2` and `TestFlow_WebApp_OnOpmPlatform` passed.
+
+Fix-round commits: 0ccc459d `refactor(kernel): declare the registry paths of the render in corepath`, 9173ab52 `docs(kernel): show the decodeOutputs call in the render snippet`.
+
+Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
+Check command: `task check:commit`, exit 0
