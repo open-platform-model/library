@@ -111,3 +111,4 @@ Check command: `task check:commit`, exit 0
 - Answer: past | 9bc31bf3055dac786781a09f23c415a406205daf | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
 - Answer: past | a5d320194c2ad3a867ed2979950dfe512b89c408 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
 - Answer: past | f193f3c61440479444dfa796558cbf5a6ae30316 | keep | scope coregraph is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
+- Answer: past | 615b4d5a4dcca56d2ecf57680cb18124469c919e | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:22Z
