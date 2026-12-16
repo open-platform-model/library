@@ -87,8 +87,8 @@ var (
 )
 
 // requireLoadGraph fails when the read of a loaded platform package gives no
-// answer, a module path with no major, or a core import path in another form.
-// Its message names the running cuelang.org/go release and the error of
+// answer, a module path with no major, or a resolved core module path in
+// another form than opmodel.dev/core@vN. Its message names the running cuelang.org/go release and the error of
 // Kernel.Render that depends on the read.
 func requireLoadGraph(tb failer, root string, byModule map[string][]string, ok bool) {
 	tb.Helper()
@@ -102,7 +102,7 @@ func requireLoadGraph(tb failer, root string, byModule map[string][]string, ok b
 		for mod, paths := range byModule {
 			for _, p := range paths {
 				if !coreForm.MatchString(p) {
-					problem = fmt.Sprintf("module %q names the core import %q, not in the form opmodel.dev/core@vN", mod, p)
+					problem = fmt.Sprintf("module %q names the resolved core module %q, not in the form opmodel.dev/core@vN", mod, p)
 				}
 			}
 		}
@@ -164,7 +164,7 @@ func TestImports_ValueWithNoLoadGraphHasNoAnswer(t *testing.T) {
 // TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError pins the
 // scenario "A CUE release that changes the load graph is noticed": the check
 // that the two tests above run fails when a loaded package gives no load
-// graph, or a path in another form, and its message names the running
+// graph, or a resolved core module path in another form, and its message names the running
 // cuelang.org/go version and the error of Kernel.Render that depends on the
 // read.
 func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.T) {
@@ -175,7 +175,7 @@ func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.
 	}{
 		"no load graph":          {ok: false},
 		"module path no major":   {root: "opmodel.dev/platforms/x", ok: true},
-		"core import wrong form": {root: "opmodel.dev/platforms/x@v0", byModule: map[string][]string{"opmodel.dev/platforms/x@v0": {"opmodel.dev/core"}}, ok: true},
+		"core module wrong form": {root: "opmodel.dev/platforms/x@v0", byModule: map[string][]string{"opmodel.dev/platforms/x@v0": {"opmodel.dev/core"}}, ok: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

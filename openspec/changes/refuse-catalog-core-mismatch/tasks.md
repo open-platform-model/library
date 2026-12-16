@@ -7,6 +7,7 @@
 - [x] 1.3 `opm/internal/coregraph`: the package with its doc comment and the function `Imports`, as the form in `design.md` gives it. It evaluates nothing and loads nothing. Verify: `go test ./opm/internal/coregraph/` passes.
 - [x] 1.4 `.cascade-frozen`: one entry for the file of `opm/internal/registrytest` that holds the core 2 release literal, with the pin `opmodel.dev/core@v2` and its reason. `references/package-map.md`: the line of `internal/coregraph` and the new duty of `internal/registrytest`. Verify: each `path` of `.cascade-frozen` names a file that exists, and `task cite-lint` passes.
 - [x] 1.5 Gates: `task check` passes.
+- [ ] 1.6 `opm/internal/coregraph`: `Imports` takes the module that each import resolved to and parses no import string; its tests cover the scenario "The spelling of a core import does not change the read". Verify: `go test ./opm/internal/coregraph/` passes.
 
 ## 2. A failed render names a core major mismatch
 

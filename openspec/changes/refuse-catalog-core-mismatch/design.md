@@ -88,13 +88,13 @@ A new internal package, `opm/internal/coregraph`, with one function.
 ```go
 // Imports reads the load graph that a built package value carries. root is
 // the module path of the package's own module. byModule maps each module of
-// the graph that imports opmodel.dev/core to the sorted core import paths of
-// its packages ("opmodel.dev/core@v1"). ok is false when v carries no load
-// graph.
+// the graph that imports opmodel.dev/core to the sorted core modules that
+// the imports of its packages resolved to ("opmodel.dev/core@v1"). ok is
+// false when v carries no load graph.
 func Imports(v cue.Value) (root string, byModule map[string][]string, ok bool)
 ```
 
-It calls `cue.Value.BuildInstance` on the value and walks the imports of the returned instance. It MUST NOT evaluate the value and MUST NOT load anything.
+It calls `cue.Value.BuildInstance` on the value and walks the imports of the returned instance. For each package, it takes the `Module` of each imported instance, the module that CUE resolved the import to, and keeps the ones of core (`opmodel.dev/core@vN`). It parses no import string: CUE accepts four spellings of one import (`"opmodel.dev/core@v1:core"`, `"opmodel.dev/core@v1"`, `"opmodel.dev/core:core"`, `"opmodel.dev/core"`), keeps each as written in `ImportPaths`, and resolves all four to the same module. It MUST NOT evaluate the value and MUST NOT load anything.
 
 ### The condition in Render
 
@@ -175,6 +175,7 @@ When the build of the synthesized package fails, the kernel tests two facts: `er
 
 - **A value that the module really left out, on a wrong pairing, also gets the mismatch error.** The kernel cannot tell the two apart. The message says that the pairing can give such an output, not that it did, and each cause stays in the text with the path of the field.
 - **The read rests on one CUE Go API, measured on CUE 0.17.1 only.** A silent change would turn the mismatch error off. The test of the reader fails with the CUE release in its message.
+- **An import string has four spellings.** A read of the strings as written gave a false mismatch for `...@v1:core` under `...@v1`, and missed a spelling with no major. The read takes the module that each import resolved to, so the spelling does not count. On three real platforms the resolved modules equal the written strings, so no shipped pairing changes.
 - **A later CUE release may render the failing case.** Then the mismatch error is reached only for a real missing value, and the flow test on the published catalog fails with a message that says to weigh the error again. Until then the error stays correct: it only replaces a failure.
 - **A platform package with no load graph gets no mismatch error.** A platform that a caller built from a bare value keeps today's transform error. Both frontends acquire their platform from a folder, which carries the graph.
 - **A catalog that imports two core majors.** No such catalog is published and none was built. The error lists each core path of the catalog, and the condition holds when one of them is not the platform's.
@@ -187,7 +188,7 @@ Settled at Architecture design.
 
 | Part | Its tests go through | Catches | Misses | Outside systems |
 | --- | --- | --- | --- | --- |
-| Core import reader | `coregraph.Imports` on platform packages that the kernel's loader built from the in-process registry, and on a value compiled from a string | A CUE release that gives no load graph or other path forms, a wrong module for a core import, an error where no answer is right | A catalog that imports two core majors, and a catalog inside the platform's own module: neither was built | The in-process registry for the fixture catalogs. Core 1 and core 2: the public registry, through the shared module cache |
+| Core import reader | `coregraph.Imports` on platform packages that the kernel's loader built from the in-process registry, and on a value compiled from a string | A CUE release that gives no load graph or other path forms, a wrong module for a core import, a result that changes with the spelling of a core import, an error where no answer is right | A catalog that imports two core majors, and a catalog inside the platform's own module: neither was built | The in-process registry for the fixture catalogs. Core 1 and core 2: the public registry, through the shared module cache |
 | Render mismatch error | `Kernel.Render` with the committed render fixtures and platforms that the test writes with the helper; the error type through `opm/errors`; one flow test on the published catalog 4.8.0 | A mismatch error on a right pairing, a refused render that works, a lost cause, a pair of the wrong catalog in the error, a disabled catalog that counts, an output with a CUE error that turns into a mismatch, a mismatch error for a platform value with no load graph | A catalog that imports two core majors in a real render: the error type lists both paths in a test of its own, and no such catalog was built | The in-process registry. The public registry for core and, in the flow test, for the catalogs |
 | Synthesis missing-core error | `Kernel.SynthesizeInstance` with the served render module and a kernel whose loader pins another core major | A lost cause or class, a wrong module or core path in the error, the error on another failure | A module whose load fails for another unprovided import and that also lists no core: no fixture can be acquired in that state | The in-process registry. Core 1: the public registry, through the shared module cache |
 | Records and docs | Not proven by a test | A broken docs build (`task docs:bundle:check`) and a wrong citation (`task cite-lint`), both in `task check` | The words of the docs: the repo has no test that reads them. Verify reads the docs list | None |
@@ -199,7 +200,7 @@ Settled at Program design.
 ### Core import reader
 
 - Names: `coregraph.Imports` in `opm/internal/coregraph`.
-- A caller must know: it takes the root value of a built package. It returns the module path of that package, a map from each module that imports core to its sorted core import paths with their majors, and whether it has an answer. It has no answer for a value with no load graph. It returns no error, evaluates nothing and loads nothing.
+- A caller must know: it takes the root value of a built package. It returns the module path of that package, a map from each module that imports core to the sorted core modules, with their majors, that its imports resolved to, and whether it has an answer. The spelling of an import does not change the map. It has no answer for a value with no load graph. It returns no error, evaluates nothing and loads nothing.
 - Hidden: the CUE API that gives the graph, and the walk.
 
 ### Render mismatch error
@@ -250,7 +251,7 @@ none
 
 ### S1: The kernel reads core imports from a load graph
 
-Delivers: A platform and a catalog on one core major; A catalog on another core major; A value with no load graph gives no answer; A CUE release that changes the load graph is noticed
+Delivers: A platform and a catalog on one core major; A catalog on another core major; The spelling of a core import does not change the read; A value with no load graph gives no answer; A CUE release that changes the load graph is noticed
 Seam: Core import reader
 May affect: none
 Depends on: none

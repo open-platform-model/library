@@ -34,6 +34,14 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 
 **Doubt:** The check after the failed build was not run as code; the failure and its class were measured, the wrap was not.
 
+## Changed in the build
+
+### Does the kernel read the core major from what CUE resolved, in this change?
+
+- **Before:** From what does the kernel learn the core major of the platform and of each catalog?: The load graph of the built platform package (the import paths of each module)
+- **Now:** Yes, in this change: the kernel takes the module that each import of the load graph resolved to, and parses no import string
+- **Decided by:** owner
+
 ## Product design
 
 | Decision | Decided | By |
@@ -79,23 +87,9 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 
 | Decision | Decided | By |
 | --- | --- | --- |
-| From what does the kernel learn the core major of the platform and of each catalog? | The load graph of the built platform package (the import paths of each module) | owner |
 | Through which seams do the tests of the pairing error go? | Kernel.Render with a copy of the repo's fixture catalog on core 2 served by the in-process test registry, one flow test on the published catalog 4.8.0, and the reader of the load graph on packages loaded from the test registry | agent |
 | Through which seam do the tests of the missing-core error go? | Kernel.SynthesizeInstance with module fixtures of the in-process test registry and a kernel whose loader pins another core major | agent |
-
-### From what does the kernel learn the core major of the platform and of each catalog?
-
-> The load graph of the built platform package (the import paths of each module)
-
-**Why:** The owner's words, 2026-12-14, Plannotator Inbox, passed on by the starter: 'The load graph of the built platform package: it names the core import of the platform and of each catalog'
-
-**Not chosen:**
-
-- The dependency list of the platform module file: A flat list: both majors appear, but not which module asked for which; any other dependency on the second major gives a false refusal
-- The dependency list of each catalog module file: The render takes a platform, not catalogs: a registry read per catalog or a second input; a requirement is not an import
-- A new field that core or the catalog publishes: Needs a release of core or of the catalog; no released catalog carries it, so 4.8.0 and older stay unknown
-
----
+| Does the kernel read the core major from what CUE resolved, in this change? | Yes, in this change: the kernel takes the module that each import of the load graph resolved to, and parses no import string | owner |
 
 ### Through which seams do the tests of the pairing error go?
 
@@ -121,6 +115,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - A unit test of the check alone: It would not show that the error leaves the verb with the cause and its class
+
+---
+
+### Does the kernel read the core major from what CUE resolved, in this change?
+
+> Yes, in this change: the kernel takes the module that each import of the load graph resolved to, and parses no import string
+
+**Why:** The owner's words, 2026-12-16, at the result review, passed on by the starter: 'Yes, in this change: one more fix round, test first, then you see only that diff'
+
+**Not chosen:**
+
+- No: the kernel keeps reading the import strings as written: A catalog that writes opmodel.dev/core@v1:core under a platform that writes opmodel.dev/core@v1 gets a false mismatch, and a spelling with no major is not counted
 
 ## Program design
 
@@ -189,6 +195,8 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 
 **Why:** A render that works pays nothing, and the change adds no exported symbol outside opm/errors
 
+**Kept:** The read still happens only after a pair failed the concreteness check, from the platform value the caller passed; only the field it reads changed
+
 **Not chosen:**
 
 - At the construction of the platform, as a recorded fact with an accessor: It adds exported API and work to every platform build; the owner did not choose the report on the platform
@@ -218,6 +226,8 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 > A test of the reader loads a platform package from the test registry and fails with a message that names the CUE version when the graph is missing or holds other strings
 
 **Why:** The API was measured on CUE 0.17.1 only, and a silent change would turn the pairing error off without any failing test
+
+**Kept:** The test still loads a platform package and fails with the CUE version when the graph is missing or gives another form; it now checks the resolved core module
 
 **Not chosen:**
 

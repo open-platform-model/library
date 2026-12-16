@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: The kernel reads the core imports of a platform's modules from its load graph
-The kernel SHALL read, from the load graph that a built platform package value carries, the module path of the platform module and, for each module of that graph, the `opmodel.dev/core` import paths of its packages, each with its major (for example `opmodel.dev/core@v1`). The read SHALL evaluate nothing and SHALL make no registry call.
+The kernel SHALL read, from the load graph that a built platform package value carries, the module path of the platform module and, for each module of that graph, the core modules that the imports of its packages resolved to, each as the module path with its major (for example `opmodel.dev/core@v1`). The read SHALL evaluate nothing and SHALL make no registry call.
 
 #### Scenario: A platform and a catalog on one core major
 
@@ -16,6 +16,15 @@ The kernel SHALL read, from the load graph that a built platform package value c
 - **WHEN** the read runs on a platform package that imports `opmodel.dev/core@v1` and registers a catalog whose packages import `opmodel.dev/core@v2`
 - **THEN** it gives exactly `opmodel.dev/core@v1` for the platform module and exactly `opmodel.dev/core@v2` for the catalog module
 
+### Requirement: The spelling of a core import does not change the read
+The read of the core imports SHALL take the module that CUE resolved each import to and SHALL NOT parse the import strings. The spelling of a core import SHALL NOT change the result.
+
+#### Scenario: The spelling of a core import does not change the read
+
+- **WHEN** the read runs on loaded packages that write their core import as `"opmodel.dev/core@v1:core"`, `"opmodel.dev/core@v1"`, `"opmodel.dev/core:core"` or `"opmodel.dev/core"`, and each import resolves to `opmodel.dev/core@v1`
+- **THEN** it gives exactly `opmodel.dev/core@v1` for the importing module, for each of the four spellings
+- **AND** a catalog module and a platform module that write different spellings of an import of the same core module give the same core path
+
 ### Requirement: A value with no load graph gives no answer and no error
 When a value carries no load graph, the read of the core imports SHALL say that it has no answer and SHALL NOT return an error.
 
@@ -25,11 +34,11 @@ When a value carries no load graph, the read of the core imports SHALL say that 
 - **THEN** it says that it has no answer and returns no error
 
 ### Requirement: A test fails when a CUE release changes the load graph
-A test of the read of the core imports SHALL fail when the running `cuelang.org/go` release gives no load graph for a loaded package, or gives a module path or a core import path in another form. Its message SHALL name that release and the core major mismatch error of `Kernel.Render`, which depends on the read.
+A test of the read of the core imports SHALL fail when the running `cuelang.org/go` release gives no load graph for a loaded package, or gives a module path or a resolved core module path in another form. Its message SHALL name that release and the core major mismatch error of `Kernel.Render`, which depends on the read.
 
 #### Scenario: A CUE release that changes the load graph is noticed
 
-- **WHEN** the test of the read runs under a `cuelang.org/go` release whose value of a loaded platform package carries no load graph, or names a module or a core import in another form
+- **WHEN** the test of the read runs under a `cuelang.org/go` release whose value of a loaded platform package carries no load graph, or names a module or a resolved core module in another form
 - **THEN** the test fails
 - **AND** its message names the running `cuelang.org/go` version and says that the core major mismatch error of `Kernel.Render` depends on this read
 

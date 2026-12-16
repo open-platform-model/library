@@ -33,7 +33,7 @@ None.
 
 ### Modified Capabilities
 
-- `single-build-render`: requirements are added on the read of the core imports from a platform's load graph (what it gives, a value with no graph, the test that notices a CUE change), on the core major mismatch of a failed render (when it is given, what it holds, what keeps its transform error, that no working render is refused), and on the type `CatalogCoreMismatchError` and its message.
+- `single-build-render`: requirements are added on the read of the core imports from a platform's load graph (what it gives, that the spelling of an import does not change it, a value with no graph, the test that notices a CUE change), on the core major mismatch of a failed render (when it is given, what it holds, what keeps its transform error, that no working render is refused), and on the type `CatalogCoreMismatchError` and its message.
 - `schema-dispatch`: the requirement on a module that needs the core major of the kernel names the typed error `ModuleCoreMissingError`, and requirements are added on that type, on its message, and on when the kernel gives it. Today's text stays in the error as its cause.
 - `config-validation`: the scenario that lists what `opm/errors` exports names the two new error types.
 
