@@ -112,3 +112,30 @@ Check command: `task check:commit`, exit 0
 - Answer: past | a5d320194c2ad3a867ed2979950dfe512b89c408 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
 - Answer: past | f193f3c61440479444dfa796558cbf5a6ae30316 | keep | scope coregraph is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
 - Answer: past | 615b4d5a4dcca56d2ecf57680cb18124469c919e | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:22Z
+
+## Fix round
+
+Base: main (ranges read against `origin/main`, as in the build). This round followed the result review, and the owner's answer started it.
+
+The owner's answer, 2026-12-16, to the question "Does the kernel read the core major from what CUE resolved, in this change?": "Yes, in this change: one more fix round, test first, then you see only that diff".
+
+The finding. The reader `coregraph.Imports` read the import strings as the files write them (`build.Instance.ImportPaths`), and counted only a string that started with `opmodel.dev/core@`. CUE accepts four spellings of one import (`"opmodel.dev/core@v1:core"`, `"opmodel.dev/core@v1"`, `"opmodel.dev/core:core"`, `"opmodel.dev/core"`) and resolves all four to the same module. So a catalog that wrote `...@v1:core` under a platform that wrote `...@v1` got a false mismatch on the same major, and a spelling with no major was not counted. Route: Test first, then Fix.
+
+- Plan text: a new requirement and scenario, "The spelling of a core import does not change the read". The first requirement says that the read gives the core modules that the imports resolved to. The requirement on the CUE-release test speaks of a resolved core module path. `design.md` (the reader section, the risk list, the seam map, the interface sheet, the S1 Delivers line), `proposal.md` and task 1.6 say the same. `openspec validate refuse-catalog-core-mismatch --strict` passed. The ledger entry on the source of the core major was replaced with the owner's answer, and the two entries that it opened were kept, because each still holds.
+- Tests: all four spellings in the platform module, and the `:core` qualifier across two modules, with a fixture catalog in a tree of its own under `opm/internal/coregraph/testdata`. Red check: the three spellings other than `@v1` and the two-module test failed on the read's result. The `@v1` case and the changed guard of `requireLoadGraph` passed as guards: they restate a form that stays.
+- Not covered: a catalog that writes core with no major. CUE 0.17.1 does not load such a dependency ("no dependency found for package"), with or without `default: true`. The spelling with no major is covered in the platform module only.
+- Code: `Imports` takes the `Module` of each imported instance and keeps a module whose path is exactly `opmodel.dev/core` with a major. The prefix constant is gone. The signature and the form of the result did not change, and no error type changed. The doc comment of `registryEntry` now names only the key and the version.
+- Docs: `GLOSSARY.md` "Load graph" and the `internal/coregraph` line of `references/package-map.md`.
+
+Test lock against b43674f6: clean. Before each of the two commits that are not tests commits, `task check:commit` exited 0 (28 items). At the end of the round: `task test` exit 0; `task check` exit 0; `task api:diff` printed "This change adds no incompatible change since v1.0.0-beta.13."; `OPM_FLOW_TEST_FORCE=1 task cue:test:flow` exit 0, and `TestFlow_WebApp_OnOpmPlatform_PublishedCatalogOnCore2` passed.
+
+Leads: the CUE version in the failure message of `requireLoadGraph` reads `(unknown version)` in a test binary, so that message does not name the running release. The fix did not cause this, and this round did not change it.
+
+Fix-round commits: b43674f6 `test(kernel): cover the core module read for four import spellings` (`Tests-For: verify`), d3932680 `fix(kernel): read the core major from the resolved module of an import`, 5de54852 `docs(kernel): say the core read takes the module an import resolved to`.
+
+Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
+Check command: `task check:commit`, exit 0
+
+### Answers
+
+No record: no past commit, test-lock offence or base failure was put to the owner in this round.
