@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-beta.14](https://github.com/open-platform-model/library/compare/v1.0.0-beta.13...v1.0.0-beta.14) (2026-12-16)
+
+
+### Features
+
+* **kernel:** name a core major mismatch in a failed render ([#277](https://github.com/open-platform-model/library/issues/277)) ([5c92fa5](https://github.com/open-platform-model/library/commit/5c92fa549896978c493f9887bd61b1811cea5992))
+
 ## [1.0.0-beta.13](https://github.com/open-platform-model/library/compare/v1.0.0-beta.12...v1.0.0-beta.13) (2026-12-14)
 
 
