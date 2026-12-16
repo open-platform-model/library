@@ -198,14 +198,42 @@ func failedPairs(built cue.Value, pairs []RenderPair) []RenderPair {
 // one object, a list is one object per item. Each object is exported to JSON
 // here, once, after the concreteness check; the CUE value is not kept.
 func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string) (compiled []*Compiled, failed []RenderPair, err error) {
+	compiled, failed, errs, err := decodeOutputs(built, diag, instanceName)
+	if err != nil {
+		return nil, failed, err
+	}
+	if len(errs) > 0 {
+		return nil, failed, executingTransforms(errs)
+	}
+	return compiled, failed, nil
+}
+
+// executingTransforms joins the per-pair errors of a failed decode under the
+// wrap that Render's callers read.
+func executingTransforms(errs []error) error {
+	return fmt.Errorf("executing transforms: %w", errors.Join(errs...))
+}
+
+// notConcreteError is the cause of a pair whose output passed the CUE error
+// check and failed the kernel's concreteness check. The type is the mark that
+// lets the render tell that failure from every other kind of transform error
+// without reading text; its message is the one the pair always had.
+type notConcreteError struct{ err error }
+
+func (e *notConcreteError) Error() string { return "output is not concrete: " + e.err.Error() }
+func (e *notConcreteError) Unwrap() error { return e.err }
+
+// decodeOutputs is the decode of the rendered outputs. It returns the
+// per-pair errors as a list in pair order, so that a caller can rework them
+// before they are joined; err is set only when `rendered` is absent.
+func decodeOutputs(built cue.Value, diag RenderDiagnostics, instanceName string) (compiled []*Compiled, failed []RenderPair, errs []error, err error) {
 	failed = []RenderPair{}
 	rendered := built.LookupPath(pathRendered)
 	if !rendered.Exists() {
-		return nil, failed, fmt.Errorf("render module carries no rendered field: %w", built.Err())
+		return nil, failed, nil, fmt.Errorf("render module carries no rendered field: %w", built.Err())
 	}
 
 	compiled = make([]*Compiled, 0, len(diag.Pairs))
-	var errs []error
 	for _, p := range diag.Pairs {
 		out := pairOutput(rendered, p)
 		if !out.Exists() {
@@ -220,7 +248,7 @@ func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string
 		}
 		if err := out.Validate(cue.Concrete(true)); err != nil {
 			errs = append(errs, &oerrors.TransformError{Component: p.Component, Transformer: p.Transformer,
-				Cause: fmt.Errorf("output is not concrete: %w", err)})
+				Cause: &notConcreteError{err: err}})
 			continue
 		}
 		items, err := splitOutput(out, p, instanceName)
@@ -230,10 +258,7 @@ func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string
 		}
 		compiled = append(compiled, items...)
 	}
-	if len(errs) > 0 {
-		return nil, failed, fmt.Errorf("executing transforms: %w", errors.Join(errs...))
-	}
-	return compiled, failed, nil
+	return compiled, failed, errs, nil
 }
 
 // splitOutput turns the concrete output of one pair into its objects, each as

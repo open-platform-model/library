@@ -40,6 +40,9 @@ frozen:
   - path: opm/kernel/synth_test.go
     pins: ["opmodel.dev/core@v2"]
     reason: "A kernel whose loader pins core v2.0.0, a major the module does not hold; only the major is read and the release is never resolved."
+  - path: opm/kernel/flow_core_mismatch_integration_test.go
+    pins: ["opmodel.dev/catalogs/opm@v4"]
+    reason: "Pins the published catalog at 4.8.0, the release built on core 2, to show the core major mismatch on a core 1 platform; a newer catalog on core 1 would not show it."
   - path: opm/k8s/object/duplicates_test.go
     pins: ["opmodel.dev/catalogs/opm@v4"]
     reason: "A synthetic transformer id on an in-memory value, never resolved."

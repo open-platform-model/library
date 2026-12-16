@@ -291,8 +291,11 @@ type Replacement struct {
 // ([*oerrors.ContractCollisionsError], [*oerrors.UnresolvedDemandsError],
 // [*oerrors.OverSubscribedContractsError],
 // [*oerrors.UnmatchedComponentsError], [*oerrors.NotRoutableError],
-// [*oerrors.TransformError]), reachable through errors.As; the gate causes
-// are joined in that order.
+// [*oerrors.TransformError], [*oerrors.CatalogCoreMismatchError]), reachable
+// through errors.As; the gate causes are joined in that order. A
+// CatalogCoreMismatchError stands in place of the transform errors of the
+// failed pairs of one catalog (see the package doc) and holds them, so
+// errors.As with a TransformError target still finds each pair.
 type RenderError struct {
 	Diagnostics RenderDiagnostics
 	Err         error
@@ -426,7 +429,12 @@ func (k *Kernel) render(ctx context.Context, in RenderInput) (cue.Value, *Render
 		diag.FailedPairs = failedPairs(built, diag.Pairs)
 		return built, nil, &RenderError{Diagnostics: diag, Err: gate}
 	}
-	compiled, failed, err := decodeRendered(built, diag, in.Instance.Metadata.Name)
+	compiled, failed, errs, err := decodeOutputs(built, diag, in.Instance.Metadata.Name)
+	if err == nil && len(errs) > 0 {
+		// A render that works reads no load graph: the platform is read for a
+		// core major mismatch only once a pair failed.
+		err = executingTransforms(explainCoreMismatch(in.Platform, errs))
+	}
 	if err != nil {
 		diag.FailedPairs = failed
 		return built, nil, &RenderError{Diagnostics: diag, Err: err}
