@@ -138,4 +138,7 @@ Check command: `task check:commit`, exit 0
 
 ### Answers
 
-No record: no past commit, test-lock offence or base failure was put to the owner in this round.
+Records of the verify pass after this round, by the owner's standing answer of 2026-12-12 on commit scopes:
+
+- Answer: past | 62541e45b4fd1250db281105d67dfe5b5dacb957 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:11Z
+- Answer: past | 4dfe045a6433a962f6c8a3980675a7316fcc08ca | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:11Z
