@@ -19,7 +19,7 @@ var (
 )
 
 // registryEntry is what the render reads of one `#registry` entry of the
-// platform: its key, its version and the names of its transformers.
+// platform: its key and its version.
 type registryEntry struct {
 	key     string
 	version string
