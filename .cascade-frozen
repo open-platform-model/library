@@ -7,6 +7,9 @@ frozen:
   - path: opm/errors/coretooold_test.go
     pins: ["opmodel.dev/core@v1"]
     reason: "Asserts error text that names the older core release 1.1.0 beside the floor release."
+  - path: opm/internal/registrytest/registrytest.go
+    pins: ["opmodel.dev/core@v2"]
+    reason: "The one core 2 release literal of the served core 2 copy of a fixture catalog; the copy is served in-process and is no pin of the library, so the cascade never rewrites it."
   - path: opm/errors/classify_cue_test.go
     pins: ["opmodel.dev/core@v2"]
     reason: "Loads core v2.0.0 from unreachable or status-only registries and asserts the error text that names it; never resolved."
