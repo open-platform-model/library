@@ -133,7 +133,7 @@ The case where a Module lists no `opmodel.dev/core` at the major the kernel make
 _Avoid_: Missing core dependency
 
 **Load graph**:
-The record that a built CUE package value carries of the modules it was loaded from and the packages each one imports. The kernel reads the core import paths of a Platform and its Catalogs from it, and a value with no load graph gives no answer.
+The record that a built CUE package value carries of the modules it was loaded from and the packages each one imports. The kernel reads from it the core module that each module of a Platform and its Catalogs resolved its core imports to (the module with its major, whatever way the import is spelled), and a value with no load graph gives no answer.
 _Avoid_: Dependency graph, import tree
 
 **Compiled**:
