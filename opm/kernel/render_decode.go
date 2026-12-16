@@ -174,7 +174,7 @@ func outputFailed(out cue.Value) bool {
 }
 
 // failedPairs names the matched pairs whose rendered output is an error, in
-// pair order. It reads `rendered` off the built value the way decodeRendered
+// pair order. It reads `rendered` off the built value the way decodeOutputs
 // does; when `rendered` is absent it names none, and the caller's own
 // refusal stands.
 func failedPairs(built cue.Value, pairs []RenderPair) []RenderPair {
@@ -189,23 +189,6 @@ func failedPairs(built cue.Value, pairs []RenderPair) []RenderPair {
 		}
 	}
 	return failed
-}
-
-// decodeRendered reads each matched pair's output off `rendered`, in pair
-// order. A pair whose output is an error carries its CUE cause and is
-// returned in failed, in pair order; a pair whose output is not concrete is
-// refused here at a path naming the pair. Output kind dispatch: a struct is
-// one object, a list is one object per item. Each object is exported to JSON
-// here, once, after the concreteness check; the CUE value is not kept.
-func decodeRendered(built cue.Value, diag RenderDiagnostics, instanceName string) (compiled []*Compiled, failed []RenderPair, err error) {
-	compiled, failed, errs, err := decodeOutputs(built, diag, instanceName)
-	if err != nil {
-		return nil, failed, err
-	}
-	if len(errs) > 0 {
-		return nil, failed, executingTransforms(errs)
-	}
-	return compiled, failed, nil
 }
 
 // executingTransforms joins the per-pair errors of a failed decode under the
@@ -223,9 +206,15 @@ type notConcreteError struct{ err error }
 func (e *notConcreteError) Error() string { return "output is not concrete: " + e.err.Error() }
 func (e *notConcreteError) Unwrap() error { return e.err }
 
-// decodeOutputs is the decode of the rendered outputs. It returns the
-// per-pair errors as a list in pair order, so that a caller can rework them
-// before they are joined; err is set only when `rendered` is absent.
+// decodeOutputs reads each matched pair's output off `rendered`, in pair
+// order. A pair whose output is an error carries its CUE cause and is
+// returned in failed, in pair order; a pair whose output is not concrete is
+// refused here at a path naming the pair. Output kind dispatch: a struct is
+// one object, a list is one object per item. Each object is exported to JSON
+// here, once, after the concreteness check; the CUE value is not kept. It
+// returns the per-pair errors as a list in pair order, so that a caller can
+// rework them before they are joined; err is set only when `rendered` is
+// absent.
 func decodeOutputs(built cue.Value, diag RenderDiagnostics, instanceName string) (compiled []*Compiled, failed []RenderPair, errs []error, err error) {
 	failed = []RenderPair{}
 	rendered := built.LookupPath(pathRendered)
