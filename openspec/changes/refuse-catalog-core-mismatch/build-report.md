@@ -182,3 +182,11 @@ Fix-round commits: aa7a7844 `test(kernel): cover the go.mod CUE release in the l
 
 Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
 Check command: `task check:commit`, exit 0
+
+### Answers
+
+Records of the verify pass after this round, by the owner's standing answer of 2026-12-12 on commit scopes:
+
+- Answer: past | c2ff03b7bec38cde07e2b01b1292283607775b96 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
+- Answer: past | b442745f93e2183256336438ef0864cde95d635c | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
+- Answer: past | 7868372e381774fd843dc3ca16fe885ff9e11a55 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
