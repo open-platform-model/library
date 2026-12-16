@@ -1,0 +1,88 @@
+# Build report: refuse-catalog-core-mismatch
+
+Base: main
+
+The local `main` of the worktree stood behind the remote, so every range of this build was read against `origin/main` (932ecdbe, release 1.0.0-beta.13). The plan gate was recorded before the build (`gates.json`, approved by the owner on 2026-12-16). Autonomy: `run`, from `global.autonomy` of the workspace `i2c.yaml`. The build started at slice S1; it is no resume.
+
+## Slices
+
+### S1: The kernel reads core imports from a load graph
+
+- Tests commit: f193f3c6 `test(coregraph): cover the core imports read from a load graph`
+- Code commit: fc5a5dd2 `feat(kernel): read core imports of a platform from its load graph`
+- Checks: red check passed (three tests red on the stub's not-implemented panic, the helper test red on its stub, one guard). Test lock clean. `task test` exit 0. `task check:commit` exit 0 (28 items). The code writer ran `task check` and `task cite-lint`: exit 0.
+
+### S2: A failed render names a core major mismatch
+
+- Tests commit: 5c6699d4 `test(kernel): cover the core major mismatch error of a failed render`
+- Code commit: 65afdb34 `feat(kernel): name a core major mismatch in a failed render`
+- Checks: red check passed (three `opm/errors` tests red on the stub, three render tests and the flow test red on the assertion that a `*CatalogCoreMismatchError` is in the chain, five guards). Test lock clean. `task test` exit 0. `task check:commit` exit 0. The code writer ran `task check`, `task api:diff` and `OPM_FLOW_TEST_FORCE=1 task cue:test:flow`: exit 0 each; the new flow test ran in the flow run.
+
+### S3: A failed synthesis names a missing core
+
+- Tests commit: 859acf24 `test(kernel): cover the missing-core error of a failed synthesis`
+- Code commit: 78ef22e6 `feat(kernel): name a missing core in a failed synthesis`
+- Checks: red check passed (three `opm/errors` tests red on the stub, three synthesis tests red on the assertion that a `*ModuleCoreMissingError` is in the chain, one guard). Test lock clean. `task test` exit 0. `task check:commit` exit 0. The code writer ran `task check` and `task api:diff`: exit 0.
+
+## The API diff
+
+`task api:diff` printed, at the S2 and at the S3 code:
+
+```text
+## API diff against v1.0.0-beta.13
+
+mode: warn (v1.0.0-beta.13 is a prerelease: incompatible changes warn and pass)
+
+This change adds no incompatible change since v1.0.0-beta.13.
+```
+
+The task wording expected the output to list the added types. The script runs `apidiff -incompatible`, so it prints no compatible change. To show the added types, the session ran the same `apidiff` build (from `.tasks/apidiff`) without `-incompatible`, between `v1.0.0-beta.13` and the work tree after S3:
+
+```text
+Compatible changes:
+- ./opm/errors.CatalogCoreMismatchError: added
+- ./opm/errors.ModuleCoreMissingError: added
+```
+
+## Guard tests
+
+- `TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError` (opm/internal/coregraph): guards "A CUE release that changes the load graph is noticed". It checks the test's own graph check with a recording fake: its failure message names the running `cuelang.org/go` version and the mismatch error of `Kernel.Render`. The two platform tests call that check. It covers test code, not product code, so no break check of product code applies.
+- `TestRenderCoreMismatch_MissingValueOnOneCoreMajorStaysTransformError`: guards "A missing value on one core major stays a transform error".
+- `TestRenderCoreMismatch_PlatformWithNoLoadGraphKeepsTransformError`: guards "A platform value with no load graph keeps the transform error".
+- `TestRenderCoreMismatch_WorkingRenderOnTwoCoreMajorsIsNotRefused`: guards "A render that works on two core majors is not refused".
+- `TestRenderCoreMismatch_DisabledCatalogOnAnotherCoreMajorChangesNothing`: guards "A disabled catalog on another core major changes nothing".
+- `TestRenderCoreMismatch_OutputWithCueErrorStaysTransformError`: guards "An output that carries a CUE error stays a transform error".
+- `TestKernel_SynthesizeInstance_OtherFailureHoldsNoMissingCoreError`: guards "Another failure of the synthesis keeps its error".
+
+## Assumptions of the writers
+
+- S1 tests. What is the helper's signature? `registrytest.NewRegistryFromDirWithCoreTwoCopy(t, dir, prefix, from, to Coordinate)`, with paths without the major. How is the CUE release read? With `debug.ReadBuildInfo`, as `opm/internal/cueregression` does. Which value is under test? `Platform.Package` after `Kernel.AcquirePlatformFromDir`. What does a read with no graph return? Zero values beside `ok == false`.
+- S1 code. What means "no load graph"? A nil build instance, or one with an empty `Module` (a value compiled from a string has an instance with no module). How does the copy keep its package? Only `<path>@<major>`, the core import, the core pin and the version are rewritten; the package name stays.
+- S2 tests. Which `Platform` value does the error carry? The name given to the helper, which is `Metadata.Name`. How do two catalogs avoid colliding contract keys? A test-only copy `alt` of the fixture catalog with its own path and package name. Which instance fails only the enabled catalog in the disabled-catalog test? One with only the failing component, so the gate does not refuse first. Which platform core in the two-core-paths message test? `opmodel.dev/core@v3`, so each catalog path can only come from the catalog list.
+- S2 code. Where does the reword happen? `explainCoreMismatch` takes the per-pair error list (`decodeOutputs` returns it; `decodeRendered` keeps its signature for its locked internal test). What is the mark? A private cause type `notConcreteError` with the same text, which unwraps to the CUE error. What happens to a registry entry that cannot be read? It is skipped, and its pairs keep their transform errors. Which version does the error carry? The entry's `version` field, bare.
+- S3 tests. What is `Module`? The module path with its major, as the test acquires it. Which module drives the other-failure guard? The body of the existing required-config test.
+- S3 code. What does the message hold when no core is listed? The parenthesis is left out. Where does `Module` come from? The module path of the module's own `cue.mod/module.cue`. Which paths count as listed? Every dependency key that starts with `opmodel.dev/core@`.
+- Docs pass. Should `docs/getting-started.md` change although the design did not name it? Yes: its two bullets described the old failures. Should the `errors/` line of `references/package-map.md` name the new types? Yes: that line lists the error types.
+
+## Bugs, fix slices and leads
+
+- No bug was fixed, no bug was left, and no fix slice was added.
+- Lead: the second-path form of `NewRegistryFromDirWithCoreTwoCopy` keeps the package name of the source catalog, so a platform that imports the copy at a new path does not find the package. No test of this change uses that form; the two-catalog tests use a test-only copy.
+- Lead: the doc comment of the private type `registryEntry` in `opm/kernel/render_core_mismatch.go` says that it holds the names of the transformers; the type holds only the key and the version.
+
+## Disputed tests, failed checks and stops
+
+- No disputed test.
+- No check failed: every red check, test lock, test command and check command passed on its first run.
+- No stop. No base failure and no checkout failure: before the first slice, `task test` and `task check:commit` exited 0 on the plan commit.
+- Commands ran as written, with this machine setup on each call: `GOTOOLCHAIN=go1.26.10`, golangci-lint 2.11.4 first on `PATH` (the version that CI pins), zizmor 1.33.1 from an earlier install of the repo's own install task on `PATH`, and `CUE_REGISTRY` and `OPM_REGISTRY` set to the GHCR mapping. Task is 3.52.0. No local registry was started.
+
+## Owner answers that hold for this build
+
+The owner's standing answers for the V1 changes (commit scopes, a commit with no scope, an extra text-only fix round, leftover text findings, pin classes, branch commit titles) were read. None applied during the build.
+
+## Rules and commits
+
+- Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0 before each code commit and before the docs commit
+- Docs commit: d3ba2222 `docs(kernel): name the core major errors in the guide and package map`. After it, `task test`, `task check` and `task check:commit` exited 0.
