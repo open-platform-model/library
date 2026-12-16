@@ -86,3 +86,28 @@ The owner's standing answers for the V1 changes (commit scopes, a commit with no
 - Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0 before each code commit and before the docs commit
 - Docs commit: d3ba2222 `docs(kernel): name the core major errors in the guide and package map`. After it, `task test`, `task check` and `task check:commit` exited 0.
+
+## Fix round
+
+Base: main (ranges read against `origin/main`, as in the build). The first verify pass held these findings.
+
+- Glossary not extended (code review, `AGENTS.md` Repository rules). Route: Fix. `GLOSSARY.md` gained "Core major mismatch", "Module core missing" and "Load graph", and the "Catalog skew" entry says that "mismatch" alone names another concept. Commit a3564010.
+- A test comment cites a "Done when" line of a slice (code review, the Comments rule of `openspec/config.yaml`), at two places in `opm/internal/coregraph/coregraph_test.go`. Route: Test first. The comments say what the tests check. The search of the other test files of the change found no other place. Commit bd93986c (`Tests-For: verify`).
+- Dead code: `decodeRendered` had only one caller, an internal test (OpenSpec comparison, WARNING). Route: Test first, then Fix. The test calls `decodeOutputs` and keeps its assertions (commit bd93986c); `decodeRendered` is removed, and the doc of `failedPairs` names `decodeOutputs` (commit a3564010).
+- Commit scopes that the repo guide does not list, on four branch commits (code review, past commit). Route: Past commit. The owner's standing answer of 2026-12-12 on commit scopes ("Keep them") answers them; the records are below.
+
+The two changed tests add no behaviour, so no red check applied to them: they passed before the code writer and after it. Test lock against bd93986c: clean. `task test` exit 0; `task check:commit` exit 0 before commit a3564010. The code writer also ran `task docs:bundle:check` and `task cite-lint`: exit 0.
+
+Leads of the first pass, not fixed: the doc comment of the private type `registryEntry` names transformer names that the type does not hold; three copies of the CUE version read in tests; three test helpers that write and acquire a platform the same way; `coregraph` repeats the core module prefix that `modversion` holds; the godoc of `NewRegistryFromDirWithCoreTwoCopy` offers a copy at a new path, but that copy keeps the package name of its source. Suggestions of the OpenSpec comparison, not findings: the design snippet passes the joined error where the code passes the list of pair errors; the two `config-validation` scenarios are checked by a `go doc` read and have no test.
+
+Fix-round commits: bd93986c `test(kernel): decode outputs directly and drop slice cites in comments`, a3564010 `refactor(kernel): drop the dead decode wrapper and name the new terms`.
+
+Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
+Check command: `task check:commit`, exit 0
+
+### Answers
+
+- Answer: past | 9591ce9c06e9c9efb4be9225f0f56906654c48fe | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
+- Answer: past | 9bc31bf3055dac786781a09f23c415a406205daf | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
+- Answer: past | a5d320194c2ad3a867ed2979950dfe512b89c408 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
+- Answer: past | f193f3c61440479444dfa796558cbf5a6ae30316 | keep | scope coregraph is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T09:16Z
