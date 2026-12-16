@@ -207,3 +207,15 @@ After the two fixes: `task test` exit 0; `task check` exit 0; `openspec validate
 
 Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
 Check command: `task check:commit`, exit 0
+
+## After the first push
+
+The first run of the pull request's checks was green on both required checks and red on `Cascade task (network)`: the cases of the cascade self-test that lower every core pin and run the cascade (older pins, frozen module, title and body) said that the result differs from the original tree at the module file of the spelling fixture catalog.
+
+The cause. The self-test lowers the core pin of every tracked `cue.mod/module.cue`. The cascade moves the pins of the module folders of the Taskfile and of every tree under `testdata/render`, and no other. The fixture catalog of the second fix round stood under `opm/internal/coregraph/testdata`, so the cascade never moved its pin: after the next core release it would have stayed on the old release. No check of `task check` runs the self-test, so the build did not see it.
+
+The fix. The fixture catalog stands under `testdata/render/registry_spellings`, a tree of its own beside the shared registry tree, and `spelling_test.go` reads it there. The cascade moves its pin with the other render trees, and the test that reads every module file under `testdata/render` holds it to the core release of the default kernel. No product code and no assertion changed. Where an earlier section or the design names the old folder, this section holds.
+
+After the fix: `go test -count=1 ./opm/internal/coregraph/ ./opm/internal/registrytest/` passed; `task -x deps:cascade:test` with the full set exited 0, every case passed; `task test` exit 0.
+
+Check command: `task check:commit`, exit 0

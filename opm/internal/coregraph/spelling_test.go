@@ -19,7 +19,9 @@ import (
 )
 
 const (
-	// The spelling fixture catalogs, served from testdata/spellings/registry:
+	// The spelling fixture catalogs, served from testdata/render/registry_spellings
+	// at the repo root, a tree of their own that the release cascade re-pins
+	// with the other render trees:
 	// catq writes its core import as "opmodel.dev/core@v1:core". A catalog
 	// that writes core with no major does not load as a dependency on CUE
 	// 0.17.1 ("no dependency found for package"), so the no-major spelling is
@@ -72,7 +74,7 @@ func spellingPlatform(t *testing.T, registryDir, name, coreSpelling string, entr
 
 func spellingRegistryDir(t *testing.T) string {
 	t.Helper()
-	return filepath.Join(schematest.LibraryRoot(t), "opm", "internal", "coregraph", "testdata", "spellings", "registry")
+	return filepath.Join(schematest.LibraryRoot(t), "testdata", "render", "registry_spellings")
 }
 
 // TestImports_TheSpellingOfACoreImportDoesNotChangeTheRead pins the scenario
