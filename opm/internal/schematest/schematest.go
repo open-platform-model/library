@@ -73,6 +73,16 @@ func LibraryRoot(t testing.TB) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(here), "..", "..", ".."))
 }
 
+// CueRelease returns the cuelang.org/go release the tests run against: the
+// version on the cuelang.org/go require line of the go.mod at [LibraryRoot].
+// A test binary records no module dependencies, so the build info cannot
+// give it. It fails the test with t.Fatalf when the release cannot be found
+// (no go.mod, no such line, a parse error) and never returns a placeholder.
+func CueRelease(t testing.TB) string {
+	t.Helper()
+	panic("not implemented")
+}
+
 // WorkspaceCacheDir returns the absolute path to library/.cue-cache/ —
 // the per-workspace CUE module cache shared by every test and test
 // process. The directory is created lazily by [cue/load.Instances] on

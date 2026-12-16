@@ -3,9 +3,9 @@ package coregraph_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -62,18 +62,6 @@ func platformPackage(t *testing.T, name, version string) (value cue.Value, modul
 	return plat.Package, modulePath
 }
 
-// cueVersion returns the running cuelang.org/go module version.
-func cueVersion() string {
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range bi.Deps {
-			if dep.Path == "cuelang.org/go" {
-				return dep.Version
-			}
-		}
-	}
-	return "(unknown version)"
-}
-
 // failer is the part of testing.TB that requireLoadGraph uses, so the message
 // it builds can be checked.
 type failer interface {
@@ -88,9 +76,10 @@ var (
 
 // requireLoadGraph fails when the read of a loaded platform package gives no
 // answer, a module path with no major, or a resolved core module path in
-// another form than opmodel.dev/core@vN. Its message names the running cuelang.org/go release and the error of
-// Kernel.Render that depends on the read.
-func requireLoadGraph(tb failer, root string, byModule map[string][]string, ok bool) {
+// another form than opmodel.dev/core@vN. Its message names cueRelease, the
+// cuelang.org/go release the caller read with [schematest.CueRelease], and the
+// error of Kernel.Render that depends on the read.
+func requireLoadGraph(tb failer, cueRelease, root string, byModule map[string][]string, ok bool) {
 	tb.Helper()
 	problem := ""
 	switch {
@@ -110,7 +99,7 @@ func requireLoadGraph(tb failer, root string, byModule map[string][]string, ok b
 	if problem != "" {
 		tb.Fatalf("cuelang.org/go %s changed the load graph: %s.\n"+
 			"The core major mismatch error of Kernel.Render depends on this read; weigh that error again before adopting this CUE release.",
-			cueVersion(), problem)
+			cueRelease, problem)
 	}
 }
 
@@ -127,7 +116,7 @@ func TestImports_PlatformAndCatalogOnOneCoreMajor(t *testing.T) {
 
 	root, byModule, ok := coregraph.Imports(pkg)
 
-	requireLoadGraph(t, root, byModule, ok)
+	requireLoadGraph(t, schematest.CueRelease(t), root, byModule, ok)
 	assert.Equal(t, modulePath, root, "the root is the module path of the platform module")
 	assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[modulePath], "the platform module imports core 1")
 	assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[fixtureCat], "the catalog module imports core 1, under its path with its major")
@@ -141,7 +130,7 @@ func TestImports_CatalogOnAnotherCoreMajor(t *testing.T) {
 
 	root, byModule, ok := coregraph.Imports(pkg)
 
-	requireLoadGraph(t, root, byModule, ok)
+	requireLoadGraph(t, schematest.CueRelease(t), root, byModule, ok)
 	assert.Equal(t, modulePath, root, "the root is the module path of the platform module")
 	assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[modulePath], "the platform module imports core 1")
 	assert.Equal(t, []string{"opmodel.dev/core@v2"}, byModule[fixtureCat], "the catalog module imports core 2")
@@ -168,6 +157,15 @@ func TestImports_ValueWithNoLoadGraphHasNoAnswer(t *testing.T) {
 // cuelang.org/go version and the error of Kernel.Render that depends on the
 // read.
 func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.T) {
+	release := schematest.CueRelease(t)
+	// An independent read of the go.mod require line: a plain scan of the text.
+	gomod, err := os.ReadFile(filepath.Join(schematest.LibraryRoot(t), "go.mod"))
+	require.NoError(t, err)
+	found := regexp.MustCompile(`(?m)^\s*(?:require\s+)?cuelang\.org/go\s+(v\d+\.\d+\.\d+\S*)`).FindSubmatch(gomod)
+	require.NotNil(t, found, "go.mod has a cuelang.org/go require line")
+	want := string(found[1])
+	require.Regexp(t, `^v\d+\.\d+\.\d+`, release, "the helper gives a real release, not a placeholder")
+
 	cases := map[string]struct {
 		root     string
 		byModule map[string][]string
@@ -180,14 +178,15 @@ func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			var r recorder
-			requireLoadGraph(&r, c.root, c.byModule, c.ok)
+			requireLoadGraph(&r, release, c.root, c.byModule, c.ok)
 			require.NotEmpty(t, r.msg, "the check fails")
-			assert.Contains(t, r.msg, "cuelang.org/go "+cueVersion(), "names the running CUE release")
+			assert.Regexp(t, `cuelang\.org/go v\d+\.\d+\.\d+ changed the load graph`, r.msg, "names the running CUE release as a version")
+			assert.Contains(t, r.msg, "cuelang.org/go "+want+" changed the load graph", "names the release of the go.mod require line")
 			assert.Contains(t, r.msg, "core major mismatch error of Kernel.Render", "names the error that depends on the read")
 		})
 	}
 
 	var ok recorder
-	requireLoadGraph(&ok, "opmodel.dev/platforms/x@v0", map[string][]string{"opmodel.dev/platforms/x@v0": {"opmodel.dev/core@v1"}}, true)
+	requireLoadGraph(&ok, release, "opmodel.dev/platforms/x@v0", map[string][]string{"opmodel.dev/platforms/x@v0": {"opmodel.dev/core@v1"}}, true)
 	assert.Empty(t, ok.msg, "a graph in the expected form passes")
 }

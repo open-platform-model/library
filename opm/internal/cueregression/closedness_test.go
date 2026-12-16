@@ -25,13 +25,14 @@
 package cueregression
 
 import (
-	"runtime/debug"
 	"strings"
 	"testing"
 
 	"cuelang.org/go/cue/cuecontext"
 	cueerrors "cuelang.org/go/cue/errors"
 	"github.com/stretchr/testify/require"
+
+	"github.com/open-platform-model/library/opm/internal/schematest"
 )
 
 // triggerForm is the minimal reproducer, transcribed verbatim from
@@ -99,7 +100,7 @@ and docs/design/repro-cue-closedness/ deliberately.
 
 If validation is clean because CUE reworded the diagnostic rather than fixed the
 bug, update the match below instead — the matrix run will tell the two apart.`,
-			cueVersion())
+			schematest.CueRelease(t))
 	}
 
 	// Pin the symptom narrowly, so an unrelated breakage in the fixture cannot
@@ -126,19 +127,6 @@ func TestHoistedForm_Clean(t *testing.T) {
 The published catalog depends on this exact shape rendering clean
 (catalog_opm docs/cue-guard-closedness-workaround.md). Do not adopt this CUE
 version until the workaround is repaired or replaced.`,
-			cueVersion(), cueerrors.Details(err, nil))
+			schematest.CueRelease(t), cueerrors.Details(err, nil))
 	}
-}
-
-// cueVersion returns the running cuelang.org/go module version, or a
-// placeholder when build info is unavailable (e.g. some test binaries).
-func cueVersion() string {
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range bi.Deps {
-			if dep.Path == "cuelang.org/go" {
-				return dep.Version
-			}
-		}
-	}
-	return "(unknown version)"
 }

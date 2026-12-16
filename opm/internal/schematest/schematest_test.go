@@ -3,12 +3,30 @@ package schematest
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// The guard of the load graph (spec single-build-render, "A test fails when a
+// CUE release changes the load graph") names the cuelang.org/go release the
+// tests run against. A test binary records no module dependencies, so the
+// release is the version on the cuelang.org/go require line of go.mod.
+func TestCueRelease_IsTheVersionOfTheGoModRequireLine(t *testing.T) {
+	gomod, err := os.ReadFile(filepath.Join(LibraryRoot(t), "go.mod"))
+	require.NoError(t, err)
+	// An independent read: a plain scan of the file text, not the helper.
+	found := regexp.MustCompile(`(?m)^\s*(?:require\s+)?cuelang\.org/go\s+(v\S+)`).FindSubmatch(gomod)
+	require.NotNil(t, found, "go.mod has a cuelang.org/go require line")
+
+	got := CueRelease(t)
+
+	assert.Regexp(t, `^v\d+\.\d+\.\d+`, got, "a release version, never a placeholder")
+	assert.Equal(t, string(found[1]), got, "the version of the require line")
+}
 
 // test-fixture-registry spec, "The opmodel.dev namespace resolves through
 // the shared tier": both tiers of a private cache link their opmodel.dev

@@ -100,7 +100,7 @@ func TestImports_TheSpellingOfACoreImportDoesNotChangeTheRead(t *testing.T) {
 
 			root, byModule, ok := coregraph.Imports(pkg)
 
-			requireLoadGraph(t, root, byModule, ok)
+			requireLoadGraph(t, schematest.CueRelease(t), root, byModule, ok)
 			assert.Equal(t, modulePath, root, "the root is the module path of the platform module")
 			assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[modulePath],
 				"the platform module writes %q and the read gives the resolved core module", c.spelling)
@@ -119,7 +119,7 @@ func TestImports_ACatalogSpellingCoreAnotherWayGivesTheSamePath(t *testing.T) {
 
 	root, byModule, ok := coregraph.Imports(pkg)
 
-	requireLoadGraph(t, root, byModule, ok)
+	requireLoadGraph(t, schematest.CueRelease(t), root, byModule, ok)
 	assert.Equal(t, modulePath, root, "the root is the module path of the platform module")
 	assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[modulePath], "the platform module imports core 1")
 	assert.Equal(t, []string{"opmodel.dev/core@v1"}, byModule[fixtureCatQ], "the catalog module gives the same core path")

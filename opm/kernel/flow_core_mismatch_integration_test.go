@@ -3,7 +3,6 @@ package kernel_test
 import (
 	"context"
 	"path/filepath"
-	"runtime/debug"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,20 +10,9 @@ import (
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
 	"github.com/open-platform-model/library/opm/helper/platformmodule"
+	"github.com/open-platform-model/library/opm/internal/schematest"
 	"github.com/open-platform-model/library/opm/kernel"
 )
-
-// flowCueVersion returns the running cuelang.org/go module version.
-func flowCueVersion() string {
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range bi.Deps {
-			if dep.Path == "cuelang.org/go" {
-				return dep.Version
-			}
-		}
-	}
-	return "(unknown version)"
-}
 
 // TestFlow_WebApp_OnOpmPlatform_PublishedCatalogOnCore2 pins the scenario "The
 // published catalog on core 2 gives the mismatch error on a core 1 platform":
@@ -74,7 +62,7 @@ func TestFlow_WebApp_OnOpmPlatform_PublishedCatalogOnCore2(t *testing.T) {
 	if err == nil {
 		t.Fatalf("the render of the web_app fixture against the published catalog %s at %s on core 1 gave %d objects and no error.\n"+
 			"cuelang.org/go %s now renders the published case: the core major mismatch error no longer covers it; weigh that error again.",
-			catalog, catalogVersion, len(res.Compiled), flowCueVersion())
+			catalog, catalogVersion, len(res.Compiled), schematest.CueRelease(t))
 	}
 	var mm *oerrors.CatalogCoreMismatchError
 	require.ErrorAs(t, err, &mm, "the render fails with the core major mismatch error")
