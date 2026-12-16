@@ -34,13 +34,13 @@ When a value carries no load graph, the read of the core imports SHALL say that 
 - **THEN** it says that it has no answer and returns no error
 
 ### Requirement: A test fails when a CUE release changes the load graph
-A test of the read of the core imports SHALL fail when the running `cuelang.org/go` release gives no load graph for a loaded package, or gives a module path or a resolved core module path in another form. Its message SHALL name that release and the core major mismatch error of `Kernel.Render`, which depends on the read.
+A test of the read of the core imports SHALL fail when the `cuelang.org/go` release that the tests build against (the version that the `go.mod` of the repo requires) gives no load graph for a loaded package, or gives a module path or a resolved core module path in another form. Its message SHALL name that release and the core major mismatch error of `Kernel.Render`, which depends on the read.
 
 #### Scenario: A CUE release that changes the load graph is noticed
 
 - **WHEN** the test of the read runs under a `cuelang.org/go` release whose value of a loaded platform package carries no load graph, or names a module or a resolved core module in another form
 - **THEN** the test fails
-- **AND** its message names the running `cuelang.org/go` version and says that the core major mismatch error of `Kernel.Render` depends on this read
+- **AND** its message names the `cuelang.org/go` version that the `go.mod` of the repo requires and says that the core major mismatch error of `Kernel.Render` depends on this read
 
 ### Requirement: A non-concrete output of a catalog on another core major is reported as a core major mismatch
 When a matched pair fails the kernel's per-pair concreteness check, its transformer is listed by an enabled entry of the platform's `#registry`, and the module of that entry imports an `opmodel.dev/core` path that is not the one core path of the platform module, the error of the render SHALL hold a `*CatalogCoreMismatchError` of `opm/errors` for that catalog in place of the transform error of the pair. The failed render SHALL stay a `*RenderError` with its diagnostics.
@@ -55,7 +55,7 @@ When a matched pair fails the kernel's per-pair concreteness check, its transfor
 
 - **WHEN** the flow test renders the `web_app` fixture against a platform on the core major of the kernel that pins the published catalog `opmodel.dev/catalogs/opm@v4` at 4.8.0, with the public registry
 - **THEN** `Render` fails with a `*CatalogCoreMismatchError` that names `opmodel.dev/catalogs/opm@v4`, the version `4.8.0`, `opmodel.dev/core@v1` for the platform and `opmodel.dev/core@v2` for the catalog
-- **AND** when that render gives objects in place of the error, the test fails with a message that names the running `cuelang.org/go` version and says that the mismatch error no longer covers the published case
+- **AND** when that render gives objects in place of the error, the test fails with a message that names the `cuelang.org/go` version that the `go.mod` of the repo requires and says that the mismatch error no longer covers the published case
 
 ### Requirement: The mismatch error holds the transform errors of the pairs of its catalog
 The error of the render SHALL hold one `*CatalogCoreMismatchError` for each enabled catalog on another core major than the platform that has a pair which failed the concreteness check. That error SHALL hold the transform errors of those pairs, in pair order. A failed pair of another catalog SHALL keep its `*TransformError` beside it.
