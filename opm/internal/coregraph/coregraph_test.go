@@ -120,9 +120,8 @@ func (r *recorder) Helper()                           {}
 func (r *recorder) Fatalf(format string, args ...any) { r.msg = fmt.Sprintf(format, args...) }
 
 // TestImports_PlatformAndCatalogOnOneCoreMajor pins the scenario "A platform
-// and a catalog on one core major", and the Done when line for core 1: a
-// platform module and a catalog module that both import core 1 give exactly
-// opmodel.dev/core@v1 each.
+// and a catalog on one core major": a platform module and a catalog module
+// that both import core 1 give exactly opmodel.dev/core@v1 each.
 func TestImports_PlatformAndCatalogOnOneCoreMajor(t *testing.T) {
 	pkg, modulePath := platformPackage(t, "right", catOnCore1)
 
@@ -135,9 +134,8 @@ func TestImports_PlatformAndCatalogOnOneCoreMajor(t *testing.T) {
 }
 
 // TestImports_CatalogOnAnotherCoreMajor pins the scenario "A catalog on
-// another core major", and the Done when line for core 2: the module of a
-// catalog copy on core 2 gives opmodel.dev/core@v2 while the platform module
-// gives opmodel.dev/core@v1.
+// another core major": the module of a catalog copy on core 2 gives
+// opmodel.dev/core@v2 while the platform module gives opmodel.dev/core@v1.
 func TestImports_CatalogOnAnotherCoreMajor(t *testing.T) {
 	pkg, modulePath := platformPackage(t, "wrong", catOnCore2)
 

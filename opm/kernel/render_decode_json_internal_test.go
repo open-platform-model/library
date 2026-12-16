@@ -40,7 +40,7 @@ func jsonOf(objs []*Compiled) []string {
 // Scenario "A rendered object carries its JSON": one struct output and one
 // list output of two items give three objects, each with its JSON, in the
 // order of the build.
-func TestDecodeRendered_ObjectsCarryTheirJSON(t *testing.T) {
+func TestDecodeOutputs_ObjectsCarryTheirJSON(t *testing.T) {
 	built := compileOutput(t, `
 rendered: {
 	"web :: example.com/tx/deployment@1.0.0": output: {kind: "Deployment", n: 1}
@@ -51,8 +51,9 @@ rendered: {
 		{Component: "web", Transformer: "example.com/tx/config@1.0.0"},
 	}}
 
-	compiled, failed, err := decodeRendered(built, diag, "inst")
+	compiled, failed, errs, err := decodeOutputs(built, diag, "inst")
 	require.NoError(t, err)
+	assert.Empty(t, errs)
 	assert.Empty(t, failed)
 	require.Len(t, compiled, 3)
 	assert.Equal(t, []string{
