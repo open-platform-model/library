@@ -105,14 +105,14 @@ The decode of the rendered outputs marks each transform error that comes from th
 3. The module of that entry, found under its registry key, has a core path that is not the path of the root module.
 
 ```go
-// after decodeRendered failed, inside Render
-if err != nil {
-    diag.FailedPairs = failed
-    return built, nil, &RenderError{Diagnostics: diag, Err: explainCoreMismatch(in.Platform, err)}
+// inside Render, after decodeOutputs gave the list of per-pair errors
+compiled, failed, errs, err := decodeOutputs(built, diag, in.Instance.Metadata.Name)
+if err == nil && len(errs) > 0 {
+    err = executingTransforms(explainCoreMismatch(in.Platform, errs))
 }
 ```
 
-`explainCoreMismatch` returns the error unchanged when no pair meets the three conditions. Otherwise it builds one `*CatalogCoreMismatchError` for each catalog, puts it at the place of the first pair of that catalog in the join, and moves the transform errors of the pairs of that catalog into it. Every other error keeps its place. The wrap `executing transforms:` stays.
+`explainCoreMismatch` takes the list of per-pair errors and returns it unchanged when no pair meets the three conditions. Otherwise it builds one `*CatalogCoreMismatchError` for each catalog, puts it at the place of the first pair of that catalog in the list, and moves the transform errors of the pairs of that catalog into it. Every other error keeps its place. The wrap `executing transforms:` stays.
 
 ### The two error types
 
