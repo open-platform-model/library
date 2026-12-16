@@ -7,5 +7,31 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-16T08:30:04Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": ["fix-round", "open-finding"],
+    "reason": "Verify needed fix rounds, and leads stand in the build report. The owner saw the result, asked for a fix of the core read, approved that fix, and answered each later finding. The last verify pass held only two text findings, which the session fixed on the owner's answer with no further verify pass.",
+    "result": "approve-with-changes",
+    "comments": [
+      {
+        "comment": "Yes, in this change: one more fix round, test first, then you see only that diff (the kernel reads the core major from what CUE resolved).",
+        "change": "coregraph.Imports takes the module that each import resolved to; tests cover the four spellings of a core import; the delta spec and the design say so."
+      },
+      {
+        "comment": "Move them in this change; merge when verify passes with no finding, without one more review (four CUE paths declared outside their home).",
+        "change": "The registry paths of the render are declared in opm/internal/corepath, and #transformers is declared once."
+      },
+      {
+        "comment": "Fix both, one more full verify pass; merge if it has no finding, else I come back to you. Yes, in this round, with one shared helper.",
+        "change": "One helper in opm/internal/schematest reads the CUE release from go.mod for three tests; the schema-dispatch delta lists the registry paths and their reader."
+      },
+      {
+        "comment": "I fix both texts, run the tests and the checks of the repo, and merge with no further verify pass.",
+        "change": "references/package-map.md names the registry exception; tasks.md asks for the shared helper; build-report.md records both under After verify."
+      }
+    ],
+    "datetime": "2026-12-16T18:45:18Z"
   }
 }
