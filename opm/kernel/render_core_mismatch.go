@@ -8,14 +8,8 @@ import (
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
 	"github.com/open-platform-model/library/opm/internal/coregraph"
+	"github.com/open-platform-model/library/opm/internal/corepath"
 	"github.com/open-platform-model/library/opm/platform"
-)
-
-var (
-	pathRegistry     = cue.ParsePath("#registry")
-	pathEnable       = cue.ParsePath("enable")
-	pathEntryVersion = cue.ParsePath("version")
-	pathTransformers = cue.ParsePath("#transformers")
 )
 
 // registryEntry is what the render reads of one `#registry` entry of the
@@ -29,7 +23,7 @@ type registryEntry struct {
 // `#registry` entry of the platform package to its entry. It reads the
 // package value as data and gives nil when the registry cannot be read.
 func enabledTransformers(pkg cue.Value) map[string]registryEntry {
-	reg := pkg.LookupPath(pathRegistry)
+	reg := pkg.LookupPath(corepath.Registry)
 	if !reg.Exists() {
 		return nil
 	}
@@ -40,15 +34,15 @@ func enabledTransformers(pkg cue.Value) map[string]registryEntry {
 	owner := map[string]registryEntry{}
 	for entries.Next() {
 		entry := entries.Value()
-		enabled, err := entry.LookupPath(pathEnable).Bool()
+		enabled, err := entry.LookupPath(corepath.RegistryEnable).Bool()
 		if err != nil || !enabled {
 			continue
 		}
-		version, err := entry.LookupPath(pathEntryVersion).String()
+		version, err := entry.LookupPath(corepath.RegistryEntryVersion).String()
 		if err != nil {
 			continue
 		}
-		txs, err := entry.LookupPath(pathTransformers).Fields()
+		txs, err := entry.LookupPath(corepath.Transformers).Fields()
 		if err != nil {
 			continue
 		}
