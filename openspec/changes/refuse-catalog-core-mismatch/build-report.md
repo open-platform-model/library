@@ -159,3 +159,10 @@ Fix-round commits: 0ccc459d `refactor(kernel): declare the registry paths of the
 
 Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
 Check command: `task check:commit`, exit 0
+
+### Answers
+
+Records of the verify pass after this round, by the owner's standing answer of 2026-12-12 on commit scopes:
+
+- Answer: past | d9166d39620e4407e231f67657040cb55bfd3fc8 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:42Z
+- Answer: past | af3dc9d7ef59f7d7177e8d3ed43e1659b17bae04 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T17:42Z
