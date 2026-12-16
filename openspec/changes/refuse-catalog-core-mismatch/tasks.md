@@ -8,6 +8,7 @@
 - [x] 1.4 `.cascade-frozen`: one entry for the file of `opm/internal/registrytest` that holds the core 2 release literal, with the pin `opmodel.dev/core@v2` and its reason. `references/package-map.md`: the line of `internal/coregraph` and the new duty of `internal/registrytest`. Verify: each `path` of `.cascade-frozen` names a file that exists, and `task cite-lint` passes.
 - [x] 1.5 Gates: `task check` passes.
 - [x] 1.6 `opm/internal/coregraph`: `Imports` takes the module that each import resolved to and parses no import string; its tests cover the scenario "The spelling of a core import does not change the read". Verify: `go test ./opm/internal/coregraph/` passes.
+- [x] 1.7 `opm/internal/schematest`: one helper gives the `cuelang.org/go` release that the `go.mod` of the repo requires, and fails the test when it finds none. The reader's guard test, the flow test of task 2.4 and the toolchain test in `opm/internal/cueregression` name the release through it, and no test reads the release from the build info of the test binary. Verify: `go test ./opm/internal/schematest/ ./opm/internal/coregraph/ ./opm/internal/cueregression/` passes.
 
 ## 2. A failed render names a core major mismatch
 

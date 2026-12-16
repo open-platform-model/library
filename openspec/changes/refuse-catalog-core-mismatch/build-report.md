@@ -190,3 +190,20 @@ Records of the verify pass after this round, by the owner's standing answer of 2
 - Answer: past | c2ff03b7bec38cde07e2b01b1292283607775b96 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
 - Answer: past | b442745f93e2183256336438ef0864cde95d635c | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
 - Answer: past | 7868372e381774fd843dc3ca16fe885ff9e11a55 | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes | 2026-12-16T18:17Z
+- Answer: past | fa73de74 and the commit of the section below | keep | scope openspec is not in the scopes of the repo guide, owner's standing answer of 2026-12-12 on commit scopes; no verify pass read these two commits | 2026-12-16T18:44Z
+
+## After verify
+
+The verify pass after the fourth fix round held two findings beside the commit scopes, both of text. It found none in code, in a test or in a spec.
+
+The owner's answer, 2026-12-16, to "Both findings are text. How do I close them?": "I fix both texts, run the tests and the checks of the repo, and merge with no further verify pass". So that pass, with the two fixes below, is the verify of the change. The session made the fixes; no writer and no further verify pass ran.
+
+- Docs check: the `internal/corepath/` line of `references/package-map.md` said that a consumer reaches the fields of `corepath` through the artifact accessors. The `#registry` paths have no accessor. Fix: the line names the exception, as the package doc of `corepath` and the doc of `opm/schema/paths.go` do.
+- Unasked work: the toolchain test in `opm/internal/cueregression` names the release through the shared helper and fails when the helper finds none; no line of the plan asked for it. The owner asked for it on 2026-12-16 ("Yes, in this round, with one shared helper"). Fix: task 1.7 in `tasks.md` asks for the shared helper and names the three tests that use it.
+
+Leads of that pass, not changed: `coregraph` declares the core module path that `modversion` holds; four test helpers write and acquire a platform the same way, and two tests hold the same scan of `go.mod`; the docs of `requireLoadGraph` and of its message test say "the running cuelang.org/go version" where the message names the version that `go.mod` requires; the `internal/schematest/` line of `references/package-map.md` does not name `CueRelease`; the godoc of `NewRegistryFromDirWithCoreTwoCopy` offers a copy at a new path that no platform can import. Suggestions of the OpenSpec comparison, not findings: three scenarios are checked by a read and have no test.
+
+After the two fixes: `task test` exit 0; `task check` exit 0; `openspec validate refuse-catalog-core-mismatch --strict` valid.
+
+Project rules: i2c.yaml repo.rules.commit, i2c.yaml repo.rules.release, AGENTS.md ## Text rules
+Check command: `task check:commit`, exit 0
