@@ -101,6 +101,7 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | When the kernel cannot resolve its own core release, are platforms refused? | Keep: refuse (fail closed), and write it into the spec | owner |
 | Does a catalog entry whose enable field is not true or false count in the check? | Keep: count it (fail closed), and write it into the spec | owner |
 | Does a Kernel not made with New run the core major check? | Keep: it runs the check with the default pin, and write it into the spec | owner |
+| When a platform does not build and the kernel cannot resolve its own core release, which error does acquire return? | Keep: return the build error, and write it into the spec | owner |
 
 ### Where does the kernel refuse a platform on another core major?
 
@@ -239,6 +240,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - It skips the check: A zero Kernel lets a mismatched platform through
+
+---
+
+### When a platform does not build and the kernel cannot resolve its own core release, which error does acquire return?
+
+> Keep: return the build error, and write it into the spec
+
+**Why:** recommendation: Nothing passes unchecked: a failed build is refused anyway
+
+**Not chosen:**
+
+- Return the resolution error wrapped with the build error: A longer error, and a code change
 
 ## Program design
 

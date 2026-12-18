@@ -1104,3 +1104,46 @@ entries:
       via: "inbox"
       message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
       key: "q-172e06dc"
+  - id: "q28"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q24"
+    replaces: null
+    asked: "2026-12-18T15:02:49Z"
+    question: "When a platform does not build and the kernel cannot resolve its own core release, which error does acquire return?"
+    background: "Acquire returns the plain build error and drops the resolution error; no requirement asks for it. The platform is refused either way."
+    options:
+      a: "Keep: return the build error, and write it into the spec"
+      b: "Return the resolution error wrapped with the build error"
+    pros:
+      a: "The build error is what the user fixes first"
+      b: "Names both problems"
+    cons:
+      a: "The registry outage is not named"
+      b: "A longer error, and a code change"
+    recommended: "a"
+    reason: "Nothing passes unchecked: a failed build is refused anyway"
+    stakes: "The error text a frontend shows for a failed build while the core registry is down"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "A spec line; no code change"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: Nothing passes unchecked: a failed build is refused anyway"
+      by: "owner"
+      rule: null
+      at: "2026-12-18T15:56:39Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4TTEY7Z3AH8Y6QA1TWPXM6"
+      key: "q-9a7a108b"

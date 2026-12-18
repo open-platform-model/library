@@ -141,3 +141,26 @@ func TestAcquirePlatformFromDir_FailedBuildOnOneCoreMajorKeepsItsError(t *testin
 	var mm *oerrors.CoreMajorMismatchError
 	assert.False(t, errors.As(err, &mm), "no core major error, since every module is on the kernel's core")
 }
+
+func TestAcquirePlatformFromDir_FailedBuildOnKernelWithUnknownCoreReleaseKeepsItsBuildError(t *testing.T) {
+	// Scenario: A failed build on a kernel with an unknown core release keeps its build error
+	// Fails when: a Kernel whose unpinned schema loader cannot resolve its core release, acquiring a platform whose catalog on core 2 makes the build fail, gives a platform, a *CoreMajorMismatchError, or an error that does not name the platform package or hold the CUE error (for example the resolution error in its place).
+	// Guard: acquire keeps the build error today, and the change must keep it.
+	mapping := registrytest.NewRegistryFromDirWithCoreTwoCopy(t, misfitTree(t), renderPrefix,
+		registrytest.Coordinate{Path: coreMajorCatPath, Version: coreMajorOnCore1},
+		registrytest.Coordinate{Path: coreMajorCatPath, Version: coreMajorOnCore2})
+	_, platDir, _, err := acquireCoreMajorPlatform(t, mapping, "core-major-failed-unresolved",
+		platformmodule.Entry{Path: coreMajorCatKey, Version: coreMajorOnCore2, Enable: true})
+	require.Error(t, err, "the platform does not build")
+	k := kernel.New(kernel.WithRegistry(mapping), kernel.WithSchemaLoader(unresolvableCoreLoader{}))
+
+	plat, err := k.AcquirePlatformFromDir(context.Background(), platDir)
+
+	assert.Nil(t, plat, "no platform comes back")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), platDir, "the error names the platform package that failed to build")
+	assert.Contains(t, err.Error(), registrytest.MisfitField, "the error holds the CUE error on the refused field")
+	assert.Contains(t, err.Error(), "field not allowed", "the error holds the CUE error")
+	var mm *oerrors.CoreMajorMismatchError
+	assert.False(t, errors.As(err, &mm), "no core major error, since the kernel's core major cannot be read")
+}

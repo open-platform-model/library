@@ -81,6 +81,15 @@ When the platform package does not build, `AcquirePlatformFromDir` SHALL read th
 - **THEN** the error names the platform package that failed to build and holds the CUE error
 - **AND** `errors.As` extracts no `*CoreMajorMismatchError` from it
 
+### Requirement: A failed build keeps its error when the core major cannot be read
+When the platform package does not build and the kernel cannot resolve its own core release, or the load graph of the loaded package cannot be read, `AcquirePlatformFromDir` SHALL return the build error as it is, with no platform. The platform is refused either way, because it did not build.
+
+#### Scenario: A failed build on a kernel with an unknown core release keeps its build error
+
+- **WHEN** a Kernel whose schema loader is not pinned cannot resolve its core release, and `AcquirePlatformFromDir` loads a platform that registers a catalog on `opmodel.dev/core@v2` and does not build
+- **THEN** it returns no platform and an error that names the platform package that failed to build and holds the CUE error
+- **AND** `errors.As` extracts no `*CoreMajorMismatchError` from it
+
 ### Requirement: CoreMajorMismatchError carries the platform, the kernel core and each module on another core major
 `opm/errors` SHALL export the type `CoreMajorMismatchError` with the fields `Platform` (the module path of the platform module), `KernelCore` (the core module of the kernel, for example `opmodel.dev/core@v1`), `Modules` (each module on another core major, sorted by module path) and `Cause` (the build error when the platform did not build, else nil). `Unwrap` SHALL return `Cause`.
 
@@ -128,3 +137,21 @@ The first sentence of the message SHALL name the first module of `Modules` with 
 
 - **WHEN** a `CoreMajorMismatchError` with a cause whose text is `field not allowed` is printed
 - **THEN** the message ends with `field not allowed`
+
+## MODIFIED Requirements
+
+### Requirement: A platform the constructor did not build decodes Package once, on its first CoreFloor or Contracts call
+A platform the constructor did not build SHALL decode `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call ("A platform records its core floor and contract inventory at construction") (Requirement: A Platform the constructor did not build decodes the same facts from its Package once).
+
+#### Scenario: A platform the constructor did not build decodes Package on its first call
+
+- **WHEN** a platform the constructor did not build receives its first `CoreFloor()`, `Contracts()` or `CoreImports()` call
+- **THEN** it decodes `Package` once
+
+### Requirement: A Platform the constructor did not build decodes the same facts from its Package once
+A `Platform` that the constructor did not build (a struct literal or the zero value) SHALL decode the recorded facts, the core imports included, from its `Package` on the first `Contracts()`, `CoreFloor()` or `CoreImports()` call, at most once, and every later call SHALL read that result. The zero `Platform` returns the `PlatformCoreTooOldError` with field `#contracts`.
+
+#### Scenario: A struct-literal platform decodes its facts once
+
+- **WHEN** a `Platform` that the constructor did not build receives its first `Contracts()`, `CoreFloor()` or `CoreImports()` call
+- **THEN** it decodes the same facts from its `Package` at most once, and every later call reads that result
