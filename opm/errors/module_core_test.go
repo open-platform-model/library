@@ -2,6 +2,7 @@ package errors_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,11 +12,13 @@ import (
 )
 
 // TestModuleCoreMissingError_MessageNamesBothCorePackagesAndEndsWithTheCause
-// pins the scenario "The missing-core message names both core packages and
-// ends with the cause": the message holds the module, the core package of the
-// kernel and the listed core, names the one action, and ends with the text of
-// the load failure.
+// pins the message of a module that lists core at another major: it holds the
+// module, the core package of the kernel and the listed core, names the one
+// action for the instance owner and the module author, and ends with the text
+// of the load failure.
 func TestModuleCoreMissingError_MessageNamesBothCorePackagesAndEndsWithTheCause(t *testing.T) {
+	// Scenario: The missing-core message names both core packages and ends with the cause
+	// Fails when: the message keeps the two actions (pin a catalog, or add core to the dependencies of the module) in place of the one action, drops a core package or the module, or does not end with the cause.
 	err := &oerrors.ModuleCoreMissingError{
 		Module: "example.com/modules/app@v1",
 		Core:   "opmodel.dev/core@v2",
@@ -32,18 +35,22 @@ func TestModuleCoreMissingError_MessageNamesBothCorePackagesAndEndsWithTheCause(
 	} {
 		assert.Contains(t, msg, fact, "the message names %q", fact)
 	}
-	assert.Contains(t, msg, "pin a release of a catalog that is built on opmodel.dev/core@v2",
-		"the message names the first action")
-	assert.Contains(t, msg, "add opmodel.dev/core@v2 to the dependencies of the module",
-		"the message names the second action")
-	assert.True(t, len(msg) >= len("load failed") && msg[len(msg)-len("load failed"):] == "load failed",
+	assert.Contains(t, msg,
+		"use a release of the module that lists opmodel.dev/core@v2; its author adds opmodel.dev/core@v2 directly or through a catalog that is built on it",
+		"the message names the one action for both readers")
+	assert.NotContains(t, msg, "pin a release of a catalog", "the old first action is gone")
+	assert.NotContains(t, msg, "to the dependencies of the module", "the old second action is gone")
+	assert.True(t, strings.HasSuffix(msg, "load failed"),
 		"the message ends with the load failure, got %q", msg)
 }
 
 // TestModuleCoreMissingError_NoListedCoreStillNamesTheFacts pins the message
-// of an error whose dependency list holds no core: it still names the module
-// and the core package of the kernel, and ends with the cause.
+// of an error whose dependency list holds no core: it still names the module,
+// the core package of the kernel and the one action on that package, and ends
+// with the cause.
 func TestModuleCoreMissingError_NoListedCoreStillNamesTheFacts(t *testing.T) {
+	// Scenario: The missing-core message names both core packages and ends with the cause
+	// Fails when: a message with no listed core keeps the two actions in place of the one action on opmodel.dev/core@v1, or does not end with the cause.
 	err := &oerrors.ModuleCoreMissingError{
 		Module: "example.com/modules/app@v1",
 		Core:   "opmodel.dev/core@v1",
@@ -54,8 +61,11 @@ func TestModuleCoreMissingError_NoListedCoreStillNamesTheFacts(t *testing.T) {
 
 	assert.Contains(t, msg, "example.com/modules/app@v1")
 	assert.Contains(t, msg, "opmodel.dev/core@v1")
-	assert.Contains(t, msg, "pin a release of a catalog that is built on opmodel.dev/core@v1")
-	assert.True(t, len(msg) >= len("load failed") && msg[len(msg)-len("load failed"):] == "load failed",
+	assert.Contains(t, msg,
+		"use a release of the module that lists opmodel.dev/core@v1; its author adds opmodel.dev/core@v1 directly or through a catalog that is built on it",
+		"the message names the one action on the core package of the kernel")
+	assert.NotContains(t, msg, "pin a release of a catalog", "the old first action is gone")
+	assert.True(t, strings.HasSuffix(msg, "load failed"),
 		"the message ends with the load failure, got %q", msg)
 }
 
