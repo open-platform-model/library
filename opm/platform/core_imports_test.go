@@ -203,3 +203,37 @@ func TestCoreImports_ChangingTheReturnedMapLeavesTheRecord(t *testing.T) {
 		contractsCat: {coreImportsCoreOne},
 	}, next, "the next call gives the record, not the caller's changes")
 }
+
+func TestCoreImports_StructLiteralDecodesOnceOnItsFirstCoreImportsCall(t *testing.T) {
+	// Scenario: A struct-literal platform decodes its facts once
+	// Scenario: A platform the constructor did not build decodes Package on its first call
+	// Fails when: a platform the constructor did not build, given CoreImports as its first call, does not decode Package there, decodes it again on a later call, or keeps other facts than the constructor records, so that after its Package is replaced by the zero value CoreImports gives ok false or other modules or cores, Contracts refuses or gives another inventory, or CoreFloor refuses.
+	built, modulePath := loadedPlatform(t, "core-imports-literal",
+		platformmodule.Entry{Path: contractsCat, Version: coreImportsCatOnCore1, Enable: true})
+	wantInv, err := built.Contracts()
+	require.NoError(t, err, "the constructed platform decodes its inventory")
+	literal := &platform.Platform{Metadata: built.Metadata, Package: built.Package}
+	wantImports := map[string][]string{
+		modulePath:   {coreImportsCoreOne},
+		contractsCat: {coreImportsCoreOne},
+	}
+
+	root, byModule, ok := literal.CoreImports()
+
+	require.True(t, ok, "the first call decodes the load graph of Package")
+	assert.Equal(t, modulePath, root, "it names the platform module")
+	assert.Equal(t, wantImports, byModule, "the platform module and the enabled catalog with their cores")
+
+	// Zero Package after the first call: only the result of that one decode
+	// can answer every later call.
+	literal.Package = cue.Value{}
+
+	root, byModule, ok = literal.CoreImports()
+	require.True(t, ok, "a later CoreImports call reads the first decode, not Package")
+	assert.Equal(t, modulePath, root)
+	assert.Equal(t, wantImports, byModule)
+	gotInv, err := literal.Contracts()
+	require.NoError(t, err, "Contracts reads the facts decoded on the first CoreImports call")
+	assert.Equal(t, wantInv, gotInv, "the same inventory the constructor records")
+	assert.NoError(t, literal.CoreFloor(), "CoreFloor reads the facts decoded on the first CoreImports call")
+}
