@@ -157,3 +157,47 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 - Answer: past | bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
 - Answer: past | 5f05b58b5d2a3a9810a83af42b20e37f0c558d53 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
 - Answer: past | 387556c19c57d4be8897ad43bd74673dabf13b98 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+
+## Fix round
+
+Round 2, after verify pass 2 (full, a8c4a0a2..ca31d62a), which found 26 findings of the change. Most were the same three godoc places, which five readers reported.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F22 | opm/internal/schematest/schematest_test.go:50, fails on main too | owner | answered |
+| F39 | commit ca31d62a, scope openspec | past-commit | answered |
+| F40 | opm/kernel/acquire_core_major.go:57, a failed build drops the resolution error | owner | answered |
+| F55 | opm/kernel/acquire_core_major.go:107, dead counts parameter | fix | fixed |
+| F37, F42, F44, F53, F57 | opm/kernel/doc.go:192, Render checks the Package load graph | docs | fixed |
+| F38, F43, F45, F54, F56, F58 | opm/kernel/doc.go:94, the check only reads the Package | docs | fixed |
+| F41, F46, F52, F59 | opm/kernel/acquire.go:304, checked before construction | docs | fixed |
+| F47 | opm/platform/contracts.go:246, decode calls without CoreImports | docs | fixed |
+| F48 | opm/internal/corepath/corepath.go:64, decode calls without CoreImports | docs | fixed |
+| F49 | delta schema-dispatch spec, reader of the registry paths | docs | fixed |
+| F50 | live platform-artifact spec, decode calls without CoreImports | docs | fixed |
+
+- F22: the owner kept the base failure out of this change. The test depends on the `/home` to `/var/home` symlink of the host, and it needs its own fix.
+- F40: the owner kept the behaviour. It is the requirement "A failed build keeps its error when the core major cannot be read" now, with a guard test.
+- F49 and F50: the session corrected the delta schema-dispatch spec and added two MODIFIED requirements to the platform-artifact delta, so a first `CoreImports` call decodes too.
+- Lead F51 is fixed too: the core major mismatch page names opm/platform/contracts.go.
+
+### Commits
+
+- 6b0c7d4a test(kernel): cover the build error of a kernel with an unknown core (spec edits, 1 guard)
+- 13052c9e refactor(kernel): drop the unused counts parameter of offCoreModules
+- ad9be88a docs(kernel): say the core major check reads the recorded core imports
+
+Red check: the one new test is a guard; it failed when the resolution error replaced the build error, and passed after the restore. Test lock: no test file changed after 6b0c7d4a. Whole suite: exit 0 after the fix commit and after the docs commit. Check command: task check:commit, exit 0 at the fix and docs commits.
+
+### Leads
+
+F23 (D10, gone with F55), F24 (D11), F25 (D12), F26 (D13), F51 (D14, fixed). Outside the change: F20, as in round 1.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: base | a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0 | keep | TestPrivateCacheDir_LinksSharedNamespace, EvalSymlinks gives /var/home while the cache dir is /home | 2026-12-18T16:06Z
+- Answer: past | ca31d62a16ce01d572bd04a536818eb3ed29d3ed | keep | scope openspec is not a package scope | 2026-12-18T16:06Z

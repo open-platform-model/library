@@ -49,6 +49,52 @@ passes:
     delta specs.'
   - 29/29 tasks; 11 ADDED or MODIFIED requirements and 6 REMOVED checked; every scenario
     has a test; design order followed; openspec validate passes
+- number: 2
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0
+  to: ca31d62a16ce01d572bd04a536818eb3ed29d3ed
+  at: '2026-12-18T14:56:37Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - smell
+  - code_review
+  - unasked
+  - docs
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - docs exit 0, no lines
+  - docs exit 0, no lines
+  - Fix round 1 read closely; no CWE Top 25 weakness; the load graph walk at construction
+    is memoized and evaluates nothing.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - the four kept behaviours of fix round 1 now each have a requirement; one unasked
+    fallback on a failed build and three docs left stale by 6275fd6c
+  - Fix round 1 left the Package-reading and decode-trigger wording stale in kernel
+    and platform godoc and two specs
+  - Code keeps every owner answer (q23-q27, either direction, Render refusal before
+    staging, kernel core as yardstick); three godoc sentences still describe the pre-q23
+    read
+  - 'Task Hygiene: no delivery-operation task. Cleanliness (change-aware, openspec-cleanup-change
+    refused again as in F20, SKILL.md followed by hand, no sub-agent): 2 candidates,
+    F55 dead counts parameter of offCoreModules, F56 stale kernel doc on the core
+    major check reading Package; enabledEntries, corepath Registry paths and coregraph.Imports
+    still have live readers.'
+  - '29/29 tasks, all ADDED/MODIFIED reqs implemented with scenario tests, 6 removals
+    confirmed; 0 critical, 3 warnings: stale docs on where the core major check reads
+    (doc.go:94, doc.go:192, acquire.go:304)'
 findings:
 - id: F1
   pass: 1
@@ -374,3 +420,579 @@ findings:
   route: null
   outcome: null
   debt: D9
+- id: F22
+  pass: 2
+  check: test
+  kind: finding
+  cites: 'base failure with no Answer: base record'
+  why: 'TestPrivateCacheDir_LinksSharedNamespace fails the same way on main (base
+    failure, no base record): EvalSymlinks gives /var/home/... while the cache dir
+    is /home/..., so isWithin is false on this host; the diff does not touch the test'
+  where: opm/internal/schematest/schematest_test.go:50
+  introduced_by: null
+  type: test
+  route: owner
+  outcome: answered
+  debt: null
+- id: F23
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Speculative Generality (F1 made worse): fix round 1 removed the only
+    non-nil caller, so both calls now pass `offCoreModules(byModule, nil, ...)` and
+    the `counts` parameter and its `if counts != nil && !counts[mod]` branch are dead.'
+  where: opm/kernel/acquire_core_major.go:107
+  introduced_by: 6275fd6c
+  type: code
+  route: null
+  outcome: null
+  debt: D10
+- id: F24
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Divergent Change and Insider Trading: CoreImports, counted and enabledEntries
+    put the core major policy (which modules count, read off #registry and the load
+    graph) into contracts.go and the contract facts record, while the kernel keeps
+    the comparison, so one rule now lives in two packages and the contracts file changes
+    for a reason unrelated to contracts.'
+  where: opm/platform/contracts.go:195
+  introduced_by: 6275fd6c
+  type: code
+  route: null
+  outcome: null
+  debt: D11
+- id: F25
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sensitive Equality: the test rewrites the generated platform.cue
+    by the exact text `"enable:   true"`, so a change of the spacing that platformmodule.Generate
+    writes breaks the test, not the behaviour it checks.'
+  where: opm/platform/core_imports_test.go:140
+  introduced_by: 1cd1d412
+  type: test
+  route: null
+  outcome: null
+  debt: D12
+- id: F26
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: writtenPlatform and constructedPlatform repeat
+    the NewRegistry, Closure, Generate, WriteTo steps of acquireCoreMajorPlatform
+    and the LoadDir plus NewPlatformFromValue steps of handBuiltOnCoreTwo in opm/kernel
+    tests.'
+  where: opm/platform/core_imports_test.go:51
+  introduced_by: 1cd1d412
+  type: test
+  route: null
+  outcome: null
+  debt: D13
+- id: F27
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 9a36b5a5df7bcb2353240d1176595fd8e3658467: title over 72 characters
+    (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F28
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: title over 72 characters
+    (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F29
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bbde6a873be366e7df5aabeece006eba85c1e45b: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F30
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 64f8faf26174e6c948a949c9e85ce6fa103e9d01: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F31
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 8a84927d3f6e686f5fcef847070f070f3ff7c13b: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F32
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit a20012822a749098c607fe4cd06381303ba2ec72: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F33
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 7ad8b06005978ea677f36fdbe0edb4e7d620f8e5: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F34
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F35
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 5f05b58b5d2a3a9810a83af42b20e37f0c558d53: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F36
+  pass: 2
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 387556c19c57d4be8897ad43bd74673dabf13b98: scope openspec is not a package
+    scope (owner kept)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F37
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'adr/007-shares-nothing-verbs.md Status (amended 2026-10-05, Render reads
+    no Package); AGENTS.md Repository rules: a statement has one home, edit the godoc'
+  why: The kernel package doc still says Render runs the core major check on the load
+    graph that the platform Package carries, which contradicts the Render godoc, the
+    single-build-render delta spec (the check reads Platform.CoreImports, not Package)
+    and ADR-007; the fix round (14e6a0ab) left this paragraph stale.
+  where: opm/kernel/doc.go:192
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F38
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'adr/007-shares-nothing-verbs.md Status (amended 2026-10-05, Render reads
+    no Package); AGENTS.md Repository rules: a statement has one home, edit the godoc'
+  why: The concurrency paragraph of the kernel package doc still says the core major
+    check only reads the Package (and lists only CoreFloor or Contracts as the first
+    decoding call), which contradicts the Render godoc and ADR-007 now that Render
+    reads the recorded Platform.CoreImports.
+  where: opm/kernel/doc.go:94
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F39
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit scope (pick a scope the repo guide names); AGENTS.md
+    Style: package scopes'
+  why: 'Past commit ca31d62a has the title docs(openspec): add fix round 1 to the
+    build report of core-major-check, and openspec is not a scope the repo guide names;
+    no past record names this commit.'
+  where: openspec/changes/core-major-check/build-report.md:1
+  introduced_by: ca31d62a
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F40
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/platform-artifact: ''A platform that does not build is refused
+    for a module on another core major'' (build error as today only when no module
+    imports another major) and ''AcquirePlatformFromDir refuses a platform when the
+    kernel''s core release is unknown'' (scoped to a platform that builds); design.md
+    Interface sheet Platform acquisition refusal and S1 Done when; tasks.md 1.7: none
+    says what a failed build gives when the kernel core cannot be resolved.'
+  why: On a platform package that does not build, failedBuildCoreMajor drops the error
+    of an unresolvable kernel core (and an unreadable load graph) and returns the
+    bare build error, a fallback that no artifact asks for.
+  where: opm/kernel/acquire_core_major.go:57
+  introduced_by: fc1551c6
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F41
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'design.md Interface sheet, Platform acquisition refusal, Order: ''the shape
+    gate, then the construction of the platform, which records its core imports, then
+    the core major check on that record'''
+  why: The AcquirePlatformFromDir godoc says a platform that builds is checked before
+    the platform is constructed, but since fix round 1 acquire constructs the platform
+    first and checks its recorded CoreImports.
+  where: opm/kernel/acquire.go:304
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F42
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: 'specs/single-build-render requirement ''Kernel.Render refuses a platform
+    on another core major before staging'': ''The check SHALL read the core imports
+    that the platform recorded at construction (Platform.CoreImports), not Package'''
+  why: The kernel package doc still says Render runs the core major check on the load
+    graph that the platform's Package carries; Render now reads Platform.CoreImports,
+    not Package.
+  where: opm/kernel/doc.go:192
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 2
+  check: unasked
+  kind: finding
+  cites: specs/single-build-render requirement 'One acquired platform stays shareable
+    across concurrent renders' (Render reads the recorded core floor and core imports,
+    then only Metadata and Source) and specs/platform-artifact requirement 'The core
+    imports are recorded once' (first CoreImports, CoreFloor or Contracts call)
+  why: The concurrency paragraph of the kernel package doc says the core major check
+    only reads the Package, and names only CoreFloor or Contracts as the first decode
+    call, though the check reads the recorded CoreImports and CoreImports also triggers
+    the decode.
+  where: opm/kernel/doc.go:94
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F44
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/kernel/render.go:404 calls builtCoreMajor(in.Platform.Source, in.Platform),
+    which reads platform.Platform.CoreImports (opm/kernel/acquire_core_major.go),
+    not Package; Render requirement in specs/single-build-render (reads Platform.CoreImports,
+    not Package)
+  why: The kernel package doc says Render runs the core major check on the load graph
+    that the platform's Package carries, but Render now reads the core imports the
+    platform recorded at construction.
+  where: opm/kernel/doc.go:192
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F45
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/kernel/acquire_core_major.go builtCoreMajor reads plat.CoreImports();
+    opm/platform/contracts.go CoreImports calls p.facts() under the once; line 66
+    of the same doc already names CoreImports
+  why: The goroutine-safety part of the kernel package doc says the core major check
+    only reads the Package and that a struct-literal Platform decodes on its first
+    CoreFloor or Contracts call, but the check reads the recorded core imports and
+    CoreImports also triggers the decode.
+  where: opm/kernel/doc.go:94
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 2
+  check: docs
+  kind: finding
+  cites: 'opm/kernel/acquire.go:331-337: platform.NewPlatformFromValue(val) runs before
+    k.builtCoreMajor(src, plat)'
+  why: The AcquirePlatformFromDir doc says a platform that builds is checked before
+    the platform is constructed, but acquire now constructs the platform first and
+    runs the check on it.
+  where: opm/kernel/acquire.go:305
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F47
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/platform/contracts.go CoreImports calls p.facts(); opm/platform/platform.go:59
+    names Contracts, CoreFloor or CoreImports; delta platform-artifact requirement
+    'The core imports are recorded once and do not follow a later change to Package'
+  why: The doc of facts says that on a Platform the constructor did not build the
+    first Contracts or CoreFloor call decodes the facts, but a first CoreImports call
+    now does too.
+  where: opm/platform/contracts.go:246
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F48
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/platform/contracts.go CoreImports calls p.facts(), which runs decodeFacts
+    once (6275fd6c)
+  why: The corepath doc of Contracts says a Platform the constructor did not build
+    decodes on its first Contracts or CoreFloor call, but a first CoreImports call
+    now decodes the same facts.
+  where: opm/internal/corepath/corepath.go:64
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F49
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/platform/contracts.go enabledEntries reads corepath.Registry and corepath.RegistryEnable;
+    opm/internal/corepath/corepath.go package doc now names platform.NewPlatformFromValue
+    as the reader
+  why: 'The delta schema-dispatch spec says only the core major check of AcquirePlatformFromDir
+    and Render reads the #registry paths, but now only platform.NewPlatformFromValue
+    reads them, to record the core imports; the Registry scenario line (16) and the
+    Contracts decode trigger (13, no CoreImports) are stale too.'
+  where: openspec/changes/core-major-check/specs/schema-dispatch/spec.md:4
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F50
+  pass: 2
+  check: docs
+  kind: finding
+  cites: opm/platform/contracts.go CoreImports calls p.facts(); delta platform-artifact
+    requirement 'The core imports are recorded once and do not follow a later change
+    to Package' names CoreImports, CoreFloor or Contracts
+  why: The live platform-artifact spec says a platform the constructor did not build
+    decodes Package once on its first CoreFloor or Contracts call (also line 320),
+    but a first CoreImports call now decodes it, and the delta specs do not modify
+    these requirements.
+  where: openspec/specs/platform-artifact/spec.md:117
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F51
+  pass: 2
+  check: docs
+  kind: lead
+  cites: opm/platform/contracts.go counted and enabledEntries (6275fd6c); enabledEntries
+    removed from opm/kernel/acquire_core_major.go
+  why: The core major mismatch page points its readers to opm/kernel/acquire_core_major.go
+    for the disabled-entry rule and the Render check, but the enable read and the
+    recorded core imports now live in opm/platform/contracts.go, which no Check against
+    line names.
+  where: docs/site/diagnostics/core-major-mismatch.md:32
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D14
+- id: F52
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'q23 (owner): Where does Render read the core majors of the platform from?
+    Record the core imports when the platform is constructed, as the core floor does;
+    Render reads the recorded fact'
+  why: The AcquirePlatformFromDir godoc says a platform that builds is checked after
+    the shape gate and before the platform is constructed, but the check now reads
+    Platform.CoreImports, the fact recorded at construction, so it runs after NewPlatformFromValue.
+  where: opm/kernel/acquire.go:304
+  introduced_by: 671e70f8
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F53
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'q23 (owner): Record the core imports when the platform is constructed, as
+    the core floor does; Render reads the recorded fact and ADR-007 stays true'
+  why: The Rendering section of the kernel package doc says Render runs the core major
+    check on the load graph that the platform's Package carries, but the owner chose
+    that Render reads the core imports recorded at construction, as render.go does
+    through Platform.CoreImports.
+  where: opm/kernel/doc.go:192
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F54
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'q23 (owner): Record the core imports when the platform is constructed, as
+    the core floor does; Render reads the recorded fact and ADR-007 stays true'
+  why: The goroutine-safety paragraph of the kernel package doc says the core major
+    check only reads the Package and names only CoreFloor or Contracts as the first
+    decoding call, but the check reads the recorded CoreImports, which also decodes
+    a struct-literal Platform once.
+  where: opm/kernel/doc.go:94
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F55
+  pass: 2
+  check: verify_rules
+  kind: finding
+  cites: 'openspec/verify.md: Verify Cleanliness (required, before the report), high-confidence
+    candidates are a WARNING'
+  why: 'Cleanliness WARNING, dead code candidate (high confidence): after 6275fd6c
+    both callers pass nil, so the counts parameter of offCoreModules and its "if counts
+    != nil && !counts[mod]" branch are dead (smell lead F23 names the same code).'
+  where: opm/kernel/acquire_core_major.go:107
+  introduced_by: 6275fd6c
+  type: code
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F56
+  pass: 2
+  check: verify_rules
+  kind: finding
+  cites: 'openspec/verify.md: Verify Cleanliness (required, before the report); openspec-cleanup-change:
+    stale comments referencing removed code'
+  why: 'Cleanliness, stale comment on removed behaviour: the kernel package doc still
+    says "the core major check only reads the Package" and that a struct-literal Platform
+    decodes on its first CoreFloor or Contracts call, but since 6275fd6c the check
+    reads Platform.CoreImports (not Package, as the single-build-render delta requires)
+    and CoreImports also triggers the decode.'
+  where: opm/kernel/doc.go:94
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F57
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'single-build-render: Kernel.Render refuses a platform on another core major
+    before staging (reads Platform.CoreImports, not Package)'
+  why: The kernel package doc still says Render runs the core major check on the load
+    graph that the platform's Package carries, but since 6275fd6c Render reads the
+    core imports recorded at construction and no Package.
+  where: opm/kernel/doc.go:192
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F58
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'single-build-render: One acquired platform stays shareable across concurrent
+    renders (Render reads only Metadata, Source and the recorded facts)'
+  why: The concurrency part of the kernel package doc says the core major check only
+    reads the Package and that a struct-literal Platform decodes on its first CoreFloor
+    or Contracts call, but the check reads the recorded CoreImports and CoreImports
+    also triggers the decode.
+  where: opm/kernel/doc.go:94
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F59
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'design.md Interface sheet, Platform acquisition refusal, Order: construction
+    of the platform, which records its core imports, then the core major check on
+    that record'
+  why: The AcquirePlatformFromDir doc says a platform that builds is checked before
+    the platform is constructed, but the design order and the code (acquire.go:333-337)
+    construct the platform first and check its recorded CoreImports after.
+  where: opm/kernel/acquire.go:304
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
