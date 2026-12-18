@@ -1147,3 +1147,46 @@ entries:
       via: "inbox"
       message: "msg_01MA4TTEY7Z3AH8Y6QA1TWPXM6"
       key: "q-9a7a108b"
+  - id: "q29"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q25"
+    replaces: null
+    asked: "2026-12-18T16:12:31Z"
+    question: "When a platform's #registry cannot be walked, are its catalogs still checked?"
+    background: "When #registry cannot be walked as fields, the recorded core imports hold only the platform module, and Render lets every catalog through unchecked; nothing asks for it."
+    options:
+      a: "Fail closed: count every module of the load graph, as a failed build does"
+      b: "Keep: record only the platform module, and write that into the spec"
+    pros:
+      a: "No catalog passes unchecked"
+      b: "No code change"
+    cons:
+      a: "A test and a small code change"
+      b: "A malformed platform can render a catalog on another core major"
+    recommended: "a"
+    reason: "Matches the owner's fail-closed answers on the unknown kernel core and the unclear enable field"
+    stakes: "Whether a malformed platform can render a catalog on another core major"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "A guard-free red test and a code change in contracts.go"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: Matches the owner's fail-closed answers on the unknown kernel core and the unclear enable field"
+      by: "owner"
+      rule: null
+      at: "2026-12-18T17:01:55Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4YT562CR2X0TR5ZRGJZQFT"
+      key: "q-09fe7d98"

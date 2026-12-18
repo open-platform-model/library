@@ -54,6 +54,21 @@ Apart from the facts the platform recorded at construction (the core floor and t
 - **THEN** every render passes the core floor and produces the same objects, with no data race reported under the race detector
 
 
+### Requirement: The check reads the recorded floor and not the platform's Package
+The check of the platform's core floor SHALL read the recorded floor through `CoreFloor()`, and on a platform the constructor built it SHALL NOT read the platform's `Package`; a platform the constructor did not build decodes `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call (`platform-artifact`, "CoreFloor returns nil when the recorded floor is met and otherwise the typed PlatformCoreTooOldError").
+
+#### Scenario: A render reads no platform Package
+
+- **WHEN** a current-core platform is acquired, its `Package` is replaced with the zero `cue.Value`, and it is rendered with an acquired instance
+- **THEN** the core floor raises no error and the render produces the same objects as a render of the unchanged platform
+
+### Requirement: The check decodes Package once on a platform the constructor did not build
+A platform the constructor did not build SHALL decode `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call (`platform-artifact`, "A platform the constructor did not build decodes Package once, on its first CoreFloor or Contracts call").
+
+#### Scenario: A platform the constructor did not build decodes Package on its first call
+- **WHEN** the check of the core floor runs on a platform the constructor did not build
+- **THEN** that platform SHALL decode `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call
+
 ### Requirement: The kernel reads the core imports of a platform's modules from its load graph
 The kernel SHALL read, from the load graph of a loaded platform package, the module path of the platform module and, for each module of that graph, the core modules that the imports of its packages resolved to, each as the module path with its major (for example `opmodel.dev/core@v1`). The read SHALL work on a package that built and on a package whose build failed. It SHALL evaluate nothing and SHALL make no registry call.
 

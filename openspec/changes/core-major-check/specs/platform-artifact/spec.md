@@ -37,6 +37,14 @@ A `#registry` entry whose `enable` field cannot be read as `true` or `false` SHA
 - **WHEN** `NewPlatformFromValue` builds a platform from a loaded package, built without the shape gate of acquire, whose one `#registry` entry names a catalog on `opmodel.dev/core@v2` and has an `enable` field that is not concrete
 - **THEN** `CoreImports` gives exactly `opmodel.dev/core@v2` for that catalog module
 
+### Requirement: A registry that cannot be walked counts every module of the load graph
+When the `#registry` value of the platform cannot be walked as fields, `CoreImports` SHALL give every module of the load graph of `Package`, each with its core modules, as the failed-build check counts them, so that no catalog passes the core major check unchecked.
+
+#### Scenario: A registry that cannot be walked records every module
+
+- **WHEN** `NewPlatformFromValue` builds a platform from a loaded package, built without the shape gate of acquire, whose `#registry` value cannot be walked as fields and whose load graph holds a catalog module on `opmodel.dev/core@v2`
+- **THEN** `CoreImports` gives `ok` true and exactly `opmodel.dev/core@v2` for that catalog module
+
 ### Requirement: AcquirePlatformFromDir refuses a platform when the kernel's core release is unknown
 When the kernel cannot resolve its own core release, `AcquirePlatformFromDir` SHALL refuse a platform that builds with that error and return no platform.
 

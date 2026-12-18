@@ -97,7 +97,7 @@ use a release of the module that lists opmodel.dev/core@v2; its author adds opmo
 
 - Names: `(*platform.Platform).CoreImports() (module string, byModule map[string][]string, ok bool)`.
 - Recorded by `NewPlatformFromValue` with the core floor and the contract inventory, under the same `sync.Once`; a struct literal records them on its first `CoreImports`, `CoreFloor` or `Contracts` call.
-- `byModule` holds the platform module and the catalog module of each `#registry` entry whose `enable` does not read `false`, each with its sorted core modules. Each call returns a fresh map. `ok` is false when `Package` carries no load graph.
+- `byModule` holds the platform module and the catalog module of each `#registry` entry whose `enable` does not read `false`, each with its sorted core modules. When `#registry` cannot be walked as fields, `byModule` holds every module of the load graph. Each call returns a fresh map. `ok` is false when `Package` carries no load graph.
 - Hides: the load graph walk and the read of the enabled entries.
 
 ### Render with no core major explanation
@@ -180,7 +180,7 @@ Evidence: none
 
 ### S5: Render refuses a platform on another core major
 
-Delivers: single-build-render "A platform with a hand-set source on another core major is refused by Render", "A platform on the kernel's core major renders", "Render reads the core imports recorded at construction", "A kernel that cannot resolve its core release refuses the render", "A zero Kernel runs the check with the default core release"; platform-artifact "An entry whose enable field is unclear is recorded", "A kernel that cannot resolve its core release refuses the platform", "A constructed platform names its module and its enabled catalog", "A value with no load graph records none", "The record does not follow a later change to Package", "An error with no module names the platform and the kernel core", "A failed build on a kernel with an unknown core release keeps its build error"
+Delivers: single-build-render "A platform with a hand-set source on another core major is refused by Render", "A platform on the kernel's core major renders", "Render reads the core imports recorded at construction", "A kernel that cannot resolve its core release refuses the render", "A zero Kernel runs the check with the default core release"; platform-artifact "An entry whose enable field is unclear is recorded", "A kernel that cannot resolve its core release refuses the platform", "A constructed platform names its module and its enabled catalog", "A value with no load graph records none", "The record does not follow a later change to Package", "An error with no module names the platform and the kernel core", "A failed build on a kernel with an unknown core release keeps its build error", "A registry that cannot be walked records every module"
 Seam: Render core major refusal; Platform core imports
 May affect: opm/kernel/render_core_major_test.go, opm/kernel/render_test.go
 Depends on: S2

@@ -17,6 +17,14 @@ Every path other than `Metadata`, `Module` and `CatalogProvides` SHALL live in t
 - **AND** `Transformers`: `Catalog.Provides()` reads it on both of its paths, to refuse an unevaluated `#transformers`, and the deprecated provider-set fold, for a catalog built against a core older than `schema.ProvidesSince`, reads every transformer through it.
 - **AND** `RequiredResources`, `RequiredTraits` and `Fulfilment`: the deprecated fold reads them relative to a transformer and to its demand entries, not from an artifact root.
 
+### Requirement: The paths of the retired matcher, executor and context builder stay removed
+The paths the retired Go matcher, executor and context builder read (listed in scenario "Matcher and transformer paths are gone") and `ModuleMetadataPath` SHALL stay removed from `opm/schema`: the render glue reads the components, `#composedTransformers` and `#contracts` in CUE. Only `#registry` is read from Go again, by the internal `corepath.Registry`, when a platform records its core imports at construction. A path that no kernel code reads is removed, not retained for a possible consumer.
+
+#### Scenario: A path no kernel code reads is removed
+
+- **WHEN** no kernel code reads a path, by variable or relative to an inventory path
+- **THEN** A path that no kernel code reads, by variable or relative to an inventory path, is removed, not retained for a possible consumer.
+
 ### Requirement: The message of ModuleCoreMissingError names the facts and one action
 The message SHALL name the module, the package `opmodel.dev/core@v<major>` that its dependency list does not hold, and each core path that the list holds. It SHALL name one action that both the instance owner and the module author can follow: to use a release of the module that lists that package, which its author makes by adding that package, directly or through a catalog that is built on that major. It SHALL end with the message of the load failure.
 

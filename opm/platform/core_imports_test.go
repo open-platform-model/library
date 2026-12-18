@@ -154,6 +154,33 @@ func TestCoreImports_EntryWhoseEnableFieldIsUnclearIsRecorded(t *testing.T) {
 	assert.Equal(t, []string{coreImportsCoreTwo}, byModule[contractsCat], "the catalog of the unclear entry is recorded with exactly opmodel.dev/core@v2")
 }
 
+func TestCoreImports_RegistryThatCannotBeWalkedRecordsEveryModule(t *testing.T) {
+	// Scenario: A registry that cannot be walked records every module
+	// Fails when: a #registry value that cannot be walked as fields gives no entry, or an entry with other cores than exactly opmodel.dev/core@v2, for the catalog module of the load graph, so CoreImports records only the platform module and the catalog passes the core major check unchecked.
+	platDir, _ := writtenPlatform(t, "core-imports-unwalkable",
+		platformmodule.Entry{Path: contractsCat, Version: coreImportsCatOnCore2, Enable: true})
+	platFile := filepath.Join(platDir, "platform.cue")
+	data, err := os.ReadFile(platFile)
+	require.NoError(t, err)
+	// #registry becomes an unresolved disjunction of two structs that differ
+	// only in a hidden field: it still holds the entry, and the package still
+	// imports the catalog, but the value has no single struct to walk.
+	unwalkable := string(data) + "\n#registry: _unwalkable\n_unwalkable: {_a: 1} | {_b: 2}\n"
+	require.NoError(t, os.WriteFile(platFile, []byte(unwalkable), 0o644))
+	// The shape gate of acquire refuses a #registry it cannot walk, so the
+	// package is built under the platform spec without it.
+	spec := loader.PlatformSpec
+	spec.CompleteEntryMaps = nil
+	plat := constructedPlatform(t, platDir, spec)
+	_, fieldsErr := plat.Package.LookupPath(cue.ParsePath("#registry")).Fields()
+	require.Error(t, fieldsErr, "the #registry value cannot be walked as fields")
+
+	_, byModule, ok := plat.CoreImports()
+
+	require.True(t, ok, "a loaded package carries a load graph")
+	assert.Equal(t, []string{coreImportsCoreTwo}, byModule[contractsCat], "the catalog module of the load graph is recorded with exactly opmodel.dev/core@v2")
+}
+
 func TestCoreImports_ChangingTheReturnedMapLeavesTheRecord(t *testing.T) {
 	// Scenario: The record does not follow a later change to Package
 	// Fails when: CoreImports returns the recorded map or its lists themselves, so a caller who deletes or adds a key or changes a list of the returned map changes what the next call gives.
