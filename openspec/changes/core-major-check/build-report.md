@@ -239,3 +239,34 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 - Answer: past | 5c71551d3cfe4e640cb75c85902482ad384c082f | keep | scope openspec is not a package scope | 2026-12-18T17:07Z
 - Answer: past | fbfc36d9da99f18edcee2274dee638c6dfcefe24 | keep | no BREAKING CHANGE footer, the footer goes in the squash footer of the pull request | 2026-12-18T17:07Z
 - Answer: past | 671e70f8b4dc7757ac4683b84cf928d78d4b8da1 | keep | no BREAKING CHANGE footer, the footer goes in the squash footer of the pull request | 2026-12-18T17:07Z
+
+## Fix round
+
+Round 4, after verify pass 4 (full, a8c4a0a2..d92a6fcc). Three rounds had run, so the open findings went to the owner, who answered Fix it for each.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F81, F101 | opm/kernel/acquire_core_major.go:75, restated which modules count | docs | fixed |
+| F82, F102 | opm/platform/platform.go:27, the core imports of enabled catalogs only | docs | fixed |
+| F83, F103 | opm/internal/corepath/corepath.go:34, the record covers the enabled entries | docs | fixed |
+| F104 | GLOSSARY.md:128, every module counts only on a failed build | docs | fixed |
+| F105 | docs/site/diagnostics/core-major-mismatch.md:8, the same counting rule | docs | fixed |
+| F106 | no test with CoreImports as the first call on a struct literal | test-first | fixed |
+
+- The kernel and corepath docs now point to `Platform.CoreImports` for which modules count, so the contract has one home. The `Kernel.Render` godoc got the same fix. The glossary and the diagnostics page name the case of a hand-built platform whose `#registry` cannot be walked.
+- F106 is a guard test: the code already shares one once across the three calls. It failed under two breaks (a decode on each call, and a read that skips the once) and passed after each restore.
+
+### Commits
+
+- 135bdee6 test(platform): cover CoreImports as the first call on a struct literal (1 guard)
+- 360e9279 docs(platform): point the core major docs at the CoreImports contract
+
+Whole suite: exit 0 after the docs commit. Check command: task check:commit, exit 0 at the docs commit.
+
+### Leads
+
+F80 (D17) is new in pass 4; F24, F25, F26, F60 and F79 stay in the debt log.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules

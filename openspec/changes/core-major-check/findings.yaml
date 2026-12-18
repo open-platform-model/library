@@ -150,6 +150,58 @@ passes:
     removals confirmed; design order and interface sheet followed; openspec validate
     --strict passes; 0 critical, 0 warnings; suggestions only (live spec wording already
     recorded as F76, F77; enabledEntries fail-open as F75)
+- number: 4
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0
+  to: d92a6fcc97da31c439456de98d4686af3a59e5ed
+  at: '2026-12-18T17:07:14Z'
+  ran:
+  - smell
+  - unasked
+  - code_review
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - decisions
+  - docs
+  - verify_rules
+  - openspec
+  notes:
+  - fb68f365 (fail-closed walked flag in counted and enabledEntries) shows no new
+    smell or CWE; F24 already covers the split of the core major policy
+  - Every behaviour that the diff adds in acquire_core_major.go, acquire.go, render.go,
+    contracts.go (and loader, coregraph, corepath, errors, render_decode) is asked
+    by a requirement, scenario, task or the interface sheet of design.md
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - only the base-answered failure; race part run by hand and passes
+  - Code holds to every owner answer (q23-q29 included) and every agent choice; no
+    Changed in the build section exists.
+  - Earlier-round doc fixes still true; five docs miss the fail-closed count of fb68f365
+  - 'Working-tree openspec/verify.md (owner edit, no Checks list): Task Hygiene, no
+    delivery-operation task in tasks.md (Run task check lines are checks, not delivery);
+    Cleanliness, openspec-cleanup-change followed by hand as in F20, change-aware,
+    no sub-agent: 1 candidate, the leftover errs-list seam of decodeOutputs/executingTransforms
+    (opm/kernel/render_decode.go:208), already recorded as F79 and logged as D16,
+    not recorded again; CatalogCoreMismatchError, explainCoreMismatch, enabledTransformers,
+    notConcreteError, RegistryEntryVersion have no reader left outside the surface
+    tests that pin their absence; CoreImports, counted, enabledEntries and its walked
+    flag, coregraph.Imports/InstanceImports, loader.BuildError, the registrytest helpers
+    and the kernel test helpers of the removed render tests all have live readers.'
+  - '29/29 tasks; all ADDED/MODIFIED reqs implemented, the unwalkable-registry fallback
+    (fb68f365) matches its requirement and test; 6 removals confirmed; validate --strict
+    passes; 0 critical, 1 warning (F106: CoreImports-first decode scenarios untested);
+    Task Hygiene clean; Cleanliness by hand (openspec-cleanup-change unknown to the
+    Skill tool, as F20): 1 candidate, F79 already recorded; suggestion: Render godoc
+    still names only enabled entries for a hand-built platform'
 findings:
 - id: F1
   pass: 1
@@ -1342,3 +1394,385 @@ findings:
   route: null
   outcome: null
   debt: D16
+- id: F80
+  pass: 4
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: TestCoreImports_RegistryThatCannotBeWalkedRecordsEveryModule
+    repeats the body of TestCoreImports_EntryWhoseEnableFieldIsUnclearIsRecorded step
+    for step (read platform.cue, rewrite it, write it back, copy loader.PlatformSpec
+    with CompleteEntryMaps nil, constructedPlatform, a precondition lookup on Package,
+    CoreImports, one assert on byModule[contractsCat]), where a helper that takes
+    the rewrite would serve both.'
+  where: opm/platform/core_imports_test.go:160
+  introduced_by: b106c586
+  type: test
+  route: null
+  outcome: null
+  debt: D17
+- id: F81
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a runtime contract goes in the godoc of the function that owns it (Platform.CoreImports)'
+  why: 'The builtCoreMajor doc restates the contract of CoreImports as the platform
+    module and the catalog module of each enabled #registry entry, which fb68f365
+    made false: when #registry cannot be walked CoreImports gives every module of
+    the load graph, so this second home now disagrees with the owner godoc.'
+  where: opm/kernel/acquire_core_major.go:75
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F82
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a runtime contract goes in the godoc of the function that owns it (Platform.CoreImports)'
+  why: 'The Platform type doc defines the recorded core imports as the core modules
+    that the platform module and its enabled catalog modules import, which since fb68f365
+    disagrees with the CoreImports godoc for a #registry that cannot be walked (every
+    module of the load graph is recorded).'
+  where: opm/platform/platform.go:27
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F83
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a runtime contract goes in the godoc of the function that owns it (Platform.CoreImports)'
+  why: 'The corepath reader list says the recorded core imports cover the enabled
+    entries, which since fb68f365 disagrees with the CoreImports godoc: when #registry
+    cannot be walked the record holds every module of the load graph.'
+  where: opm/internal/corepath/corepath.go:34
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F84
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: 'build-report.md Answer: past records of fix rounds 1, 2 and 3'
+  why: The titles over 72 characters of 9a36b5a5 and bf8e8dd5, the openspec scope
+    of bbde6a87, 64f8faf2, 8a84927d, a2001282, 7ad8b060, bf8e8dd5, 5f05b58b, 387556c1,
+    ca31d62a and 5c71551d, and the missing BREAKING CHANGE footer of fbfc36d9 and
+    671e70f8 are kept by the past records of build-report.md.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F85
+  pass: 4
+  check: test
+  kind: answered
+  cites: 'Answer: base a8c4a0a2'
+  why: TestPrivateCacheDir_LinksSharedNamespace fails on main too; owner answered
+    base keep
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F86
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 9a36b5a5: title over 72 characters (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F87
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd5: title over 72 characters (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F88
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bbde6a87: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F89
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 64f8faf2: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F90
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 8a84927d: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F91
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit a2001282: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F92
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 7ad8b060: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F93
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd5: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F94
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 5f05b58b: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F95
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 387556c1: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F96
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit ca31d62a: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F97
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 5c71551d: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F98
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit fbfc36d9: no BREAKING CHANGE footer, the footer goes in the squash
+    footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F99
+  pass: 4
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 671e70f8: no BREAKING CHANGE footer, the footer goes in the squash
+    footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F100
+  pass: 4
+  check: decisions
+  kind: answered
+  cites: 'decision: What becomes of the old render explanation and its error type?
+    (owner: released as a breaking change with a note)'
+  why: The removal of CatalogCoreMismatchError ships as a breaking change, but fbfc36d9
+    and 671e70f8 carry no BREAKING CHANGE footer; the owner kept this, and the footer
+    goes in the squash footer of the pull request at Ship (repo.rules.release.breaking_footer).
+  where: null
+  introduced_by: fbfc36d9
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F101
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'fb68f365 opm/platform/contracts.go: counted keeps every module of the load
+    graph when enabledEntries reports walked false; platform-artifact ''A registry
+    that cannot be walked counts every module of the load graph'''
+  why: 'The godoc of builtCoreMajor says CoreImports holds the platform module and
+    the catalog module of each enabled #registry entry, but since fb68f365 it holds
+    every module of the load graph when #registry cannot be walked, so this sentence
+    is false for a hand-built platform that Render checks.'
+  where: opm/kernel/acquire_core_major.go:77
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F102
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'fb68f365 opm/platform/contracts.go: counted and enabledEntries fail closed
+    to every module of the load graph; platform-artifact ''A registry that cannot
+    be walked counts every module of the load graph'''
+  why: 'The Platform type doc defines the recorded core imports as the core modules
+    that the platform module and its enabled catalog modules import, which is false
+    when #registry cannot be walked and CoreImports records every module of the load
+    graph.'
+  where: opm/platform/platform.go:28
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F103
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'fb68f365 opm/platform/contracts.go: enabledEntries returns walked false
+    and counted keeps every module; platform-artifact ''A registry that cannot be
+    walked counts every module of the load graph'''
+  why: 'The corepath package doc says the record of the core imports covers the enabled
+    entries, but when #registry cannot be walked the record covers every module of
+    the load graph.'
+  where: opm/internal/corepath/corepath.go:34
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F104
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'fb68f365 opm/platform/contracts.go: CoreImports gives every module of the
+    load graph when #registry cannot be walked; decisions.md ''When a platform''s
+    #registry cannot be walked, are its catalogs still checked? Fail closed'''
+  why: 'The glossary term Core major mismatch says the platform module and enabled
+    catalogs count and that every load-graph module counts only when the platform
+    does not build; Render on a hand-built platform whose #registry cannot be walked
+    now counts every module, a disabled catalog included.'
+  where: GLOSSARY.md:128
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F105
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'fb68f365 opm/platform/contracts.go: CoreImports fails closed to every module
+    of the load graph (reachable only through Render, since the acquire shape gate
+    refuses an unwalkable #registry in opm/internal/loader/shape.go requireCompleteEntries)'
+  why: 'The page comment says Render returns the same error as acquire, which counts
+    the platform module and enabled catalogs, with every load-graph module only for
+    a failed build; it does not say that Render counts every module when a hand-built
+    platform''s #registry cannot be walked.'
+  where: docs/site/diagnostics/core-major-mismatch.md:7
+  introduced_by: fb68f365
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F106
+  pass: 4
+  check: openspec
+  kind: finding
+  cites: 'platform-artifact delta, Requirement: A Platform the constructor did not
+    build decodes the same facts from its Package once, Scenario: A struct-literal
+    platform decodes its facts once; single-build-render delta, Scenario: A platform
+    the constructor did not build decodes Package on its first call'
+  why: 'Scenario not covered: the MODIFIED scenarios ''A struct-literal platform decodes
+    its facts once'' and ''A platform the constructor did not build decodes Package
+    on its first call'' now name CoreImports() as a first decoding call, but no test
+    gives a Platform the constructor did not build CoreImports() as its first call
+    and checks that it decodes Package once (TestContracts_StructLiteralMatchesConstructed
+    starts with Contracts(), and the struct-literal Render test reaches CoreImports
+    only after CoreFloor).'
+  where: openspec/changes/core-major-check/specs/platform-artifact/spec.md:162
+  introduced_by: 6b0c7d4a
+  type: test
+  route: test-first
+  outcome: fixed
+  debt: null
