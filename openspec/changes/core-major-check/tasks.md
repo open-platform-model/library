@@ -2,14 +2,14 @@
 
 ## 1. A failed platform build names both core majors
 
-- [ ] 1.1 `opm/errors`: add tests for `CoreMajorMismatchError` that cover "The cause is reachable through the error", "The message names the facts and the action", "Two modules on another core major are both named" and "The message ends with the cause"
-- [ ] 1.2 `opm/errors`: add `CoreMajorMismatchError` and `CoreMajorModule`, with doc comments, `Error` and `Unwrap` on the pointer receiver
-- [ ] 1.3 `opm/internal/coregraph`: add a test that covers "A platform package that does not build", and let the read take a loaded `*build.Instance` as well as a built value
-- [ ] 1.4 `opm/internal/loader`: return an internal typed build error that holds the loaded instance, with the error text unchanged for every caller
-- [ ] 1.5 `opm/internal/registrytest`: serve a catalog copy on another core major that adds a field the platform's `#Catalog` does not allow
-- [ ] 1.6 `opm/kernel`: add acquire tests that cover "A failed build on a catalog of another core major names both majors", "A failed build on one core major keeps its error" and "A module entry names the pin of the platform"
-- [ ] 1.7 `opm/kernel`: in `AcquirePlatformFromDir`, on a failed build read the load graph and the pins of the platform module, resolve the kernel's core major as synthesis does, and return `CoreMajorMismatchError` with the build error as its cause when a module is on another major
-- [ ] 1.8 Run `task check:fast` and `task lint`
+- [x] 1.1 `opm/errors`: add tests for `CoreMajorMismatchError` that cover "The cause is reachable through the error", "The message names the facts and the action", "Two modules on another core major are both named" and "The message ends with the cause"
+- [x] 1.2 `opm/errors`: add `CoreMajorMismatchError` and `CoreMajorModule`, with doc comments, `Error` and `Unwrap` on the pointer receiver
+- [x] 1.3 `opm/internal/coregraph`: add a test that covers "A platform package that does not build", and let the read take a loaded `*build.Instance` as well as a built value
+- [x] 1.4 `opm/internal/loader`: return an internal typed build error that holds the loaded instance, with the error text unchanged for every caller
+- [x] 1.5 `opm/internal/registrytest`: serve a catalog copy on another core major that adds a field the platform's `#Catalog` does not allow
+- [x] 1.6 `opm/kernel`: add acquire tests that cover "A failed build on a catalog of another core major names both majors", "A failed build on one core major keeps its error" and "A module entry names the pin of the platform"
+- [x] 1.7 `opm/kernel`: in `AcquirePlatformFromDir`, on a failed build read the load graph and the pins of the platform module, resolve the kernel's core major as synthesis does, and return `CoreMajorMismatchError` with the build error as its cause when a module is on another major
+- [x] 1.8 Run `task check:fast` and `task lint`
 
 ## 2. A platform that builds on another core major is refused
 

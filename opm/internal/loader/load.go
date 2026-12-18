@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/mod/modconfig"
 
@@ -52,6 +53,36 @@ func CheckDir(dir string, spec ArtifactSpec) error {
 	return nil
 }
 
+// BuildError is the error [LoadDir] returns when the loaded package does not
+// build. Its text is `building <label> package from <package dir>: <CUE
+// error>`, and Unwrap returns the CUE error, so errors.Is, errors.As and a
+// match on the text see the CUE error as they would through fmt.Errorf with
+// %w. It also holds the loaded instance, whose load graph a caller can read
+// after the failed build.
+type BuildError struct {
+	// Label is the label of the artifact spec, for example "platform".
+	Label string
+
+	// PkgDir is the directory of the package that did not build.
+	PkgDir string
+
+	// Instance is the loaded package instance whose build failed.
+	Instance *build.Instance
+
+	// Err is the CUE build error.
+	Err error
+}
+
+// Error returns `building <Label> package from <PkgDir>: <Err>`.
+func (e *BuildError) Error() string {
+	return fmt.Sprintf("building %s package from %s: %v", e.Label, e.PkgDir, e.Err)
+}
+
+// Unwrap returns the CUE build error.
+func (e *BuildError) Unwrap() error {
+	return e.Err
+}
+
 // LoadDir is the kernel's one evaluate-and-shape-gate step. It builds exactly
 // one CUE package — the package at src.Pkg under the module root src.Root —
 // in cueCtx and runs the artifact shape gate described by spec over the
@@ -69,6 +100,9 @@ func CheckDir(dir string, spec ArtifactSpec) error {
 //     under a synthetic root and builds it here, for every kind), a module or
 //     catalog acquired from a directory, a values-layered instance package and
 //     a synthesized instance package are all built.
+//
+// A package that loads but does not build gives a [*BuildError], which holds
+// the loaded instance beside the CUE error.
 //
 // opts carries the load settings ([Options]): its Registry, when set, is
 // the load's load.Config.Registry. A nil src, or one with no Root,
@@ -126,7 +160,7 @@ func LoadDir(cueCtx *cue.Context, src *opmmodule.Source, opts Options, spec Arti
 
 	val := cueCtx.BuildInstance(instances[0])
 	if err := val.Err(); err != nil {
-		return cue.Value{}, fmt.Errorf("building %s package from %s: %w", spec.Label, pkgDir, err)
+		return cue.Value{}, &BuildError{Label: spec.Label, PkgDir: pkgDir, Instance: instances[0], Err: err}
 	}
 
 	if err := gate(val, spec); err != nil {

@@ -1,8 +1,10 @@
-// Package coregraph reads the core modules of a built package value from the
-// load graph the value carries.
+// Package coregraph reads the core modules of a package from its load graph:
+// the graph a built package value carries, or the graph of a loaded package
+// instance, also one whose build failed.
 //
 // It evaluates nothing and loads nothing: the graph is the one the loader
-// already built, reached through [cue.Value.BuildInstance]. The read takes the
+// already built, reached through [cue.Value.BuildInstance] or given as the
+// loaded [build.Instance]. The read takes the
 // module that each import resolved to and parses no import string, so every
 // spelling of a core import gives the same answer.
 package coregraph
@@ -30,17 +32,6 @@ func isCore(module string) bool {
 // [Imports] reads it from a built value, also when the build of the instance
 // failed. ok is false when bi carries no load graph.
 func InstanceImports(bi *build.Instance) (root string, byModule map[string][]string, ok bool) {
-	panic("not implemented")
-}
-
-// Imports reads the load graph that a built package value carries. root is
-// the module path of the package's own module. byModule maps each module of
-// the graph that imports a package of opmodel.dev/core to the sorted core
-// modules it imports ("opmodel.dev/core@v1"), each as the loader resolved it,
-// whatever way the import is spelled. ok is false when v carries no load
-// graph.
-func Imports(v cue.Value) (root string, byModule map[string][]string, ok bool) {
-	bi := v.BuildInstance()
 	// A value compiled from a string has an instance with no module and no
 	// imports: it records no load graph, so it has no answer.
 	if bi == nil || bi.Module == "" {
@@ -77,4 +68,14 @@ func Imports(v cue.Value) (root string, byModule map[string][]string, ok bool) {
 		byModule[mod] = sorted
 	}
 	return bi.Module, byModule, true
+}
+
+// Imports reads the load graph that a built package value carries. root is
+// the module path of the package's own module. byModule maps each module of
+// the graph that imports a package of opmodel.dev/core to the sorted core
+// modules it imports ("opmodel.dev/core@v1"), each as the loader resolved it,
+// whatever way the import is spelled. ok is false when v carries no load
+// graph.
+func Imports(v cue.Value) (root string, byModule map[string][]string, ok bool) {
+	return InstanceImports(v.BuildInstance())
 }
