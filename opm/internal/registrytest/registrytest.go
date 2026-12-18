@@ -274,6 +274,38 @@ func NewRegistryFromDirWithCoreTwoCopy(t *testing.T, dir, prefix string, from, t
 	return serveTree(t, mapfs, prefix)
 }
 
+// MisfitField is the field that [MisfitCatalogTree] adds to a catalog. No
+// core #Catalog declares it.
+const MisfitField = "misfit"
+
+// MisfitCatalogTree copies the committed fixture tree under dir into a folder
+// of the test, adds [MisfitField] to the package file catalog.cue of the
+// catalog at the coordinate at, and returns the folder. The field is declared
+// beside the catalog's embedded #Catalog, so the catalog builds on its own,
+// but the #Catalog of a platform's #registry entry refuses it: a platform that
+// registers the catalog does not build. Serve the folder with
+// [NewRegistryFromDir], or with [NewRegistryFromDirWithCoreTwoCopy] to serve
+// the misfit catalog's copy on core 2. It fails the test when the tree holds
+// no catalog.cue at the coordinate.
+func MisfitCatalogTree(t *testing.T, dir string, at Coordinate) string {
+	t.Helper()
+	mapfs := readTree(t, dir)
+	name := coordinateDir(at) + "/catalog.cue"
+	file, ok := mapfs[name]
+	require.True(t, ok, "no catalog.cue at %s in %s", coordinateDir(at), dir)
+	data := append([]byte(nil), file.Data...)
+	data = fmt.Appendf(data, "\n// A field that no core #Catalog declares.\n%s: true\n", MisfitField)
+	mapfs[name] = &fstest.MapFile{Data: data}
+
+	out := t.TempDir()
+	for rel, f := range mapfs {
+		p := filepath.Join(out, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, f.Data, 0o644))
+	}
+	return out
+}
+
 // coordinateDir returns the directory name modregistrytest expects for a
 // served coordinate: "<path with / → _>_v<X.Y.Z>".
 func coordinateDir(c Coordinate) string {

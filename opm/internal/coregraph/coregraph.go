@@ -26,6 +26,13 @@ func isCore(module string) bool {
 	return found && major != "" && path == corePath
 }
 
+// InstanceImports reads the load graph of a loaded package instance, as
+// [Imports] reads it from a built value, also when the build of the instance
+// failed. ok is false when bi carries no load graph.
+func InstanceImports(bi *build.Instance) (root string, byModule map[string][]string, ok bool) {
+	panic("not implemented")
+}
+
 // Imports reads the load graph that a built package value carries. root is
 // the module path of the package's own module. byModule maps each module of
 // the graph that imports a package of opmodel.dev/core to the sorted core
