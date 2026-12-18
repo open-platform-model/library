@@ -3,9 +3,9 @@
     "outcome": "reviewed",
     "source": "autonomy",
     "criteria": [],
-    "reason": "At autonomy run the plan gate shows the plan. The change is breaking and rests on program design choices of the agent.",
+    "reason": "At autonomy run the plan gate shows the plan. The refine adds the core major check at the start of Render, by the owner's answer after the build.",
     "result": "approve",
     "comments": [],
-    "datetime": "2026-12-18T10:53:59Z"
+    "datetime": "2026-12-18T12:23:54Z"
   }
 }
