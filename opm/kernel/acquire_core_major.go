@@ -57,7 +57,7 @@ func (k *Kernel) failedBuildCoreMajor(src *module.Source, err error) error {
 	if cErr != nil {
 		return err
 	}
-	mods := offCoreModules(byModule, nil, kernelCore, platformPins(src))
+	mods := offCoreModules(byModule, kernelCore, platformPins(src))
 	if len(mods) == 0 {
 		return err
 	}
@@ -90,7 +90,7 @@ func (k *Kernel) builtCoreMajor(src *module.Source, plat *platform.Platform) err
 	if err != nil {
 		return fmt.Errorf("resolving the core major of the kernel: %w", err)
 	}
-	mods := offCoreModules(byModule, nil, kernelCore, platformPins(src))
+	mods := offCoreModules(byModule, kernelCore, platformPins(src))
 	if len(mods) == 0 {
 		return nil
 	}
@@ -103,13 +103,10 @@ func (k *Kernel) builtCoreMajor(src *module.Source, plat *platform.Platform) err
 
 // offCoreModules lists each module of byModule that imports a core module
 // other than kernelCore, sorted by module path, with the version that pins
-// gives it. When counts is not nil, only a module that counts holds is read.
-func offCoreModules(byModule map[string][]string, counts map[string]bool, kernelCore string, pins map[string]string) []oerrors.CoreMajorModule {
+// gives it.
+func offCoreModules(byModule map[string][]string, kernelCore string, pins map[string]string) []oerrors.CoreMajorModule {
 	var mods []oerrors.CoreMajorModule
 	for mod, cores := range byModule {
-		if counts != nil && !counts[mod] {
-			continue
-		}
 		if !slices.ContainsFunc(cores, func(c string) bool { return c != kernelCore }) {
 			continue
 		}
