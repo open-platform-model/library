@@ -5,7 +5,7 @@ type: how-to
 weight: 26
 ---
 
-<!-- Diagnostics entry for the kernel's *CoreMajorMismatchError, returned by Kernel.AcquirePlatformFromDir with no platform when the platform module, or the catalog module of an enabled #registry entry, imports an opmodel.dev/core major other than the kernel's, lower or higher. A core major is a breaking change, so the kernel refuses the platform when it is loaded, before any render. When the platform package does not build, every module of its load graph counts and the error holds the build error as its cause. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go -->
+<!-- Diagnostics entry for the kernel's *CoreMajorMismatchError, returned by Kernel.AcquirePlatformFromDir with no platform when the platform module, or the catalog module of an enabled #registry entry, imports an opmodel.dev/core major other than the kernel's, lower or higher. A core major is a breaking change, so the kernel refuses the platform when it is loaded, before any render. Kernel.Render returns the same error before staging for a platform built by hand with its Source set. When the platform package does not build, every module of its load graph counts and the error holds the build error as its cause. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go -->
 
 ## The message
 
@@ -25,7 +25,7 @@ render refused before staging: catalog module <catalog-path>@v<major> <version> 
 
 ## What it means
 
-<!-- Two sentences at most. The kernel is built on one core major, the major of its schema release, and a module of the platform imports core at another major. A core major is a breaking change of the core schema, so the kernel refuses the platform when it is loaded, and no render runs with it. Check against: library/opm/kernel/acquire_core_major.go, library/opm/kernel/doc.go -->
+<!-- Two sentences at most. The kernel is built on one core major, the major of its schema release, and a module of the platform imports core at another major. A core major is a breaking change of the core schema, so the kernel refuses the platform when it is loaded, or before staging when a platform built by hand comes to Render, and no render runs with it. Check against: library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go, library/opm/kernel/doc.go -->
 
 ## Causes and fixes
 

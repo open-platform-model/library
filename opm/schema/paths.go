@@ -8,7 +8,8 @@ import "cuelang.org/go/cue"
 // through an accessor: Instance.Components, Instance.Values,
 // Instance.ConfigSchema, Module.ConfigSchema, Module.DebugValues,
 // Platform.Contracts and Catalog.Provides; only the #registry paths have no
-// accessor, and only Kernel.AcquirePlatformFromDir reads them. Each path's
+// accessor, and only the core major check of Kernel.AcquirePlatformFromDir
+// and Kernel.Render reads them. Each path's
 // readers are:
 //
 //   - Metadata: metadata decoding of every artifact kind (including the

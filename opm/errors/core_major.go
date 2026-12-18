@@ -5,9 +5,10 @@ import (
 	"strings"
 )
 
-// CoreMajorMismatchError reports that Kernel.AcquirePlatformFromDir refused a
-// platform because a module of it is built on another core major than the
-// kernel. A core major is a breaking change of the core schema.
+// CoreMajorMismatchError reports that Kernel.AcquirePlatformFromDir, or
+// Kernel.Render before staging, refused a platform because a module of it is
+// built on another core major than the kernel. A core major is a breaking
+// change of the core schema.
 type CoreMajorMismatchError struct {
 	// Platform is the module path of the platform module, for example
 	// "opmodel.dev/platforms/p@v0".
