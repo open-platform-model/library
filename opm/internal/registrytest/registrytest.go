@@ -14,8 +14,9 @@
 // its current bytes and two test processes never read or write the same
 // fixture directory; the opmodel.dev tier of that cache is the shared
 // workspace cache, so opmodel.dev/core@v1 stays warm across tests and
-// processes. The one exception is [NewRegistryWithCore], which serves a
-// stand-in opmodel.dev/core and therefore uses a cache that shares nothing
+// processes. The two exceptions are [NewRegistryWithCore] and
+// [NewRegistryFromDirWithCoreZeroCopy], which serve a stand-in
+// opmodel.dev/core and therefore use a cache that shares nothing
 // ([schematest.IsolatedCacheDir]). Nothing here deletes from the shared
 // cache: CUE's module cache assumes an extracted directory is immutable while
 // any process can read it.
@@ -27,6 +28,7 @@
 package registrytest
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -35,7 +37,9 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"cuelang.org/go/mod/modconfig"
 	"cuelang.org/go/mod/modregistrytest"
+	"cuelang.org/go/mod/module"
 	"github.com/stretchr/testify/require"
 
 	"github.com/open-platform-model/library/opm/internal/modversion"
@@ -220,10 +224,21 @@ func NewRegistryFromDir(t *testing.T, dir, prefix string) string {
 	return serveTree(t, readTree(t, dir), prefix)
 }
 
-// coreTwoRelease is the opmodel.dev/core@v2 release the core 2 copy of a
-// served catalog pins. It is the one place a core 2 release is spelled in
-// this package.
-const coreTwoRelease = "v2.0.0-beta.4"
+// CoreTwoRelease is the opmodel.dev/core@v2 release the core 2 copy of a
+// served catalog pins, and the release a test pins when it writes a module
+// on core 2 beside the served tree. It is the one place a core 2 release is
+// spelled in this package.
+const CoreTwoRelease = "v2.0.0-beta.4"
+
+// CoreZeroRelease is the release of the stand-in opmodel.dev/core@v0 that
+// [NewRegistryFromDirWithCoreZeroCopy] serves. No release of core 0 on the
+// public registry can build on a platform on core 1: its #Catalog refuses a
+// module path with a major, which the #registry key of core 1 requires. The
+// stand-in carries the files of the kernel's own core release under the
+// module path of major 0, so it is a lower major whose shapes agree with core
+// 1, as the shapes of core 2 do. It is the one place a core 0 release is
+// spelled in this package.
+const CoreZeroRelease = "v0.99.0"
 
 // Coordinate names one served catalog build: its module path without the
 // @major suffix and its bare SemVer.
@@ -235,22 +250,102 @@ type Coordinate struct {
 // NewRegistryFromDirWithCoreTwoCopy serves the tree under dir as
 // [NewRegistryFromDir] does and, beside it, a copy of the committed catalog
 // from at the coordinate to, with its core import, core pin and catalog
-// version moved to core 2. The copy may sit at the same path as the catalog
-// under a new version, or at a new path. It fails the test when the catalog
-// at from is not in the tree or does not hold the strings the copy moves.
+// version moved to core 2 ([CoreTwoRelease]). The copy may sit at the same
+// path as the catalog under a new version, or at a new path. It fails the
+// test when the catalog at from is not in the tree or does not hold the
+// strings the copy moves.
 func NewRegistryFromDirWithCoreTwoCopy(t *testing.T, dir, prefix string, from, to Coordinate) string {
 	t.Helper()
 	require.NotEmpty(t, prefix, "a module path prefix routes the fixture tree to the in-process host")
 
 	mapfs := readTree(t, dir)
+	addCoreCopy(t, mapfs, dir, CoreTwoRelease, from, to)
+	return serveTree(t, mapfs, prefix)
+}
+
+// NewRegistryFromDirWithCoreZeroCopy serves the tree under dir as
+// [NewRegistryFromDir] does and, beside it, a copy of the committed catalog
+// from at the coordinate to, with its core import, core pin and catalog
+// version moved to the stand-in core 0 ([CoreZeroRelease]). The same
+// in-process host serves the stand-in and the kernel's own core release
+// ([DefaultCoreVersion], read from the public registry), and the mapping
+// routes opmodel.dev/core to it. CUE_CACHE_DIR is an
+// [schematest.IsolatedCacheDir], so the stand-in never reaches the shared
+// workspace cache. It fails the test when the catalog at from is not in the
+// tree or does not hold the strings the copy moves.
+func NewRegistryFromDirWithCoreZeroCopy(t *testing.T, dir, prefix string, from, to Coordinate) string {
+	t.Helper()
+	require.NotEmpty(t, prefix, "a module path prefix routes the fixture tree to the in-process host")
+
+	mapfs := readTree(t, dir)
+	addCoreCopy(t, mapfs, dir, CoreZeroRelease, from, to)
+
+	kernelDir := strings.ReplaceAll(modversion.CoreModule, "/", "_") + "_" + DefaultCoreVersion
+	zeroDir := strings.ReplaceAll(modversion.CoreModule, "/", "_") + "_" + CoreZeroRelease
+	for rel, data := range kernelCoreFiles(t) {
+		mapfs[kernelDir+"/"+rel] = &fstest.MapFile{Data: data}
+		moved := strings.ReplaceAll(string(data), coreDep(DefaultCoreVersion), coreDep(CoreZeroRelease))
+		mapfs[zeroDir+"/"+rel] = &fstest.MapFile{Data: []byte(moved)}
+	}
+	require.Contains(t, string(mapfs[zeroDir+"/cue.mod/module.cue"].Data), coreDep(CoreZeroRelease),
+		"the stand-in core declares the module path of major 0")
+
+	reg, err := modregistrytest.New(mapfs, "")
+	require.NoError(t, err, "stand up in-memory registry")
+	t.Cleanup(reg.Close)
+	registry := modversion.CoreModule + "=" + reg.Host() + "+insecure," +
+		prefix + "=" + reg.Host() + "+insecure," + schema.PublicRegistry
+	t.Setenv("CUE_REGISTRY", registry)
+	t.Setenv("CUE_CACHE_DIR", schematest.IsolatedCacheDir(t))
+	return registry
+}
+
+// kernelCoreFiles reads the files of the kernel's own core release
+// ([DefaultCoreVersion]) from the public registry, through the shared
+// workspace cache, keyed by slash path relative to the module root.
+func kernelCoreFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+	t.Setenv("CUE_CACHE_DIR", schematest.PrivateCacheDir(t))
+	reg, err := modconfig.NewRegistry(&modconfig.Config{CUERegistry: schema.PublicRegistry})
+	require.NoError(t, err, "a client of the public registry")
+	mv, err := module.NewVersion(coreDep(DefaultCoreVersion), DefaultCoreVersion)
+	require.NoError(t, err)
+	loc, err := reg.Fetch(context.Background(), mv)
+	require.NoError(t, err, "fetching %s", mv)
+
+	files := map[string][]byte{}
+	err = fs.WalkDir(loc.FS, loc.Dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() {
+			return walkErr
+		}
+		data, err := fs.ReadFile(loc.FS, p)
+		if err != nil {
+			return err
+		}
+		rel := strings.TrimPrefix(strings.TrimPrefix(p, loc.Dir), "/")
+		files[rel] = data
+		return nil
+	})
+	require.NoError(t, err, "reading %s", mv)
+	require.Contains(t, files, "cue.mod/module.cue", "the core release %s has a module file", mv)
+	return files
+}
+
+// addCoreCopy adds to mapfs, the tree read from dir, a copy of the catalog
+// at from at the coordinate to, with its core import, core pin and catalog
+// version moved to the core release coreRelease. It fails the test when the
+// catalog at from is not in the tree or does not hold the strings the copy
+// moves.
+func addCoreCopy(t *testing.T, mapfs fstest.MapFS, dir, coreRelease string, from, to Coordinate) {
+	t.Helper()
 	fromDir := coordinateDir(from)
 	toDir := coordinateDir(to)
 	fromQualified := from.Path + "@" + modversion.Major(from.Version)
 	toQualified := to.Path + "@" + modversion.Major(to.Version)
 
 	moves := []struct{ old, new string }{
-		{coreDep(DefaultCoreVersion), "opmodel.dev/core@v2"},
-		{fmt.Sprintf("%q", DefaultCoreVersion), fmt.Sprintf("%q", coreTwoRelease)},
+		{coreDep(DefaultCoreVersion), coreDep(coreRelease)},
+		{fmt.Sprintf("%q", DefaultCoreVersion), fmt.Sprintf("%q", coreRelease)},
 		{fromQualified, toQualified},
 		{fmt.Sprintf("%q", from.Version), fmt.Sprintf("%q", to.Version)},
 	}
@@ -268,10 +363,8 @@ func NewRegistryFromDirWithCoreTwoCopy(t *testing.T, dir, prefix string, from, t
 		copied++
 	}
 	require.NotZero(t, copied, "no catalog at %s in %s", fromDir, dir)
-	require.Contains(t, string(mapfs[toDir+"/cue.mod/module.cue"].Data), coreTwoRelease,
-		"the copy of %s pins core 2", fromDir)
-
-	return serveTree(t, mapfs, prefix)
+	require.Contains(t, string(mapfs[toDir+"/cue.mod/module.cue"].Data), coreRelease,
+		"the copy of %s pins core %s", fromDir, coreRelease)
 }
 
 // MisfitField is the field that [MisfitCatalogTree] adds to a catalog. No
