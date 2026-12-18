@@ -54,7 +54,7 @@ func exportedDecls(t *testing.T, dir string) (types map[string]*ast.TypeSpec, va
 			}
 		}
 	}
-	require.NotEmpty(t, types, "found no exported type in %s; the scan is broken", dir)
+	require.Positive(t, len(types)+len(vars)+len(consts), "found no exported declaration in %s; the scan is broken", dir)
 	return types, vars, consts
 }
 
@@ -105,4 +105,30 @@ func TestSurface_SchemaExportsOnlyConsumerPaths(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"ProvidedBySince", "ProvidesSince"}, since,
 		"a core-release constant is exported only when code outside the library's tests reads it")
+}
+
+// opm/internal/corepath holds exactly the paths that have a reader: a path
+// that no kernel code reads is removed, not kept for a possible consumer.
+func TestSurface_CorepathHoldsOnlyReadPaths(t *testing.T) {
+	// Scenario: The internal paths and their readers
+	// Fails when: opm/internal/corepath declares a path that the scenario
+	// lists no reader for (RegistryEntryVersion, which only the retired
+	// render explanation read), or drops one that it lists.
+	_, vars, _ := exportedDecls(t, filepath.Join("..", "internal", "corepath"))
+	assert.ElementsMatch(t, []string{
+		"Components",
+		"Values",
+		"Config",
+		"DebugValues",
+		"Contracts",
+		"ContractsProvidedBy",
+		"ContractsCollisions",
+		"ContractsCollidingEntries",
+		"Registry",
+		"RegistryEnable",
+		"Transformers",
+		"RequiredResources",
+		"RequiredTraits",
+		"Fulfilment",
+	}, vars, "opm/internal/corepath holds exactly the paths with a listed reader")
 }
