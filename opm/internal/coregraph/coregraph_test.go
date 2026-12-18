@@ -15,9 +15,10 @@ import (
 
 	"github.com/open-platform-model/library/opm/helper/platformmodule"
 	"github.com/open-platform-model/library/opm/internal/coregraph"
+	"github.com/open-platform-model/library/opm/internal/loader"
 	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/internal/schematest"
-	"github.com/open-platform-model/library/opm/kernel"
+	"github.com/open-platform-model/library/opm/module"
 )
 
 const (
@@ -33,8 +34,10 @@ const (
 // platformPackage writes a platform module that registers the fixture
 // catalog at version, with the kernel's own generator and closure, into a
 // folder of the test, and returns the package value the kernel's loader
-// builds from it. The in-process registry serves the committed fixture tree
-// and a copy of its catalog on core 2 under catOnCore2.
+// builds from it, shape gate included. The in-process registry serves the
+// committed fixture tree and a copy of its catalog on core 2 under
+// catOnCore2. The read is checked on the loaded value, before the core major
+// refusal of Kernel.AcquirePlatformFromDir, which refuses that copy.
 func platformPackage(t *testing.T, name, version string) (value cue.Value, modulePath string) {
 	t.Helper()
 	dir := filepath.Join(schematest.LibraryRoot(t), "testdata", "render", "registry")
@@ -57,9 +60,9 @@ func platformPackage(t *testing.T, name, version string) (value cue.Value, modul
 	platDir := filepath.Join(t.TempDir(), "platform")
 	require.NoError(t, files.WriteTo(platDir))
 
-	plat, err := kernel.New(kernel.WithRegistry(mapping)).AcquirePlatformFromDir(ctx, platDir)
+	value, err = loader.LoadDir(cuecontext.New(), &module.Source{Root: platDir}, loader.Options{}, loader.PlatformSpec)
 	require.NoError(t, err, "the kernel's loader builds the platform package")
-	return plat.Package, modulePath
+	return value, modulePath
 }
 
 // failer is the part of testing.TB that requireLoadGraph uses, so the message
@@ -78,7 +81,8 @@ var (
 // answer, a module path with no major, or a resolved core module path in
 // another form than opmodel.dev/core@vN. Its message names cueRelease, the
 // cuelang.org/go release the caller read with [schematest.CueRelease], and the
-// error of Kernel.Render that depends on the read.
+// core major refusal of Kernel.AcquirePlatformFromDir that depends on the
+// read.
 func requireLoadGraph(tb failer, cueRelease, root string, byModule map[string][]string, ok bool) {
 	tb.Helper()
 	problem := ""
@@ -98,7 +102,7 @@ func requireLoadGraph(tb failer, cueRelease, root string, byModule map[string][]
 	}
 	if problem != "" {
 		tb.Fatalf("cuelang.org/go %s changed the load graph: %s.\n"+
-			"The core major mismatch error of Kernel.Render depends on this read; weigh that error again before adopting this CUE release.",
+			"The core major refusal of Kernel.AcquirePlatformFromDir depends on this read; weigh that refusal again before adopting this CUE release.",
 			cueRelease, problem)
 	}
 }
@@ -150,13 +154,14 @@ func TestImports_ValueWithNoLoadGraphHasNoAnswer(t *testing.T) {
 	assert.Empty(t, byModule)
 }
 
-// TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError pins the
-// scenario "A CUE release that changes the load graph is noticed": the check
-// that the two tests above run fails when a loaded package gives no load
-// graph, or a resolved core module path in another form, and its message names the running
-// cuelang.org/go version and the error of Kernel.Render that depends on the
-// read.
-func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.T) {
+// TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheAcquireRefusal checks
+// the check that the two tests above run: it fails when a loaded package
+// gives no load graph, or a resolved core module path in another form, and
+// its message names the running cuelang.org/go version and the core major
+// refusal of Kernel.AcquirePlatformFromDir that depends on the read.
+func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheAcquireRefusal(t *testing.T) {
+	// Scenario: A CUE release that changes the load graph is noticed
+	// Fails when: the check passes on a load graph that is missing or in another form, or its message does not name the cuelang.org/go version of go.mod and the core major refusal of Kernel.AcquirePlatformFromDir.
 	release := schematest.CueRelease(t)
 	// An independent read of the go.mod require line: a plain scan of the text.
 	gomod, err := os.ReadFile(filepath.Join(schematest.LibraryRoot(t), "go.mod"))
@@ -182,7 +187,7 @@ func TestRequireLoadGraph_MessageNamesTheCueReleaseAndTheRenderError(t *testing.
 			require.NotEmpty(t, r.msg, "the check fails")
 			assert.Regexp(t, `cuelang\.org/go v\d+\.\d+\.\d+ changed the load graph`, r.msg, "names the running CUE release as a version")
 			assert.Contains(t, r.msg, "cuelang.org/go "+want+" changed the load graph", "names the release of the go.mod require line")
-			assert.Contains(t, r.msg, "core major mismatch error of Kernel.Render", "names the error that depends on the read")
+			assert.Contains(t, r.msg, "core major refusal of Kernel.AcquirePlatformFromDir", "names the refusal that depends on the read")
 		})
 	}
 

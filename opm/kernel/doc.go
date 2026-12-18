@@ -56,12 +56,14 @@
 // value) keep that operation's runtime alive for exactly as long as the caller
 // holds them, and the Kernel retains nothing. Memory held by a long-lived
 // Kernel is therefore bounded by the artifacts its caller holds, not by the
-// number of operations it has run. The cross-artifact verbs read only Metadata
-// and Source from their inputs, and no Package: Render's core floor (whether
-// the platform's #contracts carries providedBy) reads the fact the platform
-// recorded at construction, through platform.Platform.CoreFloor. That holds
+// number of operations it has run. The cross-artifact verbs build nothing
+// into a Package. Render reads the platform's Metadata, Source and the facts
+// the platform recorded at construction, and no Package: the core floor
+// (whether the platform's #contracts carries providedBy), through
+// platform.Platform.CoreFloor, and the core imports its core major check
+// runs on, through platform.Platform.CoreImports. That holds
 // for a platform the constructor built; a Platform built as a struct literal
-// decodes its Package once, on its first CoreFloor or Contracts call (see
+// decodes its Package once, on its first CoreFloor, CoreImports or Contracts call (see
 // platform.Platform). Nothing is
 // built into an input's context, so a module acquired by one Kernel
 // synthesizes on another and an instance from either renders on a third, and
@@ -86,10 +88,12 @@
 // alive. A consumer rendering from several
 // goroutines calls Render on one Kernel with no mutex, and may share one
 // acquired platform across them: each render builds the platform from its
-// Source in its own context and reads no Package (the core floor reads the
-// fact recorded at construction; a struct-literal Platform decodes its
-// Package once, on its first CoreFloor or Contracts call, under a sync.Once),
-// so concurrent renders never write to the shared platform. No render reuses a platform
+// Source in its own context and builds nothing into its Package (the core
+// floor reads the fact recorded at construction; a struct-literal Platform
+// decodes its Package once, on its first CoreFloor, CoreImports or Contracts
+// call, under a sync.Once; the core major check reads the recorded core
+// imports and no Package), so concurrent renders never write to the shared
+// platform. No render reuses a platform
 // value another render built, and there is no serialised render path; the
 // earlier shared-platform contract (renders filling one shared platform
 // value) is superseded, not supported.
@@ -181,20 +185,15 @@
 // the platform carries) marks a resolved-versions row Newer by default
 // ([SkewWarn]) or refuses before evaluation ([SkewRefuse]).
 //
-// A failed pair can also be a core major mismatch. When a matched pair fails
-// the kernel's concreteness check, its transformer is listed by an enabled
-// `#registry` entry of the platform, and the module of that entry imports an
-// opmodel.dev/core path that is not the one core path of the platform module,
-// the cause of the RenderError holds an opm/errors CatalogCoreMismatchError
-// for that catalog, one for each such catalog, in place of the transform
-// errors of its pairs. It holds those transform errors, so errors.As still
-// reaches each of them. The kernel reads the facts as data: the registry from
-// the platform package, and the core imports from the load graph that the
-// package value carries, after a pair failed and never for a render that
-// works. A pair whose output carries a CUE error, a pair of a catalog on the
-// core major of the platform, a disabled entry, and a platform value that
-// carries no load graph keep their TransformError. The kernel refuses no
-// pairing before the render.
+// A core major is a breaking change, so [Kernel.AcquirePlatformFromDir]
+// refuses a platform whose counted modules ([platform.Platform.CoreImports]
+// says which count) import a core module of another major than the
+// kernel's, with an opm/errors CoreMajorMismatchError and no platform.
+// [Kernel.Render] runs the same check before staging, on the core imports the
+// platform recorded at construction, so a platform built by hand with its
+// Source set is refused too, with "render refused before staging: " and the
+// same error, and no result. A failed pair of the render therefore keeps its
+// TransformError: no core major mismatch is named after the build.
 //
 // The render module's own gate field agrees with the kernel: it errors exactly
 // when the kernel refuses on a decoded verdict, so a staged module is
@@ -203,7 +202,8 @@
 // typed cause carries its diagnostics rows unchanged and wraps nothing. Inputs
 // are never mutated, and nothing is staged on disk, success or failure;
 // refusals before evaluation (a missing Source, a platform whose
-// core predates #contracts.providedBy, an uncovered OPM-namespace path, skew
+// core predates #contracts.providedBy, a platform on another core major
+// than the kernel's, an uncovered OPM-namespace path, skew
 // under [SkewRefuse], a local replacement without the opt-in) are plain
 // errors. The core floor runs before anything is staged: a platform module
 // pinning core older than [schema.ProvidedBySince] is refused with an error

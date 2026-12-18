@@ -291,11 +291,11 @@ type Replacement struct {
 // ([*oerrors.ContractCollisionsError], [*oerrors.UnresolvedDemandsError],
 // [*oerrors.OverSubscribedContractsError],
 // [*oerrors.UnmatchedComponentsError], [*oerrors.NotRoutableError],
-// [*oerrors.TransformError], [*oerrors.CatalogCoreMismatchError]), reachable
-// through errors.As; the gate causes are joined in that order. A
-// CatalogCoreMismatchError stands in place of the transform errors of the
-// failed pairs of one catalog (see the package doc) and holds them, so
-// errors.As with a TransformError target still finds each pair.
+// [*oerrors.TransformError]), reachable through errors.As; the gate causes
+// are joined in that order. A failed pair keeps its TransformError: a
+// RenderError names no core major mismatch, since
+// [Kernel.AcquirePlatformFromDir] refuses a platform on another core major
+// than the kernel's, and [Kernel.Render] refuses one before staging.
 type RenderError struct {
 	Diagnostics RenderDiagnostics
 	Err         error
@@ -333,18 +333,31 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // the load configuration only.
 //
 // Refusals before evaluation (missing Source, a platform whose core predates
-// the provider count, uncovered OPM path, skew under [SkewRefuse]) return
-// plain errors; refusals after evaluation return a [*RenderError] carrying
-// the decoded diagnostics. A platform whose #contracts carries no
-// providedBy (a platform module pinning core older than
-// [schema.ProvidedBySince]) is refused before staging, with nothing staged,
-// by the error [platform.Platform.CoreFloor] returns,
+// the provider count, a platform on another core major, uncovered OPM path,
+// skew under [SkewRefuse]) return plain errors; refusals after evaluation
+// return a [*RenderError] carrying the decoded diagnostics. A platform whose
+// #contracts carries no providedBy (a platform module pinning core older
+// than [schema.ProvidedBySince]) is refused before staging, with nothing
+// staged, by the error [platform.Platform.CoreFloor] returns,
 // wrapping [*oerrors.PlatformCoreTooOldError]: the render never falls back
 // to a provider count of its own. The floor is the fact the platform
-// recorded at construction; Render reads no Package, only the platform's
-// Metadata and Source. That holds for a platform the constructor built; a
-// Platform built as a struct literal decodes its Package once, on its first
-// CoreFloor or Contracts call (see [platform.Platform]).
+// recorded at construction. That holds for a platform the constructor built;
+// a Platform built as a struct literal decodes its Package once, on its first
+// CoreFloor, CoreImports or Contracts call (see [platform.Platform]).
+//
+// After the floor, and before staging, Render runs the core major check of
+// [Kernel.AcquirePlatformFromDir] on the core imports the platform recorded
+// at construction ([platform.Platform.CoreImports]), so a platform
+// built by hand, with its Source set, is refused as acquire refuses it. A
+// platform with a module that counts (see [platform.Platform.CoreImports])
+// that imports a core module of another major than the kernel's is
+// refused with "render refused before staging: " and the
+// [*oerrors.CoreMajorMismatchError], with no Cause, and no result. The check
+// reads only the recorded core imports, not Package; a platform whose Package
+// carried no load graph (the zero value, or a value compiled from a string)
+// is not refused. When the kernel's core release
+// cannot be resolved, Render refuses with that error. Apart from the floor
+// and this check, Render reads only the platform's Metadata and Source.
 func (k *Kernel) Render(ctx context.Context, in RenderInput) (*RenderResult, error) {
 	_, res, err := k.render(ctx, in)
 	return res, err
@@ -382,6 +395,13 @@ func (k *Kernel) render(ctx context.Context, in RenderInput) (cue.Value, *Render
 	// providedBy is a build whose glue would lack it. The platform recorded
 	// the floor at construction; Render reads that fact, not Package.
 	if err := in.Platform.CoreFloor(); err != nil {
+		return none, nil, fmt.Errorf("render refused before staging: %w", err)
+	}
+	// The core major: the check of AcquirePlatformFromDir, run again on the
+	// core imports the platform recorded at construction, so a platform built
+	// by hand with a Source set is refused as acquire refuses it. Render
+	// reads that fact, not Package.
+	if err := k.builtCoreMajor(in.Platform.Source, in.Platform); err != nil {
 		return none, nil, fmt.Errorf("render refused before staging: %w", err)
 	}
 
@@ -431,9 +451,7 @@ func (k *Kernel) render(ctx context.Context, in RenderInput) (cue.Value, *Render
 	}
 	compiled, failed, errs, err := decodeOutputs(built, diag, in.Instance.Metadata.Name)
 	if err == nil && len(errs) > 0 {
-		// A render that works reads no load graph: the platform is read for a
-		// core major mismatch only once a pair failed.
-		err = executingTransforms(explainCoreMismatch(in.Platform, errs))
+		err = executingTransforms(errs)
 	}
 	if err != nil {
 		diag.FailedPairs = failed

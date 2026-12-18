@@ -28,14 +28,18 @@ type ModuleCoreMissingError struct {
 
 // Error returns a message that names the module and the core package of the
 // kernel, lists the core paths that the module holds when it holds any, names
-// the two actions that mend it, and ends with the text of the load failure.
+// one action that both the instance owner and the module author can follow,
+// and ends with the text of the load failure. The action is to use a release
+// of the module that lists the core package of the kernel; its author makes
+// one by adding that package directly or through a catalog that is built on
+// it.
 func (e *ModuleCoreMissingError) Error() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "module %s lists no %s in its dependencies", e.Module, e.Core)
 	if len(e.Listed) > 0 {
 		fmt.Fprintf(&b, " (it lists %s)", strings.Join(e.Listed, ", "))
 	}
-	fmt.Fprintf(&b, ", and the kernel makes an instance on %s: pin a release of a catalog that is built on %s, or add %s to the dependencies of the module: ",
+	fmt.Fprintf(&b, ", and the kernel makes an instance on %s: use a release of the module that lists %s; its author adds %s directly or through a catalog that is built on it: ",
 		e.Core, e.Core, e.Core)
 	if e.Err != nil {
 		b.WriteString(e.Err.Error())

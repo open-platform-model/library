@@ -1,35 +1,46 @@
 ---
 title: "Core major mismatch"
-description: "A catalog is built on another core major than the platform, and a transformer of it gave an output that is not concrete."
+description: "A module of the platform is built on another core major than the kernel, so the platform is refused when it is loaded."
 type: how-to
 weight: 26
 ---
 
-<!-- Diagnostics entry for the kernel's *CatalogCoreMismatchError, raised after matching succeeded, when a matched pair of an enabled catalog fails the kernel's concreteness check and the catalog module imports another opmodel.dev/core major than the platform module. It replaces the transform errors of that catalog's pairs and holds them, so each cause stays in the text. Check against: library/opm/errors/core_mismatch.go, library/opm/kernel/render_core_mismatch.go -->
+<!-- Diagnostics entry for the kernel's *CoreMajorMismatchError, returned by Kernel.AcquirePlatformFromDir with no platform when the platform module, or the catalog module of an enabled #registry entry, imports an opmodel.dev/core major other than the kernel's, lower or higher. A core major is a breaking change, so the kernel refuses the platform when it is loaded, before any render. Kernel.Render returns the same error before staging for a platform built by hand with its Source set. When the platform package does not build, every module of its load graph counts and the error holds the build error as its cause. Kernel.Render also counts every module of the load graph, with no cause, for a hand-built platform whose #registry cannot be walked as fields. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go -->
 
 ## The message
 
-<!-- The kernel's text as CatalogCoreMismatchError.Error() builds it, under the "executing transforms: " wrap. The first line names the platform, its core path, the catalog (registry key and version) and each core path of the catalog, then one line follows for each failed pair of that catalog; each is the TransformError text with its CUE cause. The CLI prints it after "render failed: ". The controller's message is prefixed "rendering module instance: render refused: ". Check against: library/opm/errors/core_mismatch.go, library/opm/kernel/render.go -->
+<!-- The kernel's text as CoreMajorMismatchError.Error() builds it. For a platform that builds, the text comes under the "Kernel.AcquirePlatformFromDir: " wrap and holds no cause (first block). For a platform that does not build, the text comes with no wrap and ends with the build error, "building platform package from <dir>: <cue-error>" (second block). For a platform built by hand and passed to Kernel.Render, the text comes under the "render refused before staging: " wrap and holds no cause (third block). The first module is named "catalog module", or "platform module" when it is the platform module itself; the version is left out when the platform module pins none. Each further module on another core major follows as "; also <module-path>@v<major> <version> on <cores>". The CLI prints it after "building platform module <dir> (source <source>): " in the commands that render, and inside its platform module error in `opm platform check`. The controller's message is prefixed "building platform module: ". Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire.go, library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go -->
 
 ```text
-executing transforms: platform "<platform>" is built on opmodel.dev/core@v<n> and its catalog <catalog-path>@v<major> <version> on opmodel.dev/core@v<m>: a catalog on another core major than its platform can give an output that is not concrete; use a release of the catalog that is built on opmodel.dev/core@v<n>
-component "<component>", transformer "<transformer-fqn>": output is not concrete: <cue-error>
+Kernel.AcquirePlatformFromDir: catalog module <catalog-path>@v<major> <version> is built on opmodel.dev/core@v<m>, and the kernel is built on opmodel.dev/core@v<n>: a core major is a breaking change, so the platform <platform-path>@v<major> is refused; use a release of <catalog-path>@v<major> that is built on opmodel.dev/core@v<n>
+```
+
+```text
+catalog module <catalog-path>@v<major> <version> is built on opmodel.dev/core@v<m>, and the kernel is built on opmodel.dev/core@v<n>: a core major is a breaking change, so the platform <platform-path>@v<major> is refused; use a release of <catalog-path>@v<major> that is built on opmodel.dev/core@v<n>: building platform package from <dir>: <cue-error>
+```
+
+```text
+render refused before staging: catalog module <catalog-path>@v<major> <version> is built on opmodel.dev/core@v<m>, and the kernel is built on opmodel.dev/core@v<n>: a core major is a breaking change, so the platform <platform-path>@v<major> is refused; use a release of <catalog-path>@v<major> that is built on opmodel.dev/core@v<n>
 ```
 
 ## What it means
 
-<!-- Two sentences at most. The platform module imports one core major and an enabled catalog on it imports another, and a pair of that catalog gave an output with a field that has no concrete value. A catalog on another core major than its platform can give such an output, so the kernel names the pairing; it cannot tell this cause from a value that the module left out, and each pair keeps its own cause in the text. Check against: library/opm/kernel/render_core_mismatch.go, library/opm/kernel/doc.go -->
+<!-- Two sentences at most. The kernel is built on one core major, the major of its schema release, and a module of the platform imports core at another major. A core major is a breaking change of the core schema, so the kernel refuses the platform when it is loaded, or before staging when a platform built by hand comes to Render, and no render runs with it. Check against: library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go, library/opm/kernel/doc.go -->
 
 ## Causes and fixes
 
 ### The platform pins a catalog release built on another core major
 
-<!-- Recognise it by the two core paths in the first line, "opmodel.dev/core@v<n>" for the platform and another for the catalog. Fix: pin a release of the catalog that is built on the core path of the platform, in the platform module or in the Platform's `spec.registry["<catalog-path>"].version`, and render again. Not every pairing fails: a module whose pairs all give concrete outputs renders on both core majors, and the kernel refuses no pairing before the render. Check against: library/opm/kernel/doc.go, opm-controller/api/v1alpha1/platform_types.go -->
+<!-- Recognise it by "catalog module" at the start of the message and the two core paths, "opmodel.dev/core@v<m>" for the catalog and "opmodel.dev/core@v<n>" for the kernel. Fix: pin a release of the catalog that is built on the core path of the kernel, in the platform module or in the Platform's `spec.registry["<catalog-path>"].version`, and load the platform again. A disabled registry entry is not checked on a platform that builds. Check against: library/opm/platform/contracts.go, library/opm/kernel/acquire_core_major.go, opm-controller/api/v1alpha1/platform_types.go -->
 
-### A value is really missing
+### The platform module is built on another core major
 
-<!-- Recognise it by a cause that names a field the module should have set, such as a value read from the component's spec. The kernel cannot tell this from the mismatch, so the message names the pairing as a possible cause only. Fix: pin a catalog release on the core path of the platform first; if the same error stays, supply the field the CUE error names, as in the page Transform failed. A catalog on the core major of the platform never gives this error: the same failure stays a plain transform error there. Check against: library/opm/kernel/render_core_mismatch.go -->
+<!-- Recognise it by "platform module" at the start of the message. Fix: pin core at the major of the kernel in the platform module's cue.mod/module.cue, with catalogs on that major, or run a kernel whose schema release is on the core major of the platform. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go -->
+
+### The platform does not build
+
+<!-- Recognise it by "building platform package from" after the action. A catalog on another core major often does not fit the platform's #Catalog, so the build fails. The kernel cannot read the enable field of an entry from a failed build, so a disabled entry on another core major counts here too. Fix: as for the causes above, pin each named module at a release on the core path of the kernel; if the build still fails, read the CUE error. When every module is on the kernel's core major, the build error comes alone, with no core major named. Check against: library/opm/kernel/acquire_core_major.go, library/opm/kernel/acquire.go -->
 
 ## Where it is raised
 
-<!-- Badge: kernel. Raised by Kernel.Render after the gate passes, while decoding each matched pair's output; it arrives inside *kernel.RenderError and is reachable with errors.As on *errors.CatalogCoreMismatchError, one for each such catalog, whose Unwrap returns the held *errors.TransformError values. It is not raised for a pair whose output carries a CUE error, for a disabled catalog, or for a platform value that carries no load graph; those keep the plain transform error. CLI: the commands that render, exiting with code 2. Controller: ModuleInstance and ModulePackage report Ready=False and Stalled=True with reason RenderFailed, plus a Warning event. Check against: library/opm/kernel/render.go, library/opm/errors/core_mismatch.go, cli/internal/workflow/render/render.go, opm-controller/internal/reconcile/resolution.go -->
+<!-- Badge: kernel. Raised by Kernel.AcquirePlatformFromDir, the verb that stamps the Source of a platform, which Kernel.Render needs, so the kernel gives no platform on another core major to render against. Kernel.Render runs the same check before staging, on the core imports the platform recorded at construction and not on its Package, so a platform built by hand with its Source set is refused too, under the "render refused before staging: " wrap (third message block), with no cause and no result. It is reachable with errors.As on *errors.CoreMajorMismatchError; when the platform did not build, Unwrap returns the build error, so errors.Is and errors.As still reach the CUE error. CLI: the commands that render, exiting with code 1, and `opm platform check`. Controller: the Platform reports a build failure with reason BuildFailed. Check against: library/opm/kernel/acquire.go, library/opm/kernel/render.go, library/opm/errors/core_major.go, cli/internal/workflow/render/env.go, cli/internal/config/platform.go, opm-controller/internal/controller/platform_controller.go -->

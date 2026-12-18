@@ -1,0 +1,25 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "At autonomy run the plan gate shows the plan. The refine adds the core major check at the start of Render, by the owner's answer after the build.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-18T12:23:54Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "report",
+      "open-finding"
+    ],
+    "reason": "Verify needed seven fix rounds, the build report names a bug fixed in S5 and one owner stop, and open leads stand in the debt log.",
+    "result": "approve",
+    "comments": [],
+    "commit": "029e8164ac9816e8378e60bc3a3db2503553cbce",
+    "datetime": "2026-12-18T18:09:07Z"
+  }
+}

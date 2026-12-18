@@ -657,7 +657,7 @@ The refusal with `PlatformCoreTooOldError` SHALL NOT be a `*RenderError`, SHALL 
 - **THEN** `Render` returns an error from which `errors.As` extracts a `PlatformCoreTooOldError` naming the platform, the field `providedBy` and the release `1.2.0`, the error is not a `*RenderError`, no result is returned, and no staging file is written
 
 ### Requirement: The check reads the recorded floor and not the platform's Package
-The check of the platform's core floor SHALL read the recorded floor through `CoreFloor()`, and on a platform the constructor built it SHALL NOT read the platform's `Package`; a platform the constructor did not build decodes `Package` once, on its first `CoreFloor()` or `Contracts()` call (`platform-artifact`, "CoreFloor returns nil when the recorded floor is met and otherwise the typed PlatformCoreTooOldError").
+The check of the platform's core floor SHALL read the recorded floor through `CoreFloor()`, and on a platform the constructor built it SHALL NOT read the platform's `Package`; a platform the constructor did not build decodes `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call (`platform-artifact`, "CoreFloor returns nil when the recorded floor is met and otherwise the typed PlatformCoreTooOldError").
 
 #### Scenario: A render reads no platform Package
 
@@ -665,14 +665,14 @@ The check of the platform's core floor SHALL read the recorded floor through `Co
 - **THEN** the core floor raises no error and the render produces the same objects as a render of the unchanged platform
 
 ### Requirement: The check decodes Package once on a platform the constructor did not build
-A platform the constructor did not build SHALL decode `Package` once, on its first `CoreFloor()` or `Contracts()` call (`platform-artifact`, "A platform the constructor did not build decodes Package once, on its first CoreFloor or Contracts call").
+A platform the constructor did not build SHALL decode `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call (`platform-artifact`, "A platform the constructor did not build decodes Package once, on its first CoreFloor or Contracts call").
 
 #### Scenario: A platform the constructor did not build decodes Package on its first call
 - **WHEN** the check of the core floor runs on a platform the constructor did not build
-- **THEN** that platform SHALL decode `Package` once, on its first `CoreFloor()` or `Contracts()` call
+- **THEN** that platform SHALL decode `Package` once, on its first `CoreFloor()`, `Contracts()` or `CoreImports()` call
 
 ### Requirement: One acquired platform stays shareable across concurrent renders
-Apart from the floor, `Render` SHALL read only the platform's `Metadata` and `Source`. One acquired platform therefore stays shareable, as data, across concurrent `Render` calls on one Kernel.
+Apart from the facts the platform recorded at construction (the core floor and the core imports), `Render` SHALL read only the platform's `Metadata` and `Source`. One acquired platform therefore stays shareable, as data, across concurrent `Render` calls on one Kernel.
 
 #### Scenario: A platform shared by concurrent renders stays race-free
 
@@ -945,7 +945,7 @@ No type that a caller can reach from the result of `Render` (`RenderResult`, its
 - **THEN** no field has a type that the CUE SDK declares
 
 ### Requirement: The kernel reads the core imports of a platform's modules from its load graph
-The kernel SHALL read, from the load graph that a built platform package value carries, the module path of the platform module and, for each module of that graph, the core modules that the imports of its packages resolved to, each as the module path with its major (for example `opmodel.dev/core@v1`). The read SHALL evaluate nothing and SHALL make no registry call.
+The kernel SHALL read, from the load graph of a loaded platform package, the module path of the platform module and, for each module of that graph, the core modules that the imports of its packages resolved to, each as the module path with its major (for example `opmodel.dev/core@v1`). The read SHALL work on a package that built and on a package whose build failed. It SHALL evaluate nothing and SHALL make no registry call.
 
 #### Scenario: A platform and a catalog on one core major
 
@@ -956,6 +956,11 @@ The kernel SHALL read, from the load graph that a built platform package value c
 #### Scenario: A catalog on another core major
 
 - **WHEN** the read runs on a platform package that imports `opmodel.dev/core@v1` and registers a catalog whose packages import `opmodel.dev/core@v2`
+- **THEN** it gives exactly `opmodel.dev/core@v1` for the platform module and exactly `opmodel.dev/core@v2` for the catalog module
+
+#### Scenario: A platform package that does not build
+
+- **WHEN** the read runs on the loaded instance of a platform package whose build failed, which imports `opmodel.dev/core@v1` and registers a catalog whose packages import `opmodel.dev/core@v2`
 - **THEN** it gives exactly `opmodel.dev/core@v1` for the platform module and exactly `opmodel.dev/core@v2` for the catalog module
 
 ### Requirement: The spelling of a core import does not change the read
@@ -976,97 +981,53 @@ When a value carries no load graph, the read of the core imports SHALL say that 
 - **THEN** it says that it has no answer and returns no error
 
 ### Requirement: A test fails when a CUE release changes the load graph
-A test of the read of the core imports SHALL fail when the `cuelang.org/go` release that the tests build against (the version that the `go.mod` of the repo requires) gives no load graph for a loaded package, or gives a module path or a resolved core module path in another form. Its message SHALL name that release and the core major mismatch error of `Kernel.Render`, which depends on the read.
+A test of the read of the core imports SHALL fail when the `cuelang.org/go` release that the tests build against (the version that the `go.mod` of the repo requires) gives no load graph for a loaded package, or gives a module path or a resolved core module path in another form. Its message SHALL name that release and the core major refusal of `Kernel.AcquirePlatformFromDir`, which depends on the read.
 
 #### Scenario: A CUE release that changes the load graph is noticed
 
-- **WHEN** the test of the read runs under a `cuelang.org/go` release whose value of a loaded platform package carries no load graph, or names a module or a resolved core module in another form
+- **WHEN** the test of the read runs under a `cuelang.org/go` release whose loaded platform package carries no load graph, or names a module or a resolved core module in another form
 - **THEN** the test fails
-- **AND** its message names the `cuelang.org/go` version that the `go.mod` of the repo requires and says that the core major mismatch error of `Kernel.Render` depends on this read
+- **AND** its message names the `cuelang.org/go` version that the `go.mod` of the repo requires and says that the core major refusal of `Kernel.AcquirePlatformFromDir` depends on this read
 
-### Requirement: A non-concrete output of a catalog on another core major is reported as a core major mismatch
-When a matched pair fails the kernel's per-pair concreteness check, its transformer is listed by an enabled entry of the platform's `#registry`, and the module of that entry imports an `opmodel.dev/core` path that is not the one core path of the platform module, the error of the render SHALL hold a `*CatalogCoreMismatchError` of `opm/errors` for that catalog in place of the transform error of the pair. The failed render SHALL stay a `*RenderError` with its diagnostics.
+### Requirement: Kernel.Render refuses a platform on another core major before staging
+`Kernel.Render` SHALL run the core major check of `AcquirePlatformFromDir` on the platform it is given, before staging, also when the caller set its `Source` without `AcquirePlatformFromDir`. The check SHALL read the core imports that the platform recorded at construction (`Platform.CoreImports`), not `Package`. It SHALL return the same `*CoreMajorMismatchError`, with a nil `Cause`, and no result. A platform that recorded no load graph SHALL NOT be refused by this check.
 
-#### Scenario: A catalog on another core major gives the mismatch error
+#### Scenario: A platform with a hand-set source on another core major is refused by Render
 
-- **WHEN** a platform that imports `opmodel.dev/core@v1` registers one enabled catalog whose packages import `opmodel.dev/core@v2`, and a component is matched by a transformer of that catalog whose output never becomes concrete
-- **THEN** `Render` returns a `*RenderError` from whose cause `errors.As` extracts a `*CatalogCoreMismatchError`
-- **AND** that error names the platform, `opmodel.dev/core@v1` as the core of the platform, the registry key and the version of the catalog, and `opmodel.dev/core@v2` as the core of the catalog
+- **WHEN** a caller builds a platform whose enabled catalog imports `opmodel.dev/core@v2`, sets its `Source` without `AcquirePlatformFromDir`, and passes it to `Render` with an instance
+- **THEN** `Render` returns no result and an error from which `errors.As` extracts a `*CoreMajorMismatchError` that names the catalog module and `opmodel.dev/core@v2`, with a nil `Cause`
 
-#### Scenario: The published catalog on core 2 gives the mismatch error on a core 1 platform
+#### Scenario: Render reads the core imports recorded at construction
 
-- **WHEN** the flow test renders the `web_app` fixture against a platform on the core major of the kernel that pins the published catalog `opmodel.dev/catalogs/opm@v4` at 4.8.0, with the public registry
-- **THEN** `Render` fails with a `*CatalogCoreMismatchError` that names `opmodel.dev/catalogs/opm@v4`, the version `4.8.0`, `opmodel.dev/core@v1` for the platform and `opmodel.dev/core@v2` for the catalog
-- **AND** when that render gives objects in place of the error, the test fails with a message that names the `cuelang.org/go` version that the `go.mod` of the repo requires and says that the mismatch error no longer covers the published case
+- **WHEN** a caller constructs a platform with `NewPlatformFromValue` from a loaded platform package whose enabled catalog imports `opmodel.dev/core@v2`, sets its `Source`, then replaces its `Package` with a value that carries no load graph, and passes it to `Render` with an instance
+- **THEN** `Render` returns no result and an error from which `errors.As` extracts a `*CoreMajorMismatchError` that names the catalog module and `opmodel.dev/core@v2`
 
-### Requirement: The mismatch error holds the transform errors of the pairs of its catalog
-The error of the render SHALL hold one `*CatalogCoreMismatchError` for each enabled catalog on another core major than the platform that has a pair which failed the concreteness check. That error SHALL hold the transform errors of those pairs, in pair order. A failed pair of another catalog SHALL keep its `*TransformError` beside it.
+#### Scenario: A platform on the kernel's core major renders
 
-#### Scenario: The mismatch error keeps the cause of each pair
-
-- **WHEN** `Render` returns a `*CatalogCoreMismatchError` for one failed pair
-- **THEN** `errors.As` on the error of the render extracts a `*TransformError` that names the component and the transformer of that pair
-- **AND** the text of the error holds the text of the concreteness failure of that pair, with the path of the field that has no concrete value
-
-#### Scenario: Only the pairs of the catalog on another core major are named
-
-- **WHEN** a platform that imports `opmodel.dev/core@v1` registers one enabled catalog on `opmodel.dev/core@v1` and one enabled catalog on `opmodel.dev/core@v2`, and one pair of each catalog fails the concreteness check
-- **THEN** the error of the render holds one `*CatalogCoreMismatchError`, which names the second catalog and holds the transform error of its pair only
-- **AND** the transform error of the pair of the first catalog stands beside it, outside any mismatch error
-
-### Requirement: The mismatch is read as data and every other failed pair keeps its transform error
-`Kernel.Render` SHALL read each fact of a core major mismatch as data and none from the text of an error. A failed pair of a catalog on the core major of the platform, a pair whose output carries a CUE error, and every failed pair of a platform package with no load graph SHALL keep its `*TransformError`. The catalog of a disabled entry SHALL NOT count.
-
-#### Scenario: A missing value on one core major stays a transform error
-
-- **WHEN** a platform and its one enabled catalog import the same `opmodel.dev/core` path, and a component is matched by a transformer whose output never becomes concrete
-- **THEN** `Render` returns a `*RenderError` whose cause holds the `*TransformError` of the pair
-- **AND** `errors.As` extracts no `*CatalogCoreMismatchError` from it
-
-#### Scenario: A platform value with no load graph keeps the transform error
-
-- **WHEN** a platform that was acquired from a folder has its `Package` replaced by a value with no load graph, its one enabled catalog is on another core major, and a matched pair fails the concreteness check
-- **THEN** the error of the render holds the `*TransformError` of the pair and no `*CatalogCoreMismatchError`
-
-#### Scenario: A disabled catalog on another core major changes nothing
-
-- **WHEN** a platform that imports `opmodel.dev/core@v1` registers one enabled catalog on `opmodel.dev/core@v1` and one disabled catalog on `opmodel.dev/core@v2`
-- **THEN** an instance whose pairs all give a concrete output renders
-- **AND** a pair of the enabled catalog that fails the concreteness check gives a `*TransformError` and no `*CatalogCoreMismatchError`
-
-#### Scenario: An output that carries a CUE error stays a transform error
-
-- **WHEN** a platform that imports `opmodel.dev/core@v1` registers one enabled catalog on `opmodel.dev/core@v2`, and the output of a matched pair of that catalog carries a CUE error
-- **THEN** the error of the render holds the `*TransformError` of the pair and no `*CatalogCoreMismatchError`
-- **AND** the diagnostics of the render list the pair as a failed pair
-
-### Requirement: A render that works is never refused for its core majors
-`Kernel.Render` SHALL NOT refuse a render because of the core majors of the platform and its catalogs alone, and SHALL NOT read the load graph of the platform package before a pair failed the concreteness check.
-
-#### Scenario: A render that works on two core majors is not refused
-
-- **WHEN** a platform that imports `opmodel.dev/core@v1` registers one enabled catalog whose packages import `opmodel.dev/core@v2`, and each matched pair gives a concrete output
+- **WHEN** a platform acquired with `AcquirePlatformFromDir`, whose module and enabled catalog import `opmodel.dev/core@v1`, is passed to `Render` with an instance whose pairs all give a concrete output
 - **THEN** `Render` returns the rendered objects and no error
 
-### Requirement: CatalogCoreMismatchError carries the platform, the catalog and both core paths
-`opm/errors` SHALL export the type `CatalogCoreMismatchError` with the fields `Platform` (the name of the platform), `PlatformCore` (the core path that the platform module imports), `Catalog` (the registry key), `CatalogVersion` (the version of the entry), `CatalogCore` (the sorted core paths that the catalog module imports) and `Failed` (the transform errors of the pairs, in pair order). `Unwrap` SHALL return the held transform errors.
+### Requirement: Render refuses a platform when the kernel's core release is unknown
+When the kernel cannot resolve its own core release, `Render` SHALL refuse the platform before staging with that error, so no platform passes the core major check unchecked.
 
-#### Scenario: The pair errors are reachable through the error
+#### Scenario: A kernel that cannot resolve its core release refuses the render
 
-- **WHEN** a `CatalogCoreMismatchError` holds two transform errors
-- **THEN** `Unwrap` returns both, in the order of the field `Failed`
-- **AND** the message holds one line for each, after the first line
+- **WHEN** a Kernel whose schema loader is not pinned cannot resolve its core release, and `Render` is given a platform with its `Source` set
+- **THEN** `Render` returns no result and an error that holds the resolution error, before staging
 
-### Requirement: The message of CatalogCoreMismatchError names the facts and one action
-The first line of the message SHALL name the platform, its core path, the catalog, its version and each core path of the catalog, SHALL say that a catalog on another core major than its platform can give an output that is not concrete, and SHALL name one action: to use a release of the catalog that is built on the core path of the platform. Each later line SHALL be the message of one held transform error. The message SHALL NOT name a release to move to or a tool.
+### Requirement: A Kernel not built by New runs the core major check
+A `Kernel` that `New` did not build (the zero value) SHALL run the core major check of `Render` with the core release of the default loader.
 
-#### Scenario: The message names the facts and the action
+#### Scenario: A zero Kernel runs the check with the default core release
 
-- **WHEN** a `CatalogCoreMismatchError` for the platform `p`, the platform core `opmodel.dev/core@v1`, the catalog `opmodel.dev/catalogs/opm@v4` at `4.8.0` and the catalog core `opmodel.dev/core@v2` is printed
-- **THEN** its first line holds `p`, `opmodel.dev/core@v1`, `opmodel.dev/catalogs/opm@v4`, `4.8.0` and `opmodel.dev/core@v2`
-- **AND** that line says to use a release of the catalog that is built on `opmodel.dev/core@v1`
+- **WHEN** a zero-value `Kernel` is given a platform with its `Source` set whose enabled catalog imports `opmodel.dev/core@v2`
+- **THEN** `Render` refuses it with a `*CoreMajorMismatchError` whose `KernelCore` is the core module of the default loader's release
 
-#### Scenario: A catalog that imports two core paths lists both
+### Requirement: A failed pair keeps its transform error
+A matched pair that fails the concreteness check SHALL give its `*TransformError`, and the error of the render SHALL hold no core major error.
 
-- **WHEN** a `CatalogCoreMismatchError` whose `CatalogCore` holds `opmodel.dev/core@v1` and `opmodel.dev/core@v2` is printed
-- **THEN** its first line names both paths
+#### Scenario: A missing value on the kernel's core major stays a transform error
+
+- **WHEN** a platform and its one enabled catalog import `opmodel.dev/core@v1`, and a component is matched by a transformer whose output never becomes concrete
+- **THEN** `Render` returns a `*RenderError` whose cause holds the `*TransformError` of the pair
+- **AND** `errors.As` extracts no `*CoreMajorMismatchError` from it

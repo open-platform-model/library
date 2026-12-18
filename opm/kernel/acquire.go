@@ -165,7 +165,9 @@ func dirSource(verb, dirPath string, spec loader.ArtifactSpec, withOverlay bool)
 //
 // A load or shape-gate error is returned unwrapped, as each verb reports it,
 // and so is ctx's error when ctx is done once the tree is read or once the
-// package is built.
+// package is built. With a load, build or shape-gate error the Source is
+// returned as well, so a verb can read the module file of the package that
+// failed.
 func (k *Kernel) acquireDir(ctx context.Context, cueCtx *cue.Context, verb, dirPath string, spec loader.ArtifactSpec, withOverlay bool) (cue.Value, *module.Source, error) {
 	src, err := dirSource(verb, dirPath, spec, withOverlay)
 	if err != nil {
@@ -176,7 +178,7 @@ func (k *Kernel) acquireDir(ctx context.Context, cueCtx *cue.Context, verb, dirP
 	}
 	val, err := loader.LoadDir(cueCtx, src, k.loadOptions(), spec)
 	if err != nil {
-		return cue.Value{}, nil, err
+		return cue.Value{}, src, err
 	}
 	if err := ctx.Err(); err != nil {
 		return cue.Value{}, nil, err
@@ -287,9 +289,37 @@ func (k *Kernel) AcquireCatalogFromDir(ctx context.Context, dirPath string) (*ca
 // mapping used for the platform's catalog imports is the kernel's
 // ([WithRegistry]); the verb takes no per-call override.
 //
-// Loader failures propagate unchanged (missing directory, no package, or a
-// shape-gate sentinel such as [oerrors.ErrWrongKind]); no partial platform is
-// returned.
+// A core major is a breaking change, so a platform on another core major than
+// the kernel's, lower or higher, is refused with a
+// [*oerrors.CoreMajorMismatchError] and no platform. The kernel's core major
+// is the major of its schema release, read as [Kernel.SynthesizeInstance]
+// reads it: the pin of the configured [schema.OCILoader] when it pins an
+// exact release (opmodel.dev/core@v1 with the default loader), else through
+// the kernel's schema cache. The core modules of a module are the ones its
+// own packages import, read from the load graph of the package. The error
+// names each module on another core major with the version that the platform
+// module pins in its cue.mod/module.cue (empty when it pins none) and the
+// core modules it imports.
+//
+// A platform package that builds is checked after the shape gate and after
+// the platform is constructed, on the core imports the platform recorded.
+// Which modules count is the contract of [platform.Platform.CoreImports]; the
+// shape gate refuses a `#registry` that cannot be walked before that check
+// runs. The error holds no Cause. When the kernel's core release
+// cannot be resolved, that error is returned and no platform.
+//
+// A platform package that loads but does not build is checked too. The
+// enable field of a `#registry` entry cannot be read from a failed build, so
+// every module of the load graph counts, the platform module included, and
+// the error holds the build error as its Cause, so errors.Is and errors.As
+// still reach the CUE error. When every module of the graph is on the
+// kernel's core major, when the load graph cannot be read, or when the
+// kernel's core release cannot be resolved, the build error is returned
+// unchanged.
+//
+// Other loader failures propagate unchanged (missing directory, no package,
+// or a shape-gate sentinel such as [oerrors.ErrWrongKind]); no partial
+// platform is returned.
 func (k *Kernel) AcquirePlatformFromDir(ctx context.Context, dirPath string) (*platform.Platform, error) {
 	const verb = "Kernel.AcquirePlatformFromDir"
 	if err := ctx.Err(); err != nil {
@@ -297,10 +327,13 @@ func (k *Kernel) AcquirePlatformFromDir(ctx context.Context, dirPath string) (*p
 	}
 	val, src, err := k.acquireDir(ctx, cuecontext.New(), verb, dirPath, loader.PlatformSpec, false)
 	if err != nil {
-		return nil, err
+		return nil, k.failedBuildCoreMajor(src, err)
 	}
 	plat, err := platform.NewPlatformFromValue(val)
 	if err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
+	}
+	if err := k.builtCoreMajor(src, plat); err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
 	plat.Source = src

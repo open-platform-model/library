@@ -14,7 +14,7 @@ The recommended entry point is the `kernel.Kernel` struct, which owns the schema
 
 The kernel builds on core major 1, `opmodel.dev/core@v1`. Two things follow for what you feed it:
 
-- **A catalog built on core 1.** Pin `opmodel.dev/catalogs/opm` at `v4.9.0` or later. A render with a catalog built on core 2 (4.8.0 or older) can fail in a transformer with `output is not concrete`, and the render error then names the pairing of the platform and the catalog: see [Core major mismatch](site/diagnostics/core-major-mismatch.md).
+- **A catalog built on core 1.** Pin `opmodel.dev/catalogs/opm` at `v4.9.0` or later. A catalog built on core 2 (4.8.0 or older) is refused when the platform is loaded: see [`Kernel.AcquirePlatformFromDir`](../opm/kernel/acquire.go) and [Core major mismatch](site/diagnostics/core-major-mismatch.md).
 - **`opmodel.dev/core@v1` in the dependency list of each module.** List it directly, or take it through a catalog on core 1. [`Kernel.SynthesizeInstance`](../opm/kernel/synth.go) refuses a module without it, with an error that names the missing core: see [Module core missing](site/diagnostics/module-core-missing.md).
 
 ## Configure CUE_REGISTRY
