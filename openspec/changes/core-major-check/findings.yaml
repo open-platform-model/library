@@ -202,6 +202,55 @@ passes:
     Task Hygiene clean; Cleanliness by hand (openspec-cleanup-change unknown to the
     Skill tool, as F20): 1 candidate, F79 already recorded; suggestion: Render godoc
     still names only enabled entries for a hand-built platform'
+- number: 5
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0
+  to: 467fc12bb9076793c974dd9cae04b752571f3e3b
+  at: '2026-12-18T17:19:59Z'
+  ran:
+  - smell
+  - test
+  - check
+  - test_lock
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - retired_name
+  - removed_link
+  - past_commits
+  - code_review
+  - unasked
+  - docs
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - 'Fix round 4 read closely: 135bdee6 adds one test lead (F107); 360e9279 comment
+    and Markdown edits add no smell and make no earlier lead worse; no CWE Top 25
+    weakness in the change.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - Read every path the diff adds in acquire_core_major.go, acquire.go, render.go
+    and contracts.go; each is asked by a requirement, scenario, task or the design
+    interface sheet (pin read with empty Version on an unreadable module file is covered
+    by the sheet's 'or empty')
+  - 'Fix round 4 docs confirmed true: kernel doc, Render/RenderError godoc, acquire
+    godoc, platform and CoreImports godoc, corepath Registry entry, glossary, core
+    major mismatch page, getting-started, embed page, package-map; live specs with
+    CatalogCoreMismatchError/RegistryEntryVersion are all modified or removed by the
+    delta specs.'
+  - Code holds every owner answer (yardstick, acquire refusal, Render check before
+    staging, error type, q23-q29) and every agent choice; entry helpers in opm/platform
+    follow q23, which overrides the agent's file choice; no Changed in the build section;
+    only the kept BREAKING CHANGE footers, as answered
+  - 'Cleanliness: No dead code detected (openspec-cleanup-change followed by hand
+    in change-aware mode, the skill did not load, see F20); Task Hygiene: no delivery-operation
+    task'
+  - 'openspec verify: 29/29 tasks, 30 ADDED/MODIFIED reqs mapped, 6 REMOVED confirmed
+    gone, all scenarios covered by tests, design order and docs followed; no CRITICAL
+    or WARNING'
 findings:
 - id: F1
   pass: 1
@@ -1775,4 +1824,339 @@ findings:
   type: test
   route: test-first
   outcome: fixed
+  debt: null
+- id: F107
+  pass: 5
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Eager Test and Assertion Roulette: TestCoreImports_StructLiteralDecodesOnceOnItsFirstCoreImportsCall
+    pins two scenarios in one body (the first-call decode, the no-second-decode, and
+    the Contracts and CoreFloor results after Package is zeroed), and the repeat checks
+    `assert.Equal(t, modulePath, root)` and `assert.Equal(t, wantImports, byModule)`
+    carry no message to tell them from the first-call checks; its zero-Package-then-recheck
+    half also repeats TestContracts_StructLiteralMatchesConstructed in contracts_record_test.go.'
+  where: opm/platform/core_imports_test.go:207
+  introduced_by: 135bdee6
+  type: test
+  route: null
+  outcome: null
+  debt: D18
+- id: F108
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 9a36b5a5df7bcb2353240d1176595fd8e3658467: title over 72 characters
+    (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F109
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: title over 72 characters
+    (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F110
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bbde6a873be366e7df5aabeece006eba85c1e45b: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F111
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 64f8faf26174e6c948a949c9e85ce6fa103e9d01: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F112
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 8a84927d3f6e686f5fcef847070f070f3ff7c13b: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F113
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit a20012822a749098c607fe4cd06381303ba2ec72: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F114
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 7ad8b06005978ea677f36fdbe0edb4e7d620f8e5: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F115
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F116
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 5f05b58b5d2a3a9810a83af42b20e37f0c558d53: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F117
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 387556c19c57d4be8897ad43bd74673dabf13b98: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F118
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit ca31d62a16ce01d572bd04a536818eb3ed29d3ed: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F119
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 5c71551d3cfe4e640cb75c85902482ad384c082f: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F120
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit fbfc36d9da99f18edcee2274dee638c6dfcefe24: no BREAKING CHANGE footer,
+    the footer goes in the squash footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F121
+  pass: 5
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 671e70f8b4dc7757ac4683b84cf928d78d4b8da1: no BREAKING CHANGE footer,
+    the footer goes in the squash footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F122
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a runtime contract goes in the godoc of the package, type or function that
+    owns it'
+  why: 'The AcquirePlatformFromDir godoc still restates which modules count (the platform
+    module and the catalog module of each enabled #registry entry), the contract fix
+    round 4 gave one home in Platform.CoreImports, and omits its fail-closed case
+    for a #registry that cannot be walked.'
+  where: opm/kernel/acquire.go:305
+  introduced_by: 671e70f8
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F123
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a runtime contract goes in the godoc of the package, type or function that
+    owns it'
+  why: 'The kernel package doc restates which modules count (own module or catalog
+    module of an enabled #registry entry) and says Render runs the same check, so
+    it keeps a second copy of the CoreImports contract that round 4 removed from the
+    Render, builtCoreMajor, Platform and corepath docs, and it leaves out the count
+    of every module for a hand-built platform whose #registry cannot be walked.'
+  where: opm/kernel/doc.go:189
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F124
+  pass: 5
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: rationale goes in an ADR under adr/; i2c.yaml
+    repo.rules.decision_records: a decision is never only in the design of a change;
+    ADR-007 Status (amended 2026-10-05)'
+  why: Render now reads a third recorded platform fact (Platform.CoreImports) and
+    a struct-literal platform now decodes on its first CoreImports call too, but ADR-007
+    Status, amended by each earlier change to what Render reads from the platform,
+    still says a struct literal decodes on its first CoreFloor or Contracts call and
+    names only the core floor, and the change amends no ADR.
+  where: adr/007-shares-nothing-verbs.md:5
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F125
+  pass: 5
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit breaches the owner kept in fix rounds 1 to 4: titles over 72 characters
+    of 9a36b5a5 and bf8e8dd5, the openspec scope of the plan and report commits, and
+    no BREAKING CHANGE footer on fbfc36d9 and 671e70f8 (it goes in the squash footer
+    at Ship).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F126
+  pass: 5
+  check: docs
+  kind: finding
+  cites: 'opm/platform/contracts.go: facts() decodes Package via decodeFacts -> counted
+    -> enabledEntries (reads corepath.Registry, RegistryEnable) on the first CoreFloor/CoreImports/Contracts
+    call of a Platform the constructor did not build; the corepath Contracts entry
+    (corepath.go:64) already names that case'
+  why: 'The corepath package doc says only platform.NewPlatformFromValue reads the
+    #registry paths, but on a Platform the constructor did not build (the hand-built
+    case this change covers) facts() runs decodeFacts, and so enabledEntries, on the
+    first CoreFloor, CoreImports or Contracts call, Kernel.Render included; the same
+    ''only the constructor reads'' sentence stands in opm/schema/paths.go:11 and references/package-map.md:27.'
+  where: opm/internal/corepath/corepath.go:6
+  introduced_by: 14e6a0ab
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F127
+  pass: 5
+  check: docs
+  kind: finding
+  cites: 'opm/platform/contracts.go: CoreImports calls p.facts(), which runs decodeFacts
+    under p.once; opm/platform/platform.go doc: ''decodes them from its Package on
+    the first such call'' of Contracts, CoreFloor or CoreImports'
+  why: ADR-007 says a struct-literal Platform decodes its Package once on its first
+    CoreFloor or Contracts call, but the change added Platform.CoreImports, whose
+    first call also runs the decode; the ADR status line needs an amendment that names
+    CoreImports (the kernel doc, render godoc and platform godoc already do).
+  where: adr/007-shares-nothing-verbs.md:5
+  introduced_by: 1cd1d412
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F128
+  pass: 5
+  check: decisions
+  kind: answered
+  cites: 'What becomes of the old render explanation and its error type? (owner):
+    released as a breaking change with a note; build-report Answer: past fbfc36d9
+    keep'
+  why: The feat! commit that removes CatalogCoreMismatchError has no BREAKING CHANGE
+    footer for the breaking change with a note that the owner decided; the owner kept
+    it, the footer goes in the squash footer at Ship.
+  where: null
+  introduced_by: fbfc36d9da99f18edcee2274dee638c6dfcefe24
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F129
+  pass: 5
+  check: decisions
+  kind: answered
+  cites: 'What becomes of the old render explanation and its error type? (owner):
+    released as a breaking change with a note; build-report Answer: past 671e70f8
+    keep'
+  why: The feat! commit that refuses a platform on another core major at acquire has
+    no BREAKING CHANGE footer; the owner kept it, the footer goes in the squash footer
+    at Ship.
+  where: null
+  introduced_by: 671e70f8b4dc7757ac4683b84cf928d78d4b8da1
+  type: null
+  route: null
+  outcome: null
   debt: null

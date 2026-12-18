@@ -270,3 +270,32 @@ Whole suite: exit 0 after the docs commit. Check command: task check:commit, exi
 F80 (D17) is new in pass 4; F24, F25, F26, F60 and F79 stay in the debt log.
 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Fix round
+
+Round 5, after verify pass 5 (full, a8c4a0a2..467fc12b). The owner answered Fix it for each open finding, with a sweep of the whole repo for each copy.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F122 | opm/kernel/acquire.go:305, a copy of the counting rule | docs | fixed |
+| F123 | opm/kernel/doc.go:189, a copy of the counting rule | docs | fixed |
+| F124, F127 | adr/007-shares-nothing-verbs.md:5, no amendment for CoreImports | docs | fixed |
+| F126 | opm/internal/corepath/corepath.go:6, only the constructor reads the registry paths | docs | fixed |
+
+- Every copy of the counting rule outside `Platform.CoreImports` and `counted` now points to `CoreImports`. A grep for the rule and for a first-call list without `CoreImports` finds no copy left outside the contract homes and the older dated amendments of ADR-007.
+- ADR-007 has a new amendment dated 2026-12-18: the platform records its core imports as a third fact, Render reads that record and still reads no Package, and a struct literal decodes on its first CoreFloor, Contracts or CoreImports call.
+- The sentence on who reads the registry paths now names the platform, at construction or at the first decode, in corepath, opm/schema/paths.go, references/package-map.md, opm/platform/doc.go and the schema-dispatch delta spec.
+
+### Commits
+
+- 979b1079 docs(kernel): point every copy of the core import rule at CoreImports (spec edit included)
+
+Whole suite: exit 0 after the docs commit. Check command: task check:commit, exit 0 at the docs commit.
+
+### Leads
+
+F107 (D18) is new in pass 5; F24, F25, F26, F60, F79 and F80 stay in the debt log.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
