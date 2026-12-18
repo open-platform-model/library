@@ -29,6 +29,43 @@ A core major is a breaking change, so `AcquirePlatformFromDir` SHALL return a `*
 - **WHEN** the flow test acquires a platform on the core major of the kernel that pins the published catalog `opmodel.dev/catalogs/opm@v4` at 4.8.0, with the public registry
 - **THEN** `AcquirePlatformFromDir` returns a `*CoreMajorMismatchError` that names `opmodel.dev/catalogs/opm@v4`, the version `4.8.0` and `opmodel.dev/core@v2`, and no platform
 
+### Requirement: A registry entry whose enable field is unclear counts in the recorded core imports
+A `#registry` entry whose `enable` field cannot be read as `true` or `false` SHALL count in `CoreImports`, so an unclear entry is still checked by the core major check of `Render`. `AcquirePlatformFromDir` refuses such an entry earlier, in its shape gate, so only a platform that the caller built without acquire can carry one.
+
+#### Scenario: An entry whose enable field is unclear is recorded
+
+- **WHEN** `NewPlatformFromValue` builds a platform from a loaded package, built without the shape gate of acquire, whose one `#registry` entry names a catalog on `opmodel.dev/core@v2` and has an `enable` field that is not concrete
+- **THEN** `CoreImports` gives exactly `opmodel.dev/core@v2` for that catalog module
+
+### Requirement: AcquirePlatformFromDir refuses a platform when the kernel's core release is unknown
+When the kernel cannot resolve its own core release, `AcquirePlatformFromDir` SHALL refuse a platform that builds with that error and return no platform.
+
+#### Scenario: A kernel that cannot resolve its core release refuses the platform
+
+- **WHEN** a Kernel whose schema loader is not pinned cannot resolve its core release, and `AcquirePlatformFromDir` loads a platform that builds
+- **THEN** it returns no platform and an error that holds the resolution error
+
+### Requirement: A platform records the core imports of its modules at construction
+`platform.Platform` SHALL expose `CoreImports() (module string, byModule map[string][]string, ok bool)`. It SHALL give the module path of the platform module and, for the platform module and the catalog module of each `#registry` entry that is not disabled, the sorted core modules that its packages import, from the load graph of `Package`. `ok` SHALL be false when `Package` carries no load graph.
+
+#### Scenario: A constructed platform names its module and its enabled catalog
+
+- **WHEN** `NewPlatformFromValue` builds a platform from a loaded package that imports `opmodel.dev/core@v1` and registers one enabled catalog whose packages import `opmodel.dev/core@v2` and one disabled catalog
+- **THEN** `CoreImports` gives the module path of the platform module, `ok` true, exactly `opmodel.dev/core@v1` for the platform module and exactly `opmodel.dev/core@v2` for the enabled catalog, and no entry for the disabled catalog
+
+#### Scenario: A value with no load graph records none
+
+- **WHEN** `NewPlatformFromValue` builds a platform from a value compiled from a string
+- **THEN** `CoreImports` gives `ok` false
+
+### Requirement: The core imports are recorded once and do not follow a later change to Package
+`NewPlatformFromValue` SHALL record the core imports once, with the core floor and the contract inventory; a platform the constructor did not build SHALL record them on its first `CoreImports`, `CoreFloor` or `Contracts` call, once. Each call SHALL return a map that the caller may change without changing the record.
+
+#### Scenario: The record does not follow a later change to Package
+
+- **WHEN** a platform built by `NewPlatformFromValue` from a loaded package has its `Package` replaced by a value with no load graph
+- **THEN** `CoreImports` still gives the imports recorded at construction
+
 ### Requirement: A platform that does not build is refused for a module on another core major
 When the platform package does not build, `AcquirePlatformFromDir` SHALL read the load graph of the loaded package. When a module of that graph imports a core module other than the kernel's, it SHALL return a `*CoreMajorMismatchError` that lists each such module and holds the build error as its cause. The enable field of an entry is not known before the build, so every module of the graph SHALL count. When no module imports another core major, the build error SHALL be returned as it is today.
 

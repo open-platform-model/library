@@ -97,6 +97,10 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | Test seam of the removed render explanation: where do its tests go? | Kernel.Render with a matched platform whose pair fails (plain transform errors, no core major error), and the published-catalog flow test, which now expects the acquire refusal | agent |
 | Does Kernel.Render also check the core majors of the platform it is given? | Yes: Render runs the same check at its start, before staging, as it does for the core floor, with the same CoreMajorMismatchError; one more slice with its tests | owner |
 | How does the spec state what Render reads from a shared platform? | Modify the live requirement on concurrent renders: apart from the floor and the core major check, which only reads Package, Render reads only Metadata and Source | agent |
+| Where does Render read the core majors of the platform from? | Record the core imports when the platform is constructed, as the core floor does; Render reads the recorded fact and ADR-007 stays true | owner |
+| When the kernel cannot resolve its own core release, are platforms refused? | Keep: refuse (fail closed), and write it into the spec | owner |
+| Does a catalog entry whose enable field is not true or false count in the check? | Keep: count it (fail closed), and write it into the spec | owner |
+| Does a Kernel not made with New run the core major check? | Keep: it runs the check with the default pin, and write it into the spec | owner |
 
 ### Where does the kernel refuse a platform on another core major?
 
@@ -187,6 +191,54 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - Leave the live requirement as it is: The requirement would say that Render reads no Package, which the check now does
+
+---
+
+### Where does Render read the core majors of the platform from?
+
+> Record the core imports when the platform is constructed, as the core floor does; Render reads the recorded fact and ADR-007 stays true
+
+**Why:** recommendation: ADR-007 was amended on 2026-10-05 for exactly this reason: Render should depend only on facts recorded at construction (adr/007-shares-nothing-verbs.md, Status).
+
+**Not chosen:**
+
+- Amend ADR-007: Render reads the Package once before staging, for the core floor of a hand-built platform and the core major check, and nothing else: Ties Render to Package again, so a later change cannot drop it
+
+---
+
+### When the kernel cannot resolve its own core release, are platforms refused?
+
+> Keep: refuse (fail closed), and write it into the spec
+
+**Why:** recommendation: A default pinned loader never asks the registry, so only a configured unpinned loader is affected, and the kernel already fails closed on its gates.
+
+**Not chosen:**
+
+- Remove: skip the check when the kernel core is unknown (fail open): A mismatched platform passes when the registry is down
+
+---
+
+### Does a catalog entry whose enable field is not true or false count in the check?
+
+> Keep: count it (fail closed), and write it into the spec
+
+**Why:** recommendation: The schema makes enable a bool with a default, so the case is rare, and fail closed matches the rest of the check.
+
+**Not chosen:**
+
+- Skip it, as the old render check did: An entry that ends up enabled could slip through
+
+---
+
+### Does a Kernel not made with New run the core major check?
+
+> Keep: it runs the check with the default pin, and write it into the spec
+
+**Why:** recommendation: A test already renders with a zero Kernel (TestRegistryClient_ZeroKernelStillRenders), so the zero Kernel is a supported use.
+
+**Not chosen:**
+
+- It skips the check: A zero Kernel lets a mismatched platform through
 
 ## Program design
 

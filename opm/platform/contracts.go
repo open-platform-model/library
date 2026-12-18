@@ -191,6 +191,15 @@ func (p *Platform) CoreFloor() error {
 	return &oerrors.PlatformCoreTooOldError{Platform: p.name(), Field: "providedBy", Since: schema.ProvidedBySince, Require: schema.ProvidedBySince}
 }
 
+// CoreImports reports the core modules that the platform's modules import,
+// as the platform recorded them at construction: module is the module path
+// of the platform module, and byModule maps the platform module and the
+// catalog module of each `#registry` entry that is not disabled to its
+// sorted core modules. ok is false when Package carries no load graph.
+func (p *Platform) CoreImports() (module string, byModule map[string][]string, ok bool) {
+	panic("not implemented")
+}
+
 // facts is what decodeFacts reads off a platform value, once.
 type facts struct {
 	// providedBy is the core floor: #contracts.providedBy exists.

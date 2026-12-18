@@ -889,3 +889,212 @@ entries:
     leads_to: "none"
     doubt: null
     observed: null
+  - id: "q23"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q21"
+    replaces: null
+    asked: "2026-12-18T12:53:19Z"
+    question: "Where does Render read the core majors of the platform from?"
+    background: "Since the last change, Render reads no platform Package: ADR-007 says so, and the core floor reads a fact the platform records when it is constructed, so that a later change can drop Package from the platform. The new Render check reads the Package again (its load graph and its catalog entries) on every render. The code review found this breaks ADR-007, and the change amends no ADR."
+    options:
+      a: "Amend ADR-007: Render reads the Package once before staging, for the core floor of a hand-built platform and the core major check, and nothing else"
+      b: "Record the core imports when the platform is constructed, as the core floor does; Render reads the recorded fact and ADR-007 stays true"
+    pros:
+      a: "No code change; one ADR paragraph"
+      b: "Keeps the aim of ADR-007, so Package can still be dropped later; Render does no graph walk"
+    cons:
+      a: "Ties Render to Package again, so a later change cannot drop it"
+      b: "A fix round with new tests, and one more exported method on Platform (as CoreFloor is)"
+    recommended: "b"
+    reason: "ADR-007 was amended on 2026-10-05 for exactly this reason: Render should depend only on facts recorded at construction (adr/007-shares-nothing-verbs.md, Status)."
+    stakes: "Whether Render depends on the platform Package again"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "b"
+    predicted_outcome: "A test-first fix: the platform records its core imports at construction and Render reads them"
+    answer:
+      choice: "b"
+      text: null
+      why: "recommendation: ADR-007 was amended on 2026-10-05 for exactly this reason: Render should depend only on facts recorded at construction (adr/007-shares-nothing-verbs.md, Status)."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T13:53:58Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
+      key: "q-5da1a60c"
+  - id: "q24"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q19"
+    replaces: null
+    asked: "2026-12-18T12:53:33Z"
+    question: "When the kernel cannot resolve its own core release, are platforms refused?"
+    background: "To compare majors, the kernel needs its own core release. With a loader that is not pinned, it asks the registry. When that fails, acquire and Render now refuse a platform that builds, with 'resolving the core major of the kernel'. No requirement asks for it; the build chose it."
+    options:
+      a: "Keep: refuse (fail closed), and write it into the spec"
+      b: "Remove: skip the check when the kernel core is unknown (fail open)"
+    pros:
+      a: "No platform on an unknown major gets through"
+      b: "A registry hiccup never blocks a platform"
+    cons:
+      a: "A registry outage blocks acquire of a platform that would be fine"
+      b: "A mismatched platform passes when the registry is down"
+    recommended: "a"
+    reason: "A default pinned loader never asks the registry, so only a configured unpinned loader is affected, and the kernel already fails closed on its gates."
+    stakes: "Fail closed or fail open when the kernel core is unknown"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "One scenario added to the spec"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: A default pinned loader never asks the registry, so only a configured unpinned loader is affected, and the kernel already fails closed on its gates."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T13:53:59Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
+      key: "q-8839e098"
+  - id: "q25"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q2"
+    replaces: null
+    asked: "2026-12-18T12:53:33Z"
+    question: "Does a catalog entry whose enable field is not true or false count in the check?"
+    background: "The check skips a catalog entry whose enable is false. When enable does not read as true or false (not concrete, or another type), the code counts the entry as enabled. The old render check skipped such an entry. No requirement says which."
+    options:
+      a: "Keep: count it (fail closed), and write it into the spec"
+      b: "Skip it, as the old render check did"
+    pros:
+      a: "An unclear entry cannot hide a catalog on another major"
+      b: "Same as before the change"
+    cons:
+      a: "A platform with a malformed enable is refused for its core major and not for its malformed field"
+      b: "An entry that ends up enabled could slip through"
+    recommended: "a"
+    reason: "The schema makes enable a bool with a default, so the case is rare, and fail closed matches the rest of the check."
+    stakes: "How an unclear catalog entry counts"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "One sentence added to the refusal requirement"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: The schema makes enable a bool with a default, so the case is rare, and fail closed matches the rest of the check."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T13:53:59Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
+      key: "q-50323cf3"
+  - id: "q26"
+    type: "decision"
+    phase: "verify"
+    scope: "program-design"
+    kind: "question"
+    status: "open"
+    opened_by: "q14"
+    replaces: null
+    asked: "2026-12-18T12:53:33Z"
+    question: "Does CoreMajorMismatchError keep a message for when it lists no module?"
+    background: "The kernel always fills the error with at least one module. A caller that builds the error by hand with an empty Modules list gets a second message form ('a module of the platform ... is built on another core major'). No requirement asks for it."
+    options:
+      a: "Keep the second form, and write it into the spec"
+      b: "Remove it; the message then starts with an empty module name"
+    pros:
+      a: "A hand-built error still reads well"
+      b: "One message form only"
+    cons:
+      a: "One more scenario to keep"
+      b: "A garbled message for a hand-built error"
+    recommended: "a"
+    reason: "My judgement, not researched: the cost is one branch and one scenario."
+    stakes: "The message of a hand-built error"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "One scenario added to the message requirement"
+    answer: null
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
+      key: "q-1169db71"
+  - id: "q27"
+    type: "decision"
+    phase: "verify"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q21"
+    replaces: null
+    asked: "2026-12-18T12:53:34Z"
+    question: "Does a Kernel not made with New run the core major check?"
+    background: "A Kernel value made without New has no schema cache. The new check crashed on it (a nil pointer), in acquire and Render. The build fixed it: such a Kernel takes the core of the default loader's pin and runs the check. No requirement names this Kernel."
+    options:
+      a: "Keep: it runs the check with the default pin, and write it into the spec"
+      b: "It skips the check"
+    pros:
+      a: "Every Kernel refuses a mismatched platform"
+      b: "The zero Kernel does less work"
+    cons:
+      a: "One more scenario"
+      b: "A zero Kernel lets a mismatched platform through"
+    recommended: "a"
+    reason: "A test already renders with a zero Kernel (TestRegistryClient_ZeroKernelStillRenders), so the zero Kernel is a supported use."
+    stakes: "Whether every Kernel refuses a mismatched platform"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "a"
+    predicted_outcome: "One scenario added to the spec"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: A test already renders with a zero Kernel (TestRegistryClient_ZeroKernelStillRenders), so the zero Kernel is a supported use."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T13:54:00Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4KF5YH97Y4TPHSGBS14SPD"
+      key: "q-172e06dc"

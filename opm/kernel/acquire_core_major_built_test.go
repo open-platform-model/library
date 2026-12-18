@@ -255,3 +255,20 @@ func TestAcquirePlatformFromDir_RefusalOfPlatformThatBuildsHoldsNoCause(t *testi
 		})
 	}
 }
+
+func TestAcquirePlatformFromDir_KernelThatCannotResolveItsCoreReleaseRefuses(t *testing.T) {
+	// Scenario: A kernel that cannot resolve its core release refuses the platform
+	// Fails when: a Kernel whose unpinned schema loader cannot resolve its core release returns a platform that builds, or an error that does not hold the resolution error.
+	// Guard: acquire refuses such a platform today, and the change must keep it.
+	mapping := registrytest.NewRegistryFromDir(t, renderFixtureDir(t, "registry"), renderPrefix)
+	_, platDir, _, err := acquireCoreMajorPlatform(t, mapping, "core-major-unresolved-acquire",
+		platformmodule.Entry{Path: coreMajorCatKey, Version: coreMajorOnCore1, Enable: true})
+	require.NoError(t, err, "the platform builds and a kernel that resolves its core acquires it")
+	k := kernel.New(kernel.WithRegistry(mapping), kernel.WithSchemaLoader(unresolvableCoreLoader{}))
+
+	plat, err := k.AcquirePlatformFromDir(context.Background(), platDir)
+
+	assert.Nil(t, plat, "no platform comes back")
+	require.Error(t, err)
+	assert.ErrorIs(t, err, errCoreUnresolvable, "the error holds the resolution error")
+}

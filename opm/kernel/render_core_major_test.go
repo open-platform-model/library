@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -113,4 +114,78 @@ func TestRender_MissingValueOnTheKernelsCoreMajorStaysTransformError(t *testing.
 	assert.Equal(t, coreMajorCatPath+"/transformers/incomplete-transformer@"+coreMajorOnCore1, terr.Transformer)
 	var mm *oerrors.CoreMajorMismatchError
 	assert.False(t, errors.As(err, &mm), "the render holds no core major error")
+}
+
+func TestRender_ReadsTheCoreImportsRecordedAtConstruction(t *testing.T) {
+	// Scenario: Render reads the core imports recorded at construction
+	// Fails when: Render reads the load graph of the platform's Package when it runs, so a platform constructed from a loaded package whose enabled catalog imports opmodel.dev/core@v2, and whose Package is then replaced by a value with no load graph, is not refused with a *CoreMajorMismatchError that names the catalog module and opmodel.dev/core@v2.
+	plat, k, _ := handBuiltOnCoreTwo(t, "core-major-recorded")
+	inst := acquireRenderInstance(t, k, "instance")
+	// Replace Package after construction with a value that carries no load
+	// graph, so only the record taken at construction can name the catalog.
+	plat.Package = cuecontext.New().CompileString(`kind: "Platform"
+metadata: name: "core-major-recorded"
+type: "kubernetes"
+`)
+	require.NoError(t, plat.Package.Err())
+
+	res, err := k.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})
+
+	require.Error(t, err, "the recorded catalog on core 2 is refused")
+	assert.Nil(t, res, "a refused render gives no result")
+	var mm *oerrors.CoreMajorMismatchError
+	require.ErrorAs(t, err, &mm, "the refusal holds the core major error, got: %v", err)
+	assert.Equal(t, []oerrors.CoreMajorModule{
+		{Module: coreMajorCatKey, Version: coreMajorOnCore2, Cores: []string{coreMajorCoreTwo}},
+	}, mm.Modules, "it names the catalog module with opmodel.dev/core@v2")
+}
+
+// unresolvableCoreLoader is a schema loader that pins no exact release and
+// cannot resolve one: it stands in for a core registry that cannot be
+// reached, and gives errCoreUnresolvable on every load.
+type unresolvableCoreLoader struct{}
+
+var errCoreUnresolvable = errors.New("core registry unreachable")
+
+func (unresolvableCoreLoader) Load(*cue.Context) (cue.Value, error) {
+	return cue.Value{}, errCoreUnresolvable
+}
+
+func TestRender_KernelThatCannotResolveItsCoreReleaseRefuses(t *testing.T) {
+	// Scenario: A kernel that cannot resolve its core release refuses the render
+	// Fails when: a Kernel whose unpinned schema loader cannot resolve its core release stages or renders a platform with its Source set, gives a result, or gives an error that does not hold the resolution error.
+	// Guard: Render refuses such a platform today, and the change must keep it.
+	mapping := registrytest.NewRegistryFromDir(t, renderFixtureDir(t, "registry"), renderPrefix)
+	plat, _, _, err := acquireCoreMajorPlatform(t, mapping, "core-major-unresolved-render",
+		platformmodule.Entry{Path: coreMajorCatKey, Version: coreMajorOnCore1, Enable: true})
+	require.NoError(t, err, "a platform on the kernel's core is acquired")
+	inst := acquireRenderInstance(t, kernel.New(kernel.WithRegistry(mapping)), "instance")
+	k := kernel.New(kernel.WithRegistry(mapping), kernel.WithSchemaLoader(unresolvableCoreLoader{}))
+	root := privateTempDir(t)
+
+	res, err := k.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})
+
+	require.Error(t, err)
+	assert.Nil(t, res, "a refused render gives no result")
+	assert.ErrorIs(t, err, errCoreUnresolvable, "the error holds the resolution error")
+	var rerr *kernel.RenderError
+	assert.False(t, errors.As(err, &rerr), "the refusal comes before the build, not through the gate")
+	assertNoStagingFile(t, root)
+}
+
+func TestRender_ZeroKernelRunsTheCheckWithTheDefaultCoreRelease(t *testing.T) {
+	// Scenario: A zero Kernel runs the check with the default core release
+	// Fails when: a zero-value Kernel renders a platform with its Source set whose enabled catalog imports opmodel.dev/core@v2, or refuses it with no *CoreMajorMismatchError, or with one whose KernelCore is not opmodel.dev/core@v1, the core module of the default loader's release.
+	// Guard: the zero Kernel runs the check today, and the change must keep it.
+	plat, k, _ := handBuiltOnCoreTwo(t, "core-major-zero-kernel")
+	inst := acquireRenderInstance(t, k, "instance")
+	var zero kernel.Kernel
+
+	res, err := zero.Render(context.Background(), kernel.RenderInput{Instance: inst, Platform: plat, RuntimeName: "rt"})
+
+	require.Error(t, err)
+	assert.Nil(t, res, "a refused render gives no result")
+	var mm *oerrors.CoreMajorMismatchError
+	require.ErrorAs(t, err, &mm, "the zero Kernel refuses with the core major error, got: %v", err)
+	assert.Equal(t, coreMajorKernel, mm.KernelCore, "the core of the default loader's release")
 }

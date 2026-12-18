@@ -1,17 +1,38 @@
 ## ADDED Requirements
 
 ### Requirement: Kernel.Render refuses a platform on another core major before staging
-`Kernel.Render` SHALL run the core major check of `AcquirePlatformFromDir` on the platform it is given, before staging, so that no render runs on a platform whose module or enabled catalog is on another core major than the kernel, also when the caller built the platform and set its `Source` without `AcquirePlatformFromDir`. It SHALL return the same `*CoreMajorMismatchError`, with a nil `Cause`, and no result. A platform value with no load graph SHALL NOT be refused by this check.
+`Kernel.Render` SHALL run the core major check of `AcquirePlatformFromDir` on the platform it is given, before staging, also when the caller set its `Source` without `AcquirePlatformFromDir`. The check SHALL read the core imports that the platform recorded at construction (`Platform.CoreImports`), not `Package`. It SHALL return the same `*CoreMajorMismatchError`, with a nil `Cause`, and no result. A platform that recorded no load graph SHALL NOT be refused by this check.
 
 #### Scenario: A platform with a hand-set source on another core major is refused by Render
 
 - **WHEN** a caller builds a platform whose enabled catalog imports `opmodel.dev/core@v2`, sets its `Source` without `AcquirePlatformFromDir`, and passes it to `Render` with an instance
 - **THEN** `Render` returns no result and an error from which `errors.As` extracts a `*CoreMajorMismatchError` that names the catalog module and `opmodel.dev/core@v2`, with a nil `Cause`
 
+#### Scenario: Render reads the core imports recorded at construction
+
+- **WHEN** a caller constructs a platform with `NewPlatformFromValue` from a loaded platform package whose enabled catalog imports `opmodel.dev/core@v2`, sets its `Source`, then replaces its `Package` with a value that carries no load graph, and passes it to `Render` with an instance
+- **THEN** `Render` returns no result and an error from which `errors.As` extracts a `*CoreMajorMismatchError` that names the catalog module and `opmodel.dev/core@v2`
+
 #### Scenario: A platform on the kernel's core major renders
 
 - **WHEN** a platform acquired with `AcquirePlatformFromDir`, whose module and enabled catalog import `opmodel.dev/core@v1`, is passed to `Render` with an instance whose pairs all give a concrete output
 - **THEN** `Render` returns the rendered objects and no error
+
+### Requirement: Render refuses a platform when the kernel's core release is unknown
+When the kernel cannot resolve its own core release, `Render` SHALL refuse the platform before staging with that error, so no platform passes the core major check unchecked.
+
+#### Scenario: A kernel that cannot resolve its core release refuses the render
+
+- **WHEN** a Kernel whose schema loader is not pinned cannot resolve its core release, and `Render` is given a platform with its `Source` set
+- **THEN** `Render` returns no result and an error that holds the resolution error, before staging
+
+### Requirement: A Kernel not built by New runs the core major check
+A `Kernel` that `New` did not build (the zero value) SHALL run the core major check of `Render` with the core release of the default loader.
+
+#### Scenario: A zero Kernel runs the check with the default core release
+
+- **WHEN** a zero-value `Kernel` is given a platform with its `Source` set whose enabled catalog imports `opmodel.dev/core@v2`
+- **THEN** `Render` refuses it with a `*CoreMajorMismatchError` whose `KernelCore` is the core module of the default loader's release
 
 ### Requirement: A failed pair keeps its transform error
 A matched pair that fails the concreteness check SHALL give its `*TransformError`, and the error of the render SHALL hold no core major error.
@@ -25,7 +46,7 @@ A matched pair that fails the concreteness check SHALL give its `*TransformError
 ## MODIFIED Requirements
 
 ### Requirement: One acquired platform stays shareable across concurrent renders
-Apart from the floor and the core major check, which only reads the platform's `Package`, `Render` SHALL read only the platform's `Metadata` and `Source`. One acquired platform therefore stays shareable, as data, across concurrent `Render` calls on one Kernel.
+Apart from the facts the platform recorded at construction (the core floor and the core imports), `Render` SHALL read only the platform's `Metadata` and `Source`. One acquired platform therefore stays shareable, as data, across concurrent `Render` calls on one Kernel.
 
 #### Scenario: A platform shared by concurrent renders stays race-free
 
@@ -72,7 +93,7 @@ A test of the read of the core imports SHALL fail when the `cuelang.org/go` rele
 **Migration**: none; a failed pair on the kernel's core major keeps its `*TransformError`.
 
 ### Requirement: The mismatch is read as data and every other failed pair keeps its transform error
-**Reason**: `Render` no longer reads core majors; the core major facts are read as data at acquire.
+**Reason**: a platform on another core major is refused before any pair runs, at acquire and at the start of `Render`, so no failed pair is read as a core major mismatch.
 **Migration**: none.
 
 ### Requirement: A render that works is never refused for its core majors
