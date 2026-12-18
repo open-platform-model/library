@@ -24,6 +24,15 @@ A matched pair that fails the concreteness check SHALL give its `*TransformError
 
 ## MODIFIED Requirements
 
+### Requirement: One acquired platform stays shareable across concurrent renders
+Apart from the floor and the core major check, which only reads the platform's `Package`, `Render` SHALL read only the platform's `Metadata` and `Source`. One acquired platform therefore stays shareable, as data, across concurrent `Render` calls on one Kernel.
+
+#### Scenario: A platform shared by concurrent renders stays race-free
+
+- **WHEN** one acquired current-core platform is shared by several goroutines, each calling `Render` on one Kernel
+- **THEN** every render passes the core floor and produces the same objects, with no data race reported under the race detector
+
+
 ### Requirement: The kernel reads the core imports of a platform's modules from its load graph
 The kernel SHALL read, from the load graph of a loaded platform package, the module path of the platform module and, for each module of that graph, the core modules that the imports of its packages resolved to, each as the module path with its major (for example `opmodel.dev/core@v1`). The read SHALL work on a package that built and on a package whose build failed. It SHALL evaluate nothing and SHALL make no registry call.
 

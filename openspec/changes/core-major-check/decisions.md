@@ -96,6 +96,7 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | Test seam of the missing-core advice: where do its tests go? | The opm/errors package: ModuleCoreMissingError.Error | rule |
 | Test seam of the removed render explanation: where do its tests go? | Kernel.Render with a matched platform whose pair fails (plain transform errors, no core major error), and the published-catalog flow test, which now expects the acquire refusal | agent |
 | Does Kernel.Render also check the core majors of the platform it is given? | Yes: Render runs the same check at its start, before staging, as it does for the core floor, with the same CoreMajorMismatchError; one more slice with its tests | owner |
+| How does the spec state what Render reads from a shared platform? | Modify the live requirement on concurrent renders: apart from the floor and the core major check, which only reads Package, Render reads only Metadata and Source | agent |
 
 ### Where does the kernel refuse a platform on another core major?
 
@@ -174,6 +175,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - No: acquire only. Render trusts its documented contract (RenderInput.Platform must come from AcquirePlatformFromDir), and the spec text says so in place of 'cannot reach': A caller that breaks the contract renders on another major with no clear error
+
+---
+
+### How does the spec state what Render reads from a shared platform?
+
+> Modify the live requirement on concurrent renders: apart from the floor and the core major check, which only reads Package, Render reads only Metadata and Source
+
+**Why:** The S5 code writer found the conflict; a cue.Value may be read concurrently (cuelang.org/go v0.17.1 cue/types.go:588), and the concurrent render tests pass under -race.
+
+**Not chosen:**
+
+- Leave the live requirement as it is: The requirement would say that Render reads no Package, which the check now does
 
 ## Program design
 

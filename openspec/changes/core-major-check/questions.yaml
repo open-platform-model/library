@@ -92,6 +92,11 @@ claims:
     mark: true
     source: "openspec/specs/config-validation/spec.md"
     read_at: "a8c4a0a2"
+  - id: "c19"
+    claim: "The change modifies the requirement: One acquired platform stays shareable across concurrent renders"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md"
+    read_at: "9a36b5a5"
 critical:
   - behaviour: "A platform with an enabled catalog on another core major is refused"
     criterion: "public-contract"
@@ -853,3 +858,34 @@ entries:
       via: "inbox"
       message: "msg_01MA4GA3V30DPQXJT7ZYE0VG3Y"
       key: "q-281558e3"
+  - id: "q22"
+    type: "decision"
+    phase: "build"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q21"
+    replaces: null
+    asked: "2026-12-18T12:42:01Z"
+    question: "How does the spec state what Render reads from a shared platform?"
+    options:
+      a: "Modify the live requirement on concurrent renders: apart from the floor and the core major check, which only reads Package, Render reads only Metadata and Source"
+      b: "Leave the live requirement as it is"
+    cons:
+      b: "The requirement would say that Render reads no Package, which the check now does"
+    recommended: "a"
+    reason: "The S5 code writer found the conflict; a cue.Value may be read concurrently (cuelang.org/go v0.17.1 cue/types.go:588), and the concurrent render tests pass under -race."
+    predicted_answer: null
+    predicted_outcome: "One MODIFIED requirement in the single-build-render delta; its scenario name is unchanged"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T12:42:01Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
