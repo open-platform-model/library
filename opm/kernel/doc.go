@@ -57,9 +57,11 @@
 // holds them, and the Kernel retains nothing. Memory held by a long-lived
 // Kernel is therefore bounded by the artifacts its caller holds, not by the
 // number of operations it has run. The cross-artifact verbs read only Metadata
-// and Source from their inputs, and no Package: Render's core floor (whether
-// the platform's #contracts carries providedBy) reads the fact the platform
-// recorded at construction, through platform.Platform.CoreFloor. That holds
+// and Source from their inputs, and build nothing into a Package: Render's
+// core floor (whether the platform's #contracts carries providedBy) reads the
+// fact the platform recorded at construction, through
+// platform.Platform.CoreFloor, and its core major check only reads the load
+// graph and the registry entries of the platform's Package. That holds
 // for a platform the constructor built; a Platform built as a struct literal
 // decodes its Package once, on its first CoreFloor or Contracts call (see
 // platform.Platform). Nothing is
@@ -86,10 +88,12 @@
 // alive. A consumer rendering from several
 // goroutines calls Render on one Kernel with no mutex, and may share one
 // acquired platform across them: each render builds the platform from its
-// Source in its own context and reads no Package (the core floor reads the
-// fact recorded at construction; a struct-literal Platform decodes its
-// Package once, on its first CoreFloor or Contracts call, under a sync.Once),
-// so concurrent renders never write to the shared platform. No render reuses a platform
+// Source in its own context and builds nothing into its Package (the core
+// floor reads the fact recorded at construction; a struct-literal Platform
+// decodes its Package once, on its first CoreFloor or Contracts call, under
+// a sync.Once; the core major check only reads the Package, and a CUE value
+// may be read concurrently), so concurrent renders never write to the shared
+// platform. No render reuses a platform
 // value another render built, and there is no serialised render path; the
 // earlier shared-platform contract (renders filling one shared platform
 // value) is superseded, not supported.
@@ -181,13 +185,15 @@
 // the platform carries) marks a resolved-versions row Newer by default
 // ([SkewWarn]) or refuses before evaluation ([SkewRefuse]).
 //
-// The render names no core major mismatch. A core major is a breaking
-// change, so [Kernel.AcquirePlatformFromDir] refuses a platform
-// whose own module, or the catalog module of an enabled `#registry` entry,
-// imports a core module of another major than the kernel's, with an
-// opm/errors CoreMajorMismatchError and no platform. A failed pair of the
-// render therefore keeps its TransformError, and the render reads no load
-// graph.
+// A core major is a breaking change, so [Kernel.AcquirePlatformFromDir]
+// refuses a platform whose own module, or the catalog module of an enabled
+// `#registry` entry, imports a core module of another major than the
+// kernel's, with an opm/errors CoreMajorMismatchError and no platform.
+// [Kernel.Render] runs the same check before staging, on the load graph that
+// the platform's Package carries, so a platform built by hand with its
+// Source set is refused too, with "render refused before staging: " and the
+// same error, and no result. A failed pair of the render therefore keeps its
+// TransformError: no core major mismatch is named after the build.
 //
 // The render module's own gate field agrees with the kernel: it errors exactly
 // when the kernel refuses on a decoded verdict, so a staged module is
@@ -196,7 +202,8 @@
 // typed cause carries its diagnostics rows unchanged and wraps nothing. Inputs
 // are never mutated, and nothing is staged on disk, success or failure;
 // refusals before evaluation (a missing Source, a platform whose
-// core predates #contracts.providedBy, an uncovered OPM-namespace path, skew
+// core predates #contracts.providedBy, a platform on another core major
+// than the kernel's, an uncovered OPM-namespace path, skew
 // under [SkewRefuse], a local replacement without the opt-in) are plain
 // errors. The core floor runs before anything is staged: a platform module
 // pinning core older than [schema.ProvidedBySince] is refused with an error

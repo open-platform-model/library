@@ -15,15 +15,24 @@ import (
 	"github.com/open-platform-model/library/opm/internal/modversion"
 	"github.com/open-platform-model/library/opm/internal/renderstage"
 	"github.com/open-platform-model/library/opm/module"
+	"github.com/open-platform-model/library/opm/schema"
 )
 
 // kernelCore returns the core module the kernel is built on, with its major
 // ("opmodel.dev/core@v1"): the major of the kernel's schema release, resolved
-// as synthesis resolves it ([Kernel.resolveCoreVersion]).
+// as synthesis resolves it ([Kernel.resolveCoreVersion]). A Kernel not built
+// by New (the zero value) has no schema cache; its core is the release of
+// the default loader, the one New gives with no option.
 func (k *Kernel) kernelCore() (string, error) {
-	version, err := k.resolveCoreVersion()
-	if err != nil {
-		return "", err
+	var version string
+	if k.schemaCache == nil {
+		version, _ = schema.OCILoader{}.PinnedVersion()
+	} else {
+		v, err := k.resolveCoreVersion()
+		if err != nil {
+			return "", err
+		}
+		version = v
 	}
 	return modversion.CoreModule + "@" + modversion.Major(version), nil
 }
@@ -63,7 +72,9 @@ func (k *Kernel) failedBuildCoreMajor(src *module.Source, err error) error {
 }
 
 // builtCoreMajor checks val, the shape-gated value of the platform package
-// at src, against the kernel's core major. The modules that count are the
+// at src, against the kernel's core major. Acquire runs it on the value it
+// built, and Render on the Package of the platform it is given, so the two
+// refusals cannot drift apart. The modules that count are the
 // platform module and the catalog module of each enabled `#registry` entry,
 // each by the core modules that its own packages import, as the load graph of
 // val records them. When one of them imports a core module other than the

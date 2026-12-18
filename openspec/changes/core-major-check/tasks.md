@@ -39,7 +39,7 @@
 
 ## 5. Render refuses a platform on another core major
 
-- [ ] 5.1 `opm/kernel`: add render tests that cover "A platform with a hand-set source on another core major is refused by Render" and "A platform on the kernel's core major renders"
-- [ ] 5.2 `opm/kernel`: in `Render`, after the core floor check and before staging, run the core major check of acquire on `in.Platform` and refuse with `render refused before staging`
-- [ ] 5.3 `opm/kernel`: update the docs of `Render`, `RenderError` and the kernel package doc, and the "Where it is raised" part of `docs/site/diagnostics/core-major-mismatch.md`
-- [ ] 5.4 Run `task check:fast` and `task lint`
+- [x] 5.1 `opm/kernel`: add render tests that cover "A platform with a hand-set source on another core major is refused by Render" and "A platform on the kernel's core major renders"
+- [x] 5.2 `opm/kernel`: in `Render`, after the core floor check and before staging, run the core major check of acquire on `in.Platform` and refuse with `render refused before staging`
+- [x] 5.3 `opm/kernel`: update the docs of `Render`, `RenderError` and the kernel package doc, and the "Where it is raised" part of `docs/site/diagnostics/core-major-mismatch.md`
+- [x] 5.4 Run `task check:fast` and `task lint`
