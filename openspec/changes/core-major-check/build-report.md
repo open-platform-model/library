@@ -318,6 +318,10 @@ Round 6, after verify pass 6 (full, a8c4a0a2..15e1ab9a). The owner answered Fix 
 
 Whole suite: exit 0 after the docs commit. Check command: task check:commit, exit 0 at the docs commit.
 
+### Answers
+
+- Answer: past | 1847fd6eb57025004023342fd4356c1e61f687da | keep | title over 72 characters | 2026-12-18T17:51Z
+
 ### Leads
 
 F130 (D19) and F145 (D20) are new in pass 6; F24, F25, F26, F60, F79, F80 and F107 stay in the debt log.
