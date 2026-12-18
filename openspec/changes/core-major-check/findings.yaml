@@ -311,6 +311,57 @@ passes:
   - 'openspec verify: 29/29 tasks; all ADDED/MODIFIED requirements and scenarios of
     4 delta specs implemented and tested, 6 REMOVED confirmed gone, design order and
     docs followed; no CRITICAL or WARNING'
+- number: 7
+  kind: scoped
+  base: main
+  rules: openspec/verify.md
+  from: 15e1ab9a21ed3f454dd9c14356a7174e5f5c2d12
+  to: 7438e7df3b96eb74e78f9fdc65d676ff12a4e8b8
+  at: '2026-12-18T17:51:56Z'
+  ran:
+  - code_review
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - smell
+  - unasked
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - The three corepath sentences that 1847fd6e touched hold against facts(), decodeFacts,
+    counted, enabledEntries, NewPlatformFromValue and builtCoreMajor (called by acquire.go:336
+    and render.go:404); package-map.md, schema/paths.go and the delta scenario line
+    16 hold; the live main spec lines 349 and 370 are modified by the delta; only
+    the delta requirement line 21 still says 'at construction' (F154).
+  - 'Fix round 6 is comment and report edits only; no CWE Top 25 weakness. F130: the
+    self-repeating Registry doc is fixed (better), but the RegistryEnable doc adds
+    one more copy of the reader rule (recorded). Other leads F1-F6, F23-F26, F60,
+    F79, F80, F107, F145 not touched.'
+  - Diff 15e1ab9a..7438e7df is godoc comment edits in opm/internal/corepath/corepath.go
+    (1847fd6e) and build-report.md/findings.yaml records (d94ed252, 7438e7df); no
+    Go declaration, statement or behaviour added, so nothing needs a requirement,
+    scenario, task or Done when line.
+  - 'corepath comment edits hold to every decision: core imports recorded by the platform
+    (owner), enabled entries counted with fail-closed enable and registry walk (owner),
+    check of acquire and Render (owner); report records no decision change'
+  - 'Task hygiene: tasks.md not in the pass diff, no delivery-operation task. Cleanliness
+    (openspec-cleanup-change by hand, skill not loadable, F20): the diff edits comments
+    only, removes no code; Platform.CoreImports, Kernel.AcquirePlatformFromDir, Kernel.Render,
+    corepath.Registry and RegistryEnable all have live users; No dead code detected.'
+  - 'openspec verify (scoped 15e1ab9a..7438e7df): 29/29 tasks, validate --strict passes;
+    the one code commit 1847fd6e only rewords corepath docs, which match enabledEntries
+    in opm/platform/contracts.go and the schema-dispatch reader scenario; no CRITICAL
+    or WARNING'
 findings:
 - id: F1
   pass: 1
@@ -2538,6 +2589,263 @@ findings:
     footer of the pull request at Ship.
   where: null
   introduced_by: 671e70f8b4dc7757ac4683b84cf928d78d4b8da1
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F153
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: 'i2c.yaml repo.rules.commit subject: under 72 characters; build-report Answer:
+    past 1847fd6e keep'
+  why: 'The title of 1847fd6e, ''docs(kernel): name the platform as the reader of
+    the registry enable path'', is 73 characters, over the 72 of the subject rule;
+    the owner kept it as a past record of fix round 6.'
+  where: null
+  introduced_by: 1847fd6eb57025004023342fd4356c1e61f687da
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F154
+  pass: 7
+  check: docs
+  kind: finding
+  cites: 'opm/platform/contracts.go: facts() runs decodeFacts under p.once on the
+    first Contracts, CoreFloor or CoreImports call of a Platform the constructor did
+    not build; decodeFacts calls counted, which calls enabledEntries, the only reader
+    of corepath.Registry and corepath.RegistryEnable; opm/platform/platform.go: NewPlatformFromValue
+    makes that first call only for a platform it builds.'
+  why: The delta requirement says corepath.Registry is read when a platform records
+    its core imports at construction, but on a Platform the constructor did not build
+    the first Contracts, CoreFloor or CoreImports call reads it, as the scenario 'The
+    internal paths and their readers' of the same delta and the corepath docs that
+    fix round 6 changed now say.
+  where: openspec/changes/core-major-check/specs/schema-dispatch/spec.md:21
+  introduced_by: b106c586
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F155
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 9a36b5a5: title over 72 characters (kept by the owner, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F156
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd5: title over 72 characters (kept by the owner, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F157
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bbde6a87: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F158
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 64f8faf2: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F159
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8a84927d: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F160
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit a2001282: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F161
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 7ad8b060: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F162
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd5: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F163
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5f05b58b: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F164
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 387556c1: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F165
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit ca31d62a: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F166
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5c71551d: scope openspec is not a package scope (kept by the owner,
+    past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F167
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit fbfc36d9: no BREAKING CHANGE footer, the footer goes in the squash
+    footer of the pull request (kept by the owner, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F168
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 671e70f8: no BREAKING CHANGE footer, the footer goes in the squash
+    footer of the pull request (kept by the owner, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F169
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 1847fd6e: title over 72 characters (kept by the owner, past record)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F170
+  pass: 7
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Shotgun Surgery and Comments (F130 made worse on one axis): the RegistryEnable
+    doc now restates the reader rule ("Only the platform reads it, relative to an
+    entry of [Registry], when it records its core imports"), a sixth copy beside the
+    package doc, the reader list, the Registry doc, schema/paths.go, references/package-map.md
+    and the spec, where "read relative to an entry of [Registry]" alone would point
+    at the one home.'
+  where: opm/internal/corepath/corepath.go:103
+  introduced_by: 1847fd6e
+  type: code
+  route: null
+  outcome: fixed
+  debt: D21
+- id: F171
+  pass: 7
+  check: decisions
+  kind: answered
+  cites: 'i2c.yaml repo.rules.commit; build-report Answer: past 1847fd6e keep'
+  why: The title of 1847fd6e has 73 characters, over the 72-character limit; the owner
+    kept it as a past record in fix round 6.
+  where: null
+  introduced_by: 1847fd6eb57025004023342fd4356c1e61f687da
   type: null
   route: null
   outcome: null

@@ -327,3 +327,25 @@ Whole suite: exit 0 after the docs commit. Check command: task check:commit, exi
 F130 (D19) and F145 (D20) are new in pass 6; F24, F25, F26, F60, F79, F80 and F107 stay in the debt log.
 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Fix round
+
+Round 7, after verify pass 7 (scoped, 15e1ab9a..7438e7df). The owner answered to fix the finding and to trim the comment of the lead beside it.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F154 | openspec/changes/core-major-check/specs/schema-dispatch/spec.md:21, the registry read only at construction | docs | fixed |
+| F170 | opm/internal/corepath/corepath.go:103, the RegistryEnable doc restates the reader rule (lead, D21) | docs | fixed |
+
+- The delta requirement says the registry path is read when a platform records its core imports, with no time named; the reader scenario of the same file names both times.
+- The `RegistryEnable` doc now points at `Registry` and restates no reader rule. Debt entry D21 is closed as fixed.
+
+### Commits
+
+- f9e0ade3 docs(kernel): drop the construction-only reader of the registry path (spec edit included)
+
+Whole suite: exit 0 after the commit. Check command: task check:commit, exit 0 at the commit.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
