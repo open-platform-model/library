@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "At autonomy run the plan gate shows the plan. The change is breaking and rests on program design choices of the agent.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-18T10:53:59Z"
+  }
+}
