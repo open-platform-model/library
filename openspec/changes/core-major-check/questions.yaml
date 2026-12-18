@@ -1023,7 +1023,7 @@ entries:
     phase: "verify"
     scope: "program-design"
     kind: "question"
-    status: "open"
+    status: "settled"
     opened_by: "q14"
     replaces: null
     asked: "2026-12-18T12:53:33Z"
@@ -1045,7 +1045,13 @@ entries:
     holds_up: "verify"
     predicted_answer: "a"
     predicted_outcome: "One scenario added to the message requirement"
-    answer: null
+    answer:
+      choice: "a"
+      text: null
+      why: "The owner asked for research first; the kernel never builds the error with no module, and without the branch Error() panics on a hand-built value"
+      by: "owner"
+      rule: null
+      at: "2026-12-18T14:38:53Z"
     thoughts: null
     evidence: null
     leads_to: "none"

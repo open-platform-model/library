@@ -180,7 +180,7 @@ Evidence: none
 
 ### S5: Render refuses a platform on another core major
 
-Delivers: single-build-render "A platform with a hand-set source on another core major is refused by Render", "A platform on the kernel's core major renders", "Render reads the core imports recorded at construction", "A kernel that cannot resolve its core release refuses the render", "A zero Kernel runs the check with the default core release"; platform-artifact "An entry whose enable field is unclear is recorded", "A kernel that cannot resolve its core release refuses the platform", "A constructed platform names its module and its enabled catalog", "A value with no load graph records none", "The record does not follow a later change to Package"
+Delivers: single-build-render "A platform with a hand-set source on another core major is refused by Render", "A platform on the kernel's core major renders", "Render reads the core imports recorded at construction", "A kernel that cannot resolve its core release refuses the render", "A zero Kernel runs the check with the default core release"; platform-artifact "An entry whose enable field is unclear is recorded", "A kernel that cannot resolve its core release refuses the platform", "A constructed platform names its module and its enabled catalog", "A value with no load graph records none", "The record does not follow a later change to Package", "An error with no module names the platform and the kernel core"
 Seam: Render core major refusal; Platform core imports
 May affect: opm/kernel/render_core_major_test.go, opm/kernel/render_test.go
 Depends on: S2

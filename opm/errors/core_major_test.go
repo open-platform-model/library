@@ -79,6 +79,29 @@ func TestCoreMajorMismatchError_TwoModulesOnAnotherCoreMajorAreBothNamed(t *test
 		"the second module follows with its version and its core: %s", msg)
 }
 
+func TestCoreMajorMismatchError_NoModuleNamesThePlatformAndTheKernelCore(t *testing.T) {
+	// Scenario: An error with no module names the platform and the kernel core
+	// Fails when: printing an error with no module in Modules panics, or the message leaves out the platform module, the kernel core or that the platform is refused.
+	for name, modules := range map[string][]oerrors.CoreMajorModule{
+		"nil Modules":   nil,
+		"empty Modules": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := &oerrors.CoreMajorMismatchError{
+				Platform:   "opmodel.dev/platforms/p@v0",
+				KernelCore: "opmodel.dev/core@v1",
+				Modules:    modules,
+			}
+
+			var msg string
+			require.NotPanics(t, func() { msg = err.Error() }, "printing an error with no module does not panic")
+			assert.Contains(t, msg, "opmodel.dev/platforms/p@v0", "the message names the platform module")
+			assert.Contains(t, msg, "opmodel.dev/core@v1", "the message names the kernel core")
+			assert.Contains(t, msg, "refused", "the message says that the platform is refused")
+		})
+	}
+}
+
 func TestCoreMajorMismatchError_MessageEndsWithTheCause(t *testing.T) {
 	// Scenario: The message ends with the cause
 	// Fails when: the text of the cause is left out of the message, or does not come last.

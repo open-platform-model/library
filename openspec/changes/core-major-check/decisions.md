@@ -251,6 +251,7 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | What does CoreMajorMismatchError hold, and what does it say? | Fields Platform (module path of the platform), KernelCore, Modules (each with Module, Version as the platform pins it, Cores) and Cause; Unwrap returns Cause. Text: the first module named with its version and core, then the kernel's core, then one action: use a release of that module that is built on the kernel's core; more modules listed after | agent |
 | Where does Version come from? | The dependency pin in the platform module's cue.mod/module.cue, on both paths; empty when the module has no pin | agent |
 | Where does the kernel's core major come from? | The major of the kernel's schema release, read as the synthesis reads it (resolveCoreVersion): the pin of the default loader, or the schema cache for any other loader | agent |
+| Does CoreMajorMismatchError keep a message for when it lists no module? | Keep the second form, and write it into the spec | owner |
 
 ### Where does the core major check live?
 
@@ -334,6 +335,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - The constant opmodel.dev/core@v1 of modversion: A kernel built with a loader on another major would refuse every platform on its own major, and disagree with the missing-core check of synthesis
+
+---
+
+### Does CoreMajorMismatchError keep a message for when it lists no module?
+
+> Keep the second form, and write it into the spec
+
+**Why:** The owner asked for research first; the kernel never builds the error with no module, and without the branch Error() panics on a hand-built value
+
+**Not chosen:**
+
+- Remove it; the message then starts with an empty module name: A garbled message for a hand-built error
 
 ## Slices and tests
 

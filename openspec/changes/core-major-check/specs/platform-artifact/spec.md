@@ -102,6 +102,14 @@ Each entry of `Modules` SHALL be a `CoreMajorModule` of `opm/errors` with the fi
 - **WHEN** `AcquirePlatformFromDir` refuses a platform whose `cue.mod/module.cue` pins a catalog on `opmodel.dev/core@v2` at `0.3.0`
 - **THEN** the entry of that catalog in `Modules` holds the module path with its major, the version `0.3.0` and exactly `opmodel.dev/core@v2` in `Cores`
 
+### Requirement: CoreMajorMismatchError is never returned with no module and still prints without one
+The kernel SHALL NOT return a `*CoreMajorMismatchError` whose `Modules` is empty: it returns the error only when at least one module is on another core major. A `CoreMajorMismatchError` that a caller builds with no module SHALL still print a message, which names the platform and the core module of the kernel and says that the platform is refused, and printing it SHALL NOT panic.
+
+#### Scenario: An error with no module names the platform and the kernel core
+
+- **WHEN** a `CoreMajorMismatchError` for the platform module `opmodel.dev/platforms/p@v0` and the kernel core `opmodel.dev/core@v1`, with no module in `Modules`, is printed
+- **THEN** printing it does not panic, and the message holds `opmodel.dev/platforms/p@v0` and `opmodel.dev/core@v1` and says that the platform is refused
+
 ### Requirement: The message of CoreMajorMismatchError names the facts and one action
 The first sentence of the message SHALL name the first module of `Modules` with its version and each of its core modules, and the core module of the kernel. It SHALL name one action: to use a release of that module that is built on the core module of the kernel. Each further module SHALL be named with its version and its core modules. When the error holds a cause, the message SHALL end with the message of the cause.
 
