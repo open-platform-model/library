@@ -73,9 +73,9 @@ func (k *Kernel) failedBuildCoreMajor(src *module.Source, err error) error {
 // against the kernel's core major. Acquire runs it on the platform it
 // constructed, and Render on the platform it is given, so the two refusals
 // cannot drift apart. It reads only [platform.Platform.CoreImports], the
-// core imports the platform recorded at construction: the platform module and
-// the catalog module of each enabled `#registry` entry, each by the core
-// modules that its own packages import. When one of them imports a core
+// core imports the platform recorded at construction, each module by the core
+// modules that its own packages import; [platform.Platform.CoreImports] says
+// which modules count. When one of them imports a core
 // module other than the kernel's, it returns a [*oerrors.CoreMajorMismatchError]
 // that lists each such module, with no cause. It returns nil when every
 // module that counts is on the kernel's core major, or when the platform

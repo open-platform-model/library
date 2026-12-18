@@ -349,8 +349,8 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // [Kernel.AcquirePlatformFromDir] on the core imports the platform recorded
 // at construction ([platform.Platform.CoreImports]), so a platform
 // built by hand, with its Source set, is refused as acquire refuses it. A
-// platform whose own module, or the catalog module of an enabled `#registry`
-// entry, imports a core module of another major than the kernel's is
+// platform with a module that counts (see [platform.Platform.CoreImports])
+// that imports a core module of another major than the kernel's is
 // refused with "render refused before staging: " and the
 // [*oerrors.CoreMajorMismatchError], with no Cause, and no result. The check
 // reads only the recorded core imports, not Package; a platform whose Package

@@ -5,7 +5,7 @@ type: how-to
 weight: 26
 ---
 
-<!-- Diagnostics entry for the kernel's *CoreMajorMismatchError, returned by Kernel.AcquirePlatformFromDir with no platform when the platform module, or the catalog module of an enabled #registry entry, imports an opmodel.dev/core major other than the kernel's, lower or higher. A core major is a breaking change, so the kernel refuses the platform when it is loaded, before any render. Kernel.Render returns the same error before staging for a platform built by hand with its Source set. When the platform package does not build, every module of its load graph counts and the error holds the build error as its cause. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go -->
+<!-- Diagnostics entry for the kernel's *CoreMajorMismatchError, returned by Kernel.AcquirePlatformFromDir with no platform when the platform module, or the catalog module of an enabled #registry entry, imports an opmodel.dev/core major other than the kernel's, lower or higher. A core major is a breaking change, so the kernel refuses the platform when it is loaded, before any render. Kernel.Render returns the same error before staging for a platform built by hand with its Source set. When the platform package does not build, every module of its load graph counts and the error holds the build error as its cause. Kernel.Render also counts every module of the load graph, with no cause, for a hand-built platform whose #registry cannot be walked as fields. Check against: library/opm/errors/core_major.go, library/opm/kernel/acquire_core_major.go, library/opm/kernel/render.go -->
 
 ## The message
 

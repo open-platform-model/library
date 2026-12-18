@@ -31,7 +31,7 @@
 //   - Registry, RegistryEnable: the core imports platform.NewPlatformFromValue
 //     records at construction, which Platform.CoreImports returns and the core
 //     major check of Kernel.AcquirePlatformFromDir and Kernel.Render runs on;
-//     the record covers the enabled entries, and RegistryEnable is read
+//     the modules it covers are the contract of CoreImports, and RegistryEnable is read
 //     relative to one entry of [Registry].
 //   - Transformers: Catalog.Provides, on both of its paths, and the
 //     deprecated provider-set fold inside it.

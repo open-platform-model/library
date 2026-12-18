@@ -25,7 +25,8 @@ import (
 //
 // The core floor (whether #contracts carries providedBy), the contract
 // inventory (or its refusal) and the core imports (the core modules that the
-// platform module and its enabled catalog modules import) are a second cache
+// modules which count for the core major check import, see
+// [Platform.CoreImports]) are a second cache
 // stamped at construction: [NewPlatformFromValue] decodes them from Package
 // once, and [Platform.Contracts], [Platform.CoreFloor] and
 // [Platform.CoreImports] read the recorded result without reading Package
