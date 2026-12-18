@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0-beta.15](https://github.com/open-platform-model/library/compare/v1.0.0-beta.14...v1.0.0-beta.15) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kernel:** opm/errors no longer exports CatalogCoreMismatchError, and Kernel.Render no longer explains a failed pair with it. Kernel.AcquirePlatformFromDir now refuses a platform whose module or enabled catalog is on another core major than the kernel, and returns CoreMajorMismatchError. Kernel.Render returns the same error before staging, for a platform built by hand. A caller that matched CatalogCoreMismatchError on a render error matches CoreMajorMismatchError on the error of AcquirePlatformFromDir or Render.
+
+### Features
+
+* **kernel:** refuse a platform on another core major at acquire ([#284](https://github.com/open-platform-model/library/issues/284)) ([4838224](https://github.com/open-platform-model/library/commit/483822402b99223334a7733e134f3237908f6b17))
+
 ## [1.0.0-beta.14](https://github.com/open-platform-model/library/compare/v1.0.0-beta.13...v1.0.0-beta.14) (2026-12-16)
 
 
