@@ -362,6 +362,64 @@ passes:
     the one code commit 1847fd6e only rewords corepath docs, which match enabledEntries
     in opm/platform/contracts.go and the schema-dispatch reader scenario; no CRITICAL
     or WARNING'
+- number: 8
+  kind: scoped
+  base: main
+  rules: openspec/verify.md
+  from: 7438e7df3b96eb74e78f9fdc65d676ff12a4e8b8
+  to: 029e8164ac9816e8378e60bc3a3db2503553cbce
+  at: '2026-12-18T17:57:42Z'
+  ran:
+  - docs
+  - code_review
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - smell
+  - unasked
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - 'Both touched sentences hold: spec.md:21 (corepath.Registry read in enabledEntries,
+    called by counted from decodeFacts via facts(), at construction or the first lazy
+    decode) and corepath.go:102-103 (RegistryEnable read relative to each Registry
+    entry in enabledEntries). No sentence in the schema-dispatch delta or corepath.go
+    names construction as the only time #registry or enable is read: spec lines 4
+    and 21 and corepath lines 32 and 98-99 name no time, spec line 16 and corepath
+    lines 5-9 name both times.'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Diff f9e0ade3 and 029e8164 is a spec phrase drop, a trimmed RegistryEnable godoc
+    and report records; no CWE Top 25 weakness, no new smell. F170 fixed: the RegistryEnable
+    doc now points at [Registry] only; the package-doc reader line that also says
+    RegistryEnable is read relative to an entry of [Registry] predates the diff and
+    stays under F130. Other leads F1-F6, F23-F26, F60, F79, F80, F107, F145 not touched.'
+  - Diff 7438e7df..029e8164 is a godoc trim of RegistryEnable in opm/internal/corepath/corepath.go,
+    the removal of 'at construction' from the delta requirement of schema-dispatch
+    (narrows wording to match its reader scenario, asks no new behaviour), and build-report.md/findings.yaml
+    records; no Go declaration, statement or behaviour added, so nothing needs a requirement,
+    scenario, task or Done when line.
+  - 'f9e0ade3 spec phrase and RegistryEnable doc hold to every decision: core imports
+    recorded by the platform at construction or first decode (owner), enabled entries
+    counted fail closed (owner), check at acquire and Render (owner); report records
+    no decision change; no Changed in the build section'
+  - 'Task hygiene: tasks.md not in the pass diff, no delivery-operation task. Cleanliness
+    (openspec-cleanup-change by hand, skill not loadable, F20): the diff trims the
+    RegistryEnable doc and one spec phrase, removes no code; corepath.Registry and
+    RegistryEnable keep live users (opm/platform/contracts.go:288,297; opm/schema/surface_test.go:128);
+    No dead code detected.'
+  - 'openspec-verify-change (scoped 7438e7df..029e8164): 29/29 tasks, validate --strict
+    passes; the schema-dispatch phrase without ''at construction'' agrees with its
+    reader scenario and with contracts.go:288,297 (construction or first decode);
+    RegistryEnable doc trim holds; no CRITICAL or WARNING. Cleanliness by hand (skill
+    not loadable, F20): no dead code detected.'
 findings:
 - id: F1
   pass: 1
@@ -2846,6 +2904,201 @@ findings:
     kept it as a past record in fix round 6.
   where: null
   introduced_by: 1847fd6eb57025004023342fd4356c1e61f687da
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F172
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 9a36b5a5df7bcb2353240d1176595fd8e3658467: title over 72 characters
+    (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F173
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: title over 72 characters
+    (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F174
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bbde6a873be366e7df5aabeece006eba85c1e45b: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F175
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 64f8faf26174e6c948a949c9e85ce6fa103e9d01: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F176
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8a84927d3f6e686f5fcef847070f070f3ff7c13b: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F177
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit a20012822a749098c607fe4cd06381303ba2ec72: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F178
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 7ad8b06005978ea677f36fdbe0edb4e7d620f8e5: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F179
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F180
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5f05b58b5d2a3a9810a83af42b20e37f0c558d53: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F181
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 387556c19c57d4be8897ad43bd74673dabf13b98: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F182
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit ca31d62a16ce01d572bd04a536818eb3ed29d3ed: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F183
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5c71551d3cfe4e640cb75c85902482ad384c082f: scope openspec is not a package
+    scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F184
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit fbfc36d9da99f18edcee2274dee638c6dfcefe24: no BREAKING CHANGE footer,
+    the footer goes in the squash footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F185
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 671e70f8b4dc7757ac4683b84cf928d78d4b8da1: no BREAKING CHANGE footer,
+    the footer goes in the squash footer of the pull request (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F186
+  pass: 8
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 1847fd6eb57025004023342fd4356c1e61f687da: title over 72 characters
+    (owner answered keep)'
+  where: null
+  introduced_by: null
   type: null
   route: null
   outcome: null
