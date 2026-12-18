@@ -12,7 +12,7 @@ weight: 27
 <!-- The kernel's text as ModuleCoreMissingError.Error() builds it, under the "Kernel.SynthesizeInstance: " wrap. The parenthesis that lists the core paths of the module is left out when the module lists none. The load failure follows, unchanged. Check against: library/opm/errors/module_core.go, library/opm/kernel/synth.go -->
 
 ```text
-Kernel.SynthesizeInstance: module <module-path>@v<major> lists no opmodel.dev/core@v<n> in its dependencies (it lists opmodel.dev/core@v<m>), and the kernel makes an instance on opmodel.dev/core@v<n>: pin a release of a catalog that is built on opmodel.dev/core@v<n>, or add opmodel.dev/core@v<n> to the dependencies of the module: <load failure>
+Kernel.SynthesizeInstance: module <module-path>@v<major> lists no opmodel.dev/core@v<n> in its dependencies (it lists opmodel.dev/core@v<m>), and the kernel makes an instance on opmodel.dev/core@v<n>: use a release of the module that lists opmodel.dev/core@v<n>; its author adds opmodel.dev/core@v<n> directly or through a catalog that is built on it: <load failure>
 ```
 
 ## What it means
@@ -23,11 +23,11 @@ Kernel.SynthesizeInstance: module <module-path>@v<major> lists no opmodel.dev/co
 
 ### The module is built on another core major
 
-<!-- Recognise it by the second core path in the message, the one in the parenthesis. Fix: build the module on a catalog release whose core major is the one the message names, then publish the module again; or run a kernel whose schema release is on the core major of the module. Check against: library/opm/kernel/synth.go -->
+<!-- Recognise it by the second core path in the message, the one in the parenthesis. Fix, for the instance owner: use a release of the module that lists the core path the message names. Fix, for the module author: make that release in one of two ways, then publish the module again: add the core path the message names to the dependencies of the module, or build the module on a catalog release that is built on that core major. Check against: library/opm/errors/module_core.go, library/opm/kernel/synth.go -->
 
 ### The module lists no core at all
 
-<!-- Recognise it by the message with no parenthesis. Fix: add the core path the message names to the dependencies of the module, or depend on a catalog release that is built on it. Check against: library/opm/errors/module_core.go -->
+<!-- Recognise it by the message with no parenthesis. Fix, for the instance owner: use a release of the module that lists the core path the message names. Fix, for the module author: make that release in one of two ways, then publish the module again: add the core path the message names to the dependencies of the module, or depend on a catalog release that is built on it. Check against: library/opm/errors/module_core.go -->
 
 ## Where it is raised
 

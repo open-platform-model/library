@@ -32,7 +32,7 @@
 
 ## 4. The missing-core advice gives one action
 
-- [ ] 4.1 `opm/errors`: change the tests of `ModuleCoreMissingError` to cover "The missing-core message names both core packages and ends with the cause"
-- [ ] 4.2 `opm/errors`: change the action of the message to one action for both readers, and update its doc comment
-- [ ] 4.3 Update `docs/site/diagnostics/module-core-missing.md`
-- [ ] 4.4 Run `task check:fast` and `task lint`
+- [x] 4.1 `opm/errors`: change the tests of `ModuleCoreMissingError` to cover "The missing-core message names both core packages and ends with the cause"
+- [x] 4.2 `opm/errors`: change the action of the message to one action for both readers, and update its doc comment
+- [x] 4.3 Update `docs/site/diagnostics/module-core-missing.md`
+- [x] 4.4 Run `task check:fast` and `task lint`
