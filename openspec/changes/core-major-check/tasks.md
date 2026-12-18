@@ -24,11 +24,11 @@
 
 ## 3. The old mismatch error is gone
 
-- [ ] 3.1 `opm/errors`: remove `CatalogCoreMismatchError` and its tests
-- [ ] 3.2 `opm/internal/corepath`: remove `RegistryEntryVersion`, and name the acquire check as the reader of `Registry` and `RegistryEnable` in the package doc
-- [ ] 3.3 `opm/kernel`: update the package doc and the docs of `AcquirePlatformFromDir`, `Render` and `RenderError` to the refusal at acquire
-- [ ] 3.4 Update the glossary term Core major mismatch, `docs/getting-started.md` and `docs/site/diagnostics/core-major-mismatch.md`
-- [ ] 3.5 Run `task check`
+- [x] 3.1 `opm/errors`: remove `CatalogCoreMismatchError` and its tests
+- [x] 3.2 `opm/internal/corepath`: remove `RegistryEntryVersion`, and name the acquire check as the reader of `Registry` and `RegistryEnable` in the package doc
+- [x] 3.3 `opm/kernel`: update the package doc and the docs of `AcquirePlatformFromDir`, `Render` and `RenderError` to the refusal at acquire
+- [x] 3.4 Update the glossary term Core major mismatch, `docs/getting-started.md` and `docs/site/diagnostics/core-major-mismatch.md`
+- [x] 3.5 Run `task check`
 
 ## 4. The missing-core advice gives one action
 

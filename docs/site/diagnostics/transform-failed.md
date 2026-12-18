@@ -27,7 +27,7 @@ executing transforms: component "<component>", transformer "<transformer-fqn>": 
 
 ### A field in the output has no concrete value
 
-<!-- Recognise it by "output is not concrete: ...". The output unified without conflict but left a field open: a value the transformer reads was never set by the component, its blueprint or the instance's values. Fix: supply the field the CUE error names, in the component or in the values. When the first line of the message names a catalog on another core major than the platform, the cause can be that pairing: see the page Core major mismatch. Check against: library/opm/kernel/render_decode.go -->
+<!-- Recognise it by "output is not concrete: ...". The output unified without conflict but left a field open: a value the transformer reads was never set by the component, its blueprint or the instance's values. Fix: supply the field the CUE error names, in the component or in the values. Check against: library/opm/kernel/render_decode.go -->
 
 ### The transformer returns something other than an object or a list
 

@@ -125,7 +125,7 @@ The case where an instance Module requires a newer OPM-namespace Catalog build t
 _Avoid_: Version drift, mismatch (alone: Core major mismatch is another concept)
 
 **Core major mismatch**:
-The case where a failed Render has an enabled Catalog whose module imports another `opmodel.dev/core` major than the Platform module does. It is a cause the kernel names after a pair failed (`CatalogCoreMismatchError`), never a refusal before the render, and it concerns core majors, not the Catalog builds of Catalog skew.
+The case where the Platform module, or the module of an enabled Catalog of the Platform, imports another `opmodel.dev/core` major than the kernel is built on. A core major is a breaking change, so `AcquirePlatformFromDir` refuses the Platform when it is loaded (`CoreMajorMismatchError`) and no Render runs with it. It concerns core majors, not the Catalog builds of Catalog skew.
 _Avoid_: Core skew, core version clash
 
 **Module core missing**:
