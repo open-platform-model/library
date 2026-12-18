@@ -299,3 +299,27 @@ Whole suite: exit 0 after the docs commit. Check command: task check:commit, exi
 F107 (D18) is new in pass 5; F24, F25, F26, F60, F79 and F80 stay in the debt log.
 
 Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+## Fix round
+
+Round 6, after verify pass 6 (full, a8c4a0a2..15e1ab9a). The owner answered Fix it for the one open finding.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F146, F150 | opm/internal/corepath/corepath.go:32 and :103, only the constructor reads the registry paths | docs | fixed |
+
+- The reader list entry and the `RegistryEnable` doc now name the platform as the reader, when it records its core imports. The `Registry` doc no longer repeats itself. The lines on `Contracts` and `ContractsProvidedBy` predate the change and keep their wording.
+
+### Commits
+
+- 1847fd6e docs(kernel): name the platform as the reader of the registry enable path
+
+Whole suite: exit 0 after the docs commit. Check command: task check:commit, exit 0 at the docs commit.
+
+### Leads
+
+F130 (D19) and F145 (D20) are new in pass 6; F24, F25, F26, F60, F79, F80 and F107 stay in the debt log.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
