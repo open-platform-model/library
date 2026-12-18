@@ -346,15 +346,16 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // CoreFloor or Contracts call (see [platform.Platform]).
 //
 // After the floor, and before staging, Render runs the core major check of
-// [Kernel.AcquirePlatformFromDir] on the platform's Package, so a platform
+// [Kernel.AcquirePlatformFromDir] on the core imports the platform recorded
+// at construction ([platform.Platform.CoreImports]), so a platform
 // built by hand, with its Source set, is refused as acquire refuses it. A
 // platform whose own module, or the catalog module of an enabled `#registry`
 // entry, imports a core module of another major than the kernel's is
 // refused with "render refused before staging: " and the
 // [*oerrors.CoreMajorMismatchError], with no Cause, and no result. The check
-// reads only the load graph the Package carries and the enable field of each
-// registry entry; a Package with no load graph (the zero value, or a value
-// compiled from a string) is not refused. When the kernel's core release
+// reads only the recorded core imports, not Package; a platform whose Package
+// carried no load graph (the zero value, or a value compiled from a string)
+// is not refused. When the kernel's core release
 // cannot be resolved, Render refuses with that error. Apart from the floor
 // and this check, Render reads only the platform's Metadata and Source.
 func (k *Kernel) Render(ctx context.Context, in RenderInput) (*RenderResult, error) {
@@ -397,9 +398,10 @@ func (k *Kernel) render(ctx context.Context, in RenderInput) (cue.Value, *Render
 		return none, nil, fmt.Errorf("render refused before staging: %w", err)
 	}
 	// The core major: the check of AcquirePlatformFromDir, run again on the
-	// platform's Package, so a platform built by hand with a Source set is
-	// refused as acquire refuses it.
-	if err := k.builtCoreMajor(in.Platform.Source, in.Platform.Package); err != nil {
+	// core imports the platform recorded at construction, so a platform built
+	// by hand with a Source set is refused as acquire refuses it. Render
+	// reads that fact, not Package.
+	if err := k.builtCoreMajor(in.Platform.Source, in.Platform); err != nil {
 		return none, nil, fmt.Errorf("render refused before staging: %w", err)
 	}
 

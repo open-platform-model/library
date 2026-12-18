@@ -328,11 +328,11 @@ func (k *Kernel) AcquirePlatformFromDir(ctx context.Context, dirPath string) (*p
 	if err != nil {
 		return nil, k.failedBuildCoreMajor(src, err)
 	}
-	if err := k.builtCoreMajor(src, val); err != nil {
-		return nil, fmt.Errorf("%s: %w", verb, err)
-	}
 	plat, err := platform.NewPlatformFromValue(val)
 	if err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
+	}
+	if err := k.builtCoreMajor(src, plat); err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
 	plat.Source = src

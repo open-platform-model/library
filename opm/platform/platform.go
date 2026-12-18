@@ -23,14 +23,15 @@ import (
 // when Metadata and the corresponding subtree of Package disagree, Package
 // wins.
 //
-// The core floor (whether #contracts carries providedBy) and the contract
-// inventory, or its refusal, are a second cache stamped at construction:
-// [NewPlatformFromValue] decodes them from Package once, and
-// [Platform.Contracts] and [Platform.CoreFloor] read the recorded result
-// without reading Package again. A Platform the constructor did not build
-// (a struct literal, or the zero value) decodes them from its Package on the
-// first Contracts or CoreFloor call, once, and every later call reads that
-// result. Like Metadata, the cache does not follow a later change to
+// The core floor (whether #contracts carries providedBy), the contract
+// inventory (or its refusal) and the core imports (the core modules that the
+// platform module and its enabled catalog modules import) are a second cache
+// stamped at construction: [NewPlatformFromValue] decodes them from Package
+// once, and [Platform.Contracts], [Platform.CoreFloor] and
+// [Platform.CoreImports] read the recorded result without reading Package
+// again. A Platform the constructor did not build (a struct literal, or the
+// zero value) decodes them from its Package on the first such call, once, and
+// every later call reads that result. Like Metadata, the cache does not follow a later change to
 // Package: a caller that changes Package re-runs the constructor.
 //
 // A Platform is used through a pointer and never copied: it carries a
@@ -55,17 +56,17 @@ type Platform struct {
 	Source *module.Source `json:"-"`
 
 	// once guards recorded: the constructor runs it, and on a Platform the
-	// constructor did not build the first Contracts or CoreFloor call does.
+	// constructor did not build the first Contracts, CoreFloor or CoreImports call does.
 	once sync.Once
-	// recorded is the core floor and the contract inventory (or its
-	// refusal), decoded from Package once.
+	// recorded is the core floor, the contract inventory (or its refusal)
+	// and the core imports, decoded from Package once.
 	recorded facts
 }
 
 // NewPlatformFromValue builds a *Platform from a raw CUE artifact value: it
 // decodes PlatformMetadata from the value's metadata field (with the
 // top-level type hoisted in), stores the input cue.Value unmodified in
-// Package, and records the core floor and the contract inventory decoded
+// Package, and records the core floor, the contract inventory and the core imports decoded
 // from it (see [Platform]). Errors return a nil *Platform — partial values
 // are never returned. Only the metadata can fail construction: a missing,
 // too-old or non-evaluating #contracts is recorded and returned later by

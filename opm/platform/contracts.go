@@ -8,6 +8,7 @@ import (
 	"cuelang.org/go/cue"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/coregraph"
 	"github.com/open-platform-model/library/opm/internal/corepath"
 	"github.com/open-platform-model/library/opm/schema"
 )
@@ -195,15 +196,34 @@ func (p *Platform) CoreFloor() error {
 // as the platform recorded them at construction: module is the module path
 // of the platform module, and byModule maps the platform module and the
 // catalog module of each `#registry` entry that is not disabled to its
-// sorted core modules. ok is false when Package carries no load graph.
+// sorted core modules ("opmodel.dev/core@v1"). An entry counts unless its
+// `enable` field reads false, so an entry whose flag cannot be read is still
+// checked. ok is false when Package carried no load graph. Like
+// [Platform.CoreFloor] it reads the fact recorded at construction, not
+// Package. Each call returns a fresh map and fresh lists.
 func (p *Platform) CoreImports() (module string, byModule map[string][]string, ok bool) {
-	panic("not implemented")
+	f := p.facts()
+	if !f.hasImports {
+		return "", nil, false
+	}
+	byModule = make(map[string][]string, len(f.imports))
+	for mod, cores := range f.imports {
+		byModule[mod] = slices.Clone(cores)
+	}
+	return f.importsRoot, byModule, true
 }
 
 // facts is what decodeFacts reads off a platform value, once.
 type facts struct {
 	// providedBy is the core floor: #contracts.providedBy exists.
 	providedBy bool
+	// hasImports is true when the platform value carried a load graph.
+	hasImports bool
+	// importsRoot is the module path of the platform module.
+	importsRoot string
+	// imports maps the platform module and the catalog module of each
+	// enabled registry entry to its sorted core modules. Never handed out.
+	imports map[string][]string
 	// inv is the decoded inventory, nil when tooOld or err is set.
 	inv *ContractInventory
 	// tooOld records a missing #contracts or report field as data, so
@@ -229,11 +249,59 @@ func (p *Platform) facts() *facts {
 	return &p.recorded
 }
 
-// decodeFacts reads the core floor and decodes the contract inventory off a
+// counted reads the load graph of the platform value v and keeps the modules
+// that count for the core major check: the platform module and the catalog
+// module of each enabled `#registry` entry. ok is false when v carries no
+// load graph.
+func counted(v cue.Value) (root string, byModule map[string][]string, ok bool) {
+	root, graph, ok := coregraph.Imports(v)
+	if !ok {
+		return "", nil, false
+	}
+	keep := map[string]bool{root: true}
+	for _, key := range enabledEntries(v) {
+		keep[key] = true
+	}
+	byModule = make(map[string][]string)
+	for mod, cores := range graph {
+		if keep[mod] {
+			byModule[mod] = slices.Clone(cores)
+		}
+	}
+	return root, byModule, true
+}
+
+// enabledEntries returns the key of each `#registry` entry of the platform
+// value v that is enabled: the module path of its catalog with its major
+// ("opmodel.dev/catalogs/opm@v4"), the form a module takes in the load graph.
+// An entry counts as enabled unless its `enable` field reads false. It gives
+// nil when the registry cannot be read.
+func enabledEntries(v cue.Value) []string {
+	reg := v.LookupPath(corepath.Registry)
+	if !reg.Exists() {
+		return nil
+	}
+	entries, err := reg.Fields()
+	if err != nil {
+		return nil
+	}
+	var keys []string
+	for entries.Next() {
+		enabled, err := entries.Value().LookupPath(corepath.RegistryEnable).Bool()
+		if err == nil && !enabled {
+			continue
+		}
+		keys = append(keys, entries.Selector().Unquoted())
+	}
+	return keys
+}
+
+// decodeFacts reads the core floor, the core imports and decodes the contract inventory off a
 // platform value. It never fails: a refusal is recorded in place of the
 // inventory.
 func decodeFacts(v cue.Value) facts {
 	f := facts{providedBy: v.LookupPath(corepath.ContractsProvidedBy).Exists()}
+	f.importsRoot, f.imports, f.hasImports = counted(v)
 	cv := v.LookupPath(corepath.Contracts)
 	if !cv.Exists() {
 		f.tooOld = &tooOld{field: "#contracts", since: "1.2.0"}

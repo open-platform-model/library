@@ -59,7 +59,7 @@ Settled at Program design.
   - A platform that builds with the platform module, or an enabled catalog, on another major gives a nil platform and an error that holds a `*CoreMajorMismatchError` with a nil `Cause`.
   - A platform whose build fails, with any module of the load graph on another major, gives a nil platform and a `*CoreMajorMismatchError` whose `Cause` is the build error.
   - A platform whose build fails with every module on the kernel's major gives the build error as today.
-- Order: the load, then the build, then the core read on a failed build, else the shape gate, then the core read of the platform module and the enabled entries, then the construction of the platform.
+- Order: the load, then the build, then the core read on a failed build, else the shape gate, then the construction of the platform, which records its core imports, then the core major check on that record. A refused platform is not returned.
 - Hides: the load graph walk, the read of the enabled entries, and the read of the pins in `cue.mod/module.cue`.
 
 ### Core major error
