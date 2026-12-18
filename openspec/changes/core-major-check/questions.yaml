@@ -1,0 +1,804 @@
+idea: "One core-major rule in the kernel. Kernel.AcquirePlatformFromDir refuses a platform whose module or any enabled catalog is built on another core major than the kernel's, lower or higher, and returns no platform; a platform that does not build on such a catalog gets the same typed error, with the CUE error as its cause (library#279). One new error type, CoreMajorMismatchError, replaces CatalogCoreMismatchError and the render explanation after a failed pair (breaking, in the beta). The missing-core advice speaks to both the module author and the instance owner (library#280). One library release. Needed by opm-controller#379."
+idea_history:
+  - "One core-major rule in the kernel. A public check on a built platform reports each enabled catalog on another core major, lower or higher. Kernel.Render refuses such a pairing before it evaluates anything, with the same error. A platform that does not build on such a catalog returns a typed error that names both majors, with the CUE error as its cause (library#279). The missing-core advice speaks to both the module author and the instance owner (library#280). One library release. Needed by opm-controller#379."
+claims:
+  - id: "c1"
+    claim: "When the platform package fails to build, the kernel still holds the loaded build instances, so it can read the core major of each module from them and name both majors"
+    mark: true
+    source: "opm/internal/loader/load.go:117"
+    read_at: "a8c4a0a2"
+  - id: "c2"
+    claim: "Kernel.Render has the platform's load graph before it evaluates anything, so a refusal can run before evaluation"
+    mark: true
+    source: "opm/kernel/render.go:384"
+    read_at: "a8c4a0a2"
+  - id: "c3"
+    claim: "A platform on core 1 that registers the published catalog 4.8.0 (core 2) builds with no error"
+    mark: true
+    source: "opm/kernel/flow_core_mismatch_integration_test.go:56"
+    read_at: "a8c4a0a2"
+  - id: "c4"
+    claim: "The kernel names a catalog on another core major only after a pair of a render failed the concreteness check"
+    mark: true
+    source: "opm/kernel/render_core_mismatch.go:66"
+    read_at: "a8c4a0a2"
+  - id: "c5"
+    claim: "The read of the core imports of each module is in an internal package, so no frontend can call it"
+    mark: true
+    source: "opm/internal/coregraph/coregraph.go:35"
+    read_at: "a8c4a0a2"
+  - id: "c6"
+    claim: "A platform that does not build returns a plain wrapped CUE error that names no core major (library#279)"
+    mark: true
+    source: "opm/internal/loader/load.go:129"
+    read_at: "a8c4a0a2"
+  - id: "c7"
+    claim: "The missing-core advice names two actions that only the module author can take (library#280)"
+    mark: true
+    source: "opm/errors/module_core.go:32"
+    read_at: "a8c4a0a2"
+  - id: "c8"
+    claim: "A spec requirement says Kernel.Render never refuses a render for its core majors alone and reads no load graph before a pair failed; the owner's answer reverses it"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md:1043"
+    read_at: "a8c4a0a2"
+  - id: "c9"
+    claim: "A spec requirement fixes the text of the missing-core advice"
+    mark: true
+    source: "openspec/specs/schema-dispatch/spec.md:569"
+    read_at: "a8c4a0a2"
+  - id: "c10"
+    claim: "Today the compared major is the platform module's own core, not the kernel's"
+    mark: true
+    source: "opm/kernel/render_core_mismatch.go:86"
+    read_at: "a8c4a0a2"
+  - id: "c11"
+    claim: "Nothing compares the core major of the platform module itself with the kernel's major"
+    mark: true
+    source: "opm/internal/modversion/modversion.go:23"
+    read_at: "a8c4a0a2"
+  - id: "c12"
+    claim: "A disabled registry entry still imports its catalog into the platform build"
+    mark: true
+    source: "opm/helper/platformmodule/generate.go:70"
+    read_at: "a8c4a0a2"
+  - id: "c13"
+    claim: "Platform.CoreFloor is a public platform check that Kernel.Render calls before staging: the pattern for a new check"
+    mark: true
+    source: "opm/platform/contracts.go:187"
+    read_at: "a8c4a0a2"
+  - id: "c14"
+    claim: "The change modifies the requirement: The kernel reads the core imports of a platform's modules from its load graph"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md"
+    read_at: "a8c4a0a2"
+  - id: "c15"
+    claim: "The change modifies the requirement: A test fails when a CUE release changes the load graph"
+    mark: true
+    source: "openspec/specs/single-build-render/spec.md"
+    read_at: "a8c4a0a2"
+  - id: "c16"
+    claim: "The change modifies the requirement: Every path other than the exported three lives in opm/internal/corepath"
+    mark: true
+    source: "openspec/specs/schema-dispatch/spec.md"
+    read_at: "a8c4a0a2"
+  - id: "c17"
+    claim: "The change modifies the requirement: The message of ModuleCoreMissingError names the facts and one action"
+    mark: true
+    source: "openspec/specs/schema-dispatch/spec.md"
+    read_at: "a8c4a0a2"
+  - id: "c18"
+    claim: "The change modifies the requirement: ConfigValidationError projects nothing and the library has no parallel walking API and none of the retired error names"
+    mark: true
+    source: "openspec/specs/config-validation/spec.md"
+    read_at: "a8c4a0a2"
+critical:
+  - behaviour: "A platform with an enabled catalog on another core major is refused"
+    criterion: "public-contract"
+    why: "The controller and the cli read the refusal and its error fields to set a status and an exit."
+    by: "agent"
+    at: "2026-12-18T10:37:47Z"
+    dropped_by: "agent"
+    dropped_why: "Renamed to the requirement of the change"
+    dropped_at: "2026-12-18T10:47:05Z"
+  - behaviour: "AcquirePlatformFromDir refuses a platform on another core major than the kernel"
+    criterion: "public-contract"
+    why: "The controller and the cli read the refusal and its error fields to set a status and an exit."
+    by: "agent"
+    at: "2026-12-18T10:47:05Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
+entries:
+  - id: "q1"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-18T09:34:04Z"
+    question: "Which core major is the yardstick of the check?"
+    background: "Today the kernel compares each catalog with the core major that the platform module imports. A platform that the controller generates always imports the kernel's own core major, but a platform that a person writes by hand can import another one, and nothing checks the platform module itself against the kernel today."
+    options:
+      a: "The kernel's own core major: the platform module and every enabled catalog must import it"
+      b: "The platform module's core major: every enabled catalog must match the platform, as the render explanation does today"
+    pros:
+      a: "One rule, the one you stated (a major is breaking); also catches a hand-written platform that is wholly on core 2 under a core 1 kernel"
+      b: "Keeps the comparison the kernel already makes; a smaller change"
+    cons:
+      a: "A hand-written platform on another major that renders today by luck is refused"
+      b: "A platform wholly on another major than the kernel passes the check and fails later in the render"
+    recommended: "a"
+    reason: "The kernel builds against one core major (modversion.CorePath); anything else in the build is the case the owner wants refused."
+    stakes: "What the check refuses, in the controller and in the cli"
+    stopped: null
+    holds_up: "Where the check runs and its error"
+    predicted_answer: "a"
+    predicted_outcome: "The check compares every core import of the platform's enabled graph with opmodel.dev/core@v1; a test with a whole platform on core 2 is refused"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: The kernel builds against one core major (modversion.CorePath); anything else in the build is the case the owner wants refused."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T10:37:47Z"
+    thoughts: "The platform module itself is checked too, so the error must also cover a platform with no catalog on another major."
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4810G09R8DSQDFC76VGSE6"
+      key: "q-e19e3712"
+  - id: "q2"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-18T09:34:04Z"
+    question: "Does a disabled registry entry on another core major count?"
+    options:
+      a: "No: only enabled entries are checked"
+      b: "Yes: every entry is checked"
+    cons:
+      b: "It refuses a platform whose admin disabled the catalog to step around it; the workspace run's idea line says enabled"
+    recommended: "a"
+    reason: "The idea line that the owner approved says each enabled catalog, and a disabled entry renders nothing."
+    predicted_answer: null
+    predicted_outcome: "A test with a disabled entry on core 2 is not refused"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T09:34:04Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q3"
+    type: "decision"
+    phase: "idea"
+    scope: "product"
+    kind: "choice"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-18T09:34:04Z"
+    question: "What does the missing-core advice say?"
+    options:
+      a: "Use a release of the module that lists core at the kernel's major; its author adds core at that major, directly or through a catalog on that major"
+      b: "Keep the advice for the author and add a second sentence for the instance owner"
+    cons:
+      b: "Two actions again, where the spec asks for one"
+    recommended: "a"
+    reason: "The issue proposes it, and it reads right for both readers with one action."
+    predicted_answer: null
+    predicted_outcome: "The spec scenario on the missing-core message changes; the two text tests are updated"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T09:34:04Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q4"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-18T10:37:57Z"
+    question: "Where does the kernel refuse a platform on another core major?"
+    background: "Every frontend gets its platform from one kernel call, AcquirePlatformFromDir: the controller, the cli config and render, and Render accepts no platform from anywhere else. That call already must name both majors when the build fails (library#279). Your workspace answer said the library exports a check that the controller calls; the other place is that acquire call itself, which would also refuse a platform that does build."
+    options:
+      a: "An exported check on the platform: acquire returns the platform, the controller calls the check after acquire, and Render calls it at its start, like the core floor check today"
+      b: "The acquire call refuses: AcquirePlatformFromDir returns the core major error and no platform; the controller and the cli only read the error type; Render needs no check, because no mismatched platform can reach it"
+    pros:
+      a: "Matches your workspace answer as written; a caller can still load a mismatched platform to show its catalogs"
+      b: "One place covers library#279 and opm-controller#379; no frontend can forget to call the check"
+    cons:
+      a: "Each frontend must remember the call; a cli command that only reads the platform shows it as fine"
+      b: "Revises your workspace answer; no tool can load a mismatched platform to inspect it; Render holds no refusal of its own"
+    recommended: "b"
+    reason: "Every path to a platform runs through acquire (opm/kernel/render.go:43, cli internal/config/platform.go:77, controller platform_controller.go:259), so one refusal there covers every frontend. My judgement on the trade-off."
+    stakes: "Which calls fail, and what the controller run changes"
+    stopped: null
+    holds_up: "The error type, the seams and the slices"
+    predicted_answer: "b"
+    predicted_outcome: "AcquirePlatformFromDir returns the core major error for a core 1 platform with catalog 4.8.0; the controller run adds no new kernel call, only an error-type match"
+    answer:
+      choice: "b"
+      text: null
+      why: "recommendation: Every path to a platform runs through acquire (opm/kernel/render.go:43, cli internal/config/platform.go:77, controller platform_controller.go:259), so one refusal there covers every frontend. My judgement on the trade-off."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T10:40:36Z"
+    thoughts: "The owner accepted a revision of the workspace answer: no exported check method; the error type is the contract the frontends read."
+    evidence: null
+    leads_to: "idea"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4BPB4JPJ275217X0SS5C2K"
+      key: "q-4f326e09"
+  - id: "q5"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-18T10:38:05Z"
+    question: "What becomes of the old render explanation and its error type?"
+    background: "Today, after a pair of a render fails, the kernel explains the failure with CatalogCoreMismatchError, which lists the failed pairs in a Failed field. Once the kernel refuses every mismatch up front, that explanation never runs. The type is public, but no code in the cli, the controller or the portal uses it. The new refusal must also cover a platform module that is itself on another major, which a type named for a catalog does not fit."
+    options:
+      a: "Remove the explanation; one new error type for every core major refusal (for example CoreMajorMismatchError: the kernel major, and each module on another major with its version and majors, plus the CUE error as cause when the build failed); CatalogCoreMismatchError is removed, released as a breaking change with a note"
+      b: "Keep CatalogCoreMismatchError and reuse it for the refusal: Failed stays and is always empty, and a field is added for the platform module case; the explanation stays as dead code"
+    pros:
+      a: "One error, one rule; no field that is always empty; no dead code"
+      b: "No breaking change in the public API"
+    cons:
+      a: "A breaking change of a public type in the beta (no known user)"
+      b: "A field that is always empty and a name that does not fit the platform case; dead code to keep"
+    recommended: "a"
+    reason: "No frontend uses the type (grep of cli, opm-controller, opm-portal), and the beta takes breaks as feat! with a note."
+    stakes: "The public error API of the kernel"
+    stopped: null
+    holds_up: "The interface sheet and the spec delta"
+    predicted_answer: "a"
+    predicted_outcome: "render_core_mismatch.go and its test are deleted; the release is a feat! with a BREAKING CHANGE note"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: No frontend uses the type (grep of cli, opm-controller, opm-portal), and the beta takes breaks as feat! with a note."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T10:40:36Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4BPB4JPJ275217X0SS5C2K"
+      key: "q-e1ece33a"
+  - id: "q6"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-18T10:40:58Z"
+    question: "Test seam of the acquire refusal: where do its tests go?"
+    options:
+      a: "Kernel.AcquirePlatformFromDir, with platforms written by the platformmodule helper against the in-process registry (registrytest), whose catalog copies are rewritten onto another core major"
+      b: "Only the published-catalog flow test against the real registry"
+    cons:
+      b: "Needs the network and a published catalog on each major; cannot make a lower major, a disabled entry or a failed build on demand"
+    recommended: "a"
+    reason: "The render mismatch tests already use this harness (opm/kernel/render_core_mismatch_test.go:55); it catches the refusal of a built platform, of a failed build with its CUE cause, of a platform module on another major, of a lower and a higher major, that a disabled entry passes, and that no platform comes back. It misses the published catalogs, which the updated flow integration test covers."
+    predicted_answer: null
+    predicted_outcome: "A new kernel test file of acquire refusal cases runs with no network"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:40:58Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q7"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-18T10:40:59Z"
+    question: "Test seam of the new error type: where do its tests go?"
+    options:
+      a: "The opm/errors package: CoreMajorMismatchError.Error and Unwrap, built by hand"
+      b: "Only through the acquire tests"
+    cons:
+      b: "Every wording case would need a registry build; slow for text cases"
+    recommended: "a"
+    reason: "The errors package already tests each error text this way (opm/errors/module_core_test.go). Catches the first sentence, both majors, the one action, and that errors.Is reaches the CUE cause. Misses whether acquire fills the fields right, which the acquire seam covers."
+    predicted_answer: null
+    predicted_outcome: "A core_major_test.go in opm/errors; core_mismatch_test.go is removed"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:40:59Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q8"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q3"
+    replaces: null
+    asked: "2026-12-18T10:40:59Z"
+    question: "Test seam of the missing-core advice: where do its tests go?"
+    options:
+      a: "The opm/errors package: ModuleCoreMissingError.Error"
+    cons: null
+    recommended: "a"
+    reason: "The two text tests that pin the advice live there (module_core_test.go:35, :57); the spec scenario of schema-dispatch names the text."
+    predicted_answer: null
+    predicted_outcome: "Two updated assertions in module_core_test.go"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "rule"
+      rule: "opm/errors/module_core_test.go"
+      at: "2026-12-18T10:40:59Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q9"
+    type: "decision"
+    phase: "idea"
+    scope: "architecture"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-18T10:40:59Z"
+    question: "Test seam of the removed render explanation: where do its tests go?"
+    options:
+      a: "Kernel.Render with a matched platform whose pair fails (plain transform errors, no core major error), and the published-catalog flow test, which now expects the acquire refusal"
+      b: "No test: removed code needs none"
+    cons:
+      b: "Nothing would show that a failed pair on a matched platform still reports its transform errors"
+    recommended: "a"
+    reason: "The render mismatch tests (render_core_mismatch_test.go) and the flow test (flow_core_mismatch_integration_test.go:27) are the ones that change. Catches that Render reports transform errors unchanged and that the flow stops at acquire. Misses nothing the acquire seam does not hold."
+    predicted_answer: null
+    predicted_outcome: "render_core_mismatch_test.go is deleted; flow_core_mismatch_integration_test.go asserts the acquire error"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:40:59Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q10"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-18T10:41:53Z"
+    question: "Where does the core major check live?"
+    options:
+      a: "A new file opm/kernel/acquire_core_major.go that AcquirePlatformFromDir calls; render_core_mismatch.go is deleted and its entry helpers move into the new file; coregraph also reads a *build.Instance"
+      b: "Inside opm/platform, as a method that acquire calls"
+    cons:
+      b: "The platform package cannot see the load graph of a failed build, and a method would become public surface that the owner chose not to export"
+    recommended: "a"
+    reason: "The kernel owns acquire and the internal coregraph read; one file holds the whole rule."
+    predicted_answer: null
+    predicted_outcome: "opm/kernel/render_core_mismatch.go and its test are gone; one new kernel file and its test"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:53Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "The kernel then reads registry entries in a second place beside opm/platform, and the two readers can drift apart."
+    observed: null
+  - id: "q11"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-18T10:41:53Z"
+    question: "How does acquire read the load graph when the platform build fails?"
+    options:
+      a: "loader.LoadDir returns an internal typed build error that holds the loaded *build.Instance, and the kernel reads the graph from it with errors.As"
+      b: "The loader runs the core major check itself"
+      c: "The kernel loads the package a second time after a failed build"
+    cons:
+      b: "The loader would need the kernel's core and the meaning of a registry entry; it judges no artifact today"
+      c: "A second load of the whole graph, and two code paths that can disagree"
+    recommended: "a"
+    reason: "The instances are already in hand at load.go:127; the error text stays as it is today for every other caller."
+    predicted_answer: null
+    predicted_outcome: "A failed platform build with a catalog on core 2 returns CoreMajorMismatchError whose Unwrap gives the CUE build error"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:53Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "The loader error type may need care so that no existing caller's errors.Is or text match changes."
+    observed: null
+  - id: "q12"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-18T10:41:53Z"
+    question: "Which modules does the check read on a platform that builds?"
+    options:
+      a: "The platform module and each catalog module of an enabled registry entry, by the core modules each imports itself"
+      b: "Every module of the load graph under an enabled entry, its dependencies included"
+    cons:
+      b: "Reports a dependency the operator never pinned, and needs a walk per entry with no case seen"
+    recommended: "a"
+    reason: "The owner's rule names the platform and its enabled catalogs; a catalog's own core import is what the pin of the entry chooses."
+    predicted_answer: null
+    predicted_outcome: "A disabled entry on core 2 passes; an enabled one is refused"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:53Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "If a published catalog's own dependency imports another core, a build that passes the check can still fail in the render with no clear error."
+    observed: null
+  - id: "q13"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-18T10:41:53Z"
+    question: "Which modules does the check read on a platform that does not build?"
+    options:
+      a: "Every module of the load graph that imports a core other than the kernel's; with none, the build error returns unchanged"
+      b: "Only the modules of enabled entries"
+    cons:
+      b: "The enable field is not known before evaluation, and a failed build cannot be evaluated"
+    recommended: "a"
+    reason: "The loader has only the import graph at that point (load.go:117-129)."
+    predicted_answer: null
+    predicted_outcome: "A failed build on a disabled core 2 entry is reported as a core major mismatch; a failed build with every module on core 1 returns the plain build error"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:53Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q14"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-18T10:41:54Z"
+    question: "What does CoreMajorMismatchError hold, and what does it say?"
+    options:
+      a: "Fields Platform (module path of the platform), KernelCore, Modules (each with Module, Version as the platform pins it, Cores) and Cause; Unwrap returns Cause. Text: the first module named with its version and core, then the kernel's core, then one action: use a release of that module that is built on the kernel's core; more modules listed after"
+      b: "One error per module, joined"
+    cons:
+      b: "The controller and the cli would need to walk a join to fill one condition"
+    recommended: "a"
+    reason: "One value for one refusal, as the owner approved; the text keeps the one-action form of the missing-core advice (schema-dispatch spec 569-577)."
+    predicted_answer: null
+    predicted_outcome: "errors.As on the acquire error gives one value; its Error starts with the module and both majors"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:54Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q15"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q5"
+    replaces: null
+    asked: "2026-12-18T10:41:54Z"
+    question: "Where does Version come from?"
+    options:
+      a: "The dependency pin in the platform module's cue.mod/module.cue, on both paths; empty when the module has no pin"
+      b: "The version of the registry entry"
+    cons:
+      b: "Not known when the build fails, so the two paths would give different values"
+    recommended: "a"
+    reason: "The pin is readable from the Source with no build, and the generator writes the entry version as that pin (platformmodule generate.go)."
+    predicted_answer: null
+    predicted_outcome: "Both refusal paths fill Version the same way"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:41:54Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "A hand-written platform may not pin a catalog in its own module.cue in a way the read expects, leaving Version empty."
+    observed: null
+  - id: "q16"
+    type: "decision"
+    phase: "idea"
+    scope: "slices"
+    kind: "choice"
+    status: "replaced"
+    opened_by: "q14"
+    replaces: null
+    asked: "2026-12-18T10:42:26Z"
+    question: "How is the change cut into slices?"
+    options:
+      a: "S1 tracer: a platform that fails to build on a catalog of another core major gets CoreMajorMismatchError with the CUE error as cause (loader, coregraph, kernel acquire, errors); S2: a platform that builds is refused for an enabled catalog on a higher or lower major and for a platform module on another major, and a disabled entry passes; S3: the render explanation and CatalogCoreMismatchError are removed (breaking), the flow test expects the acquire refusal, specs, glossary and diagnostics page follow; S4: the missing-core advice gives one action for both readers (library#280)"
+      b: "S1 is the built platform refusal, and the failed build comes second"
+    cons:
+      b: "The built path does not cross the loader, so the first slice would not cross every layer the change touches"
+    recommended: "a"
+    reason: "The failed-build path is the one scenario that crosses all four layers; the rest each add one capability on top."
+    predicted_answer: null
+    predicted_outcome: "Four slices; S1 depends on none, S2 and S3 on S1, S4 on none"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:42:26Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+  - id: "q17"
+    type: "decision"
+    phase: "idea"
+    scope: "flow"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-18T10:42:54Z"
+    question: "Is this change part of an enhancement in the store opm-enhancements?"
+    background: "The library sends a major feature of several repos to the enhancement store. The workspace run judged this work a bug fix in three repos (library, then opm-controller, then opm-portal), not an enhancement."
+    options:
+      a: "No: a plain library change, with no enhancement line"
+      b: "Yes: name the enhancement it delivers"
+    pros:
+      a: "Matches the workspace run; no store record to keep"
+      b: "The store would record the rule across repos"
+    cons:
+      a: "The cross-repo rule has no record in the store"
+      b: "An enhancement entry for a bug fix, which the store is not for"
+    recommended: "a"
+    reason: "Enhancements are major features; this is a bug fix (workspace AGENTS.md, Workspace section)."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "The proposal holds no enhancement line"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: Enhancements are major features; this is a bug fix (workspace AGENTS.md, Workspace section)."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T10:47:25Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4BZ0D5A4N5MHXABY7H3H7Q"
+      key: "q-1354eab1"
+  - id: "q18"
+    type: "decision"
+    phase: "idea"
+    scope: "flow"
+    kind: "question"
+    status: "settled"
+    opened_by: "idea"
+    replaces: null
+    asked: "2026-12-18T10:42:54Z"
+    question: "Is this change part of an open item in the library issues?"
+    background: "The tracker of the library is its GitHub issues. The change closes library#279 and library#280, which you moved into this run; it is needed by opm-controller#379. A Part of line names a parent item that the change is one step of."
+    options:
+      a: "No parent item: the pull request closes library#279 and library#280, and the proposal names opm-controller#379 as the reason"
+      b: "Name a parent item for a Part of line"
+    pros:
+      a: "The two issues are the whole scope; no extra item"
+      b: "Links the change to a wider plan"
+    cons:
+      a: "No link to a wider plan in the library issues"
+      b: "No open library item covers this work that I know of"
+    recommended: "a"
+    reason: "The open library issues hold no parent item for core majors (gh issue list, open-platform-model/library)."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "The pull request body says it closes library#279 and library#280; no Part of line"
+    answer:
+      choice: "a"
+      text: null
+      why: "recommendation: The open library issues hold no parent item for core majors (gh issue list, open-platform-model/library)."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T10:47:25Z"
+    thoughts: "The owner wants a tracking issue in the org repo .github for the three repos instead of a library item."
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4BZ0D5A4N5MHXABY7H3H7Q"
+      key: "q-990a4ca4"
+  - id: "q19"
+    type: "decision"
+    phase: "idea"
+    scope: "program-design"
+    kind: "choice"
+    status: "settled"
+    opened_by: "q1"
+    replaces: null
+    asked: "2026-12-18T10:45:50Z"
+    question: "Where does the kernel's core major come from?"
+    options:
+      a: "The major of the kernel's schema release, read as the synthesis reads it (resolveCoreVersion): the pin of the default loader, or the schema cache for any other loader"
+      b: "The constant opmodel.dev/core@v1 of modversion"
+    cons:
+      b: "A kernel built with a loader on another major would refuse every platform on its own major, and disagree with the missing-core check of synthesis"
+    recommended: "a"
+    reason: "One kernel major for both core checks; synthesis already reads it this way (opm/kernel/synth.go:272)."
+    predicted_answer: null
+    predicted_outcome: "A kernel whose loader pins core 2 accepts a platform on core 2 and refuses one on core 1"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:45:50Z"
+    thoughts: null
+    evidence: null
+    leads_to: "none"
+    doubt: "With a bare-major loader the check loads the schema at acquire, a registry call that acquire did not make before."
+    observed: null
+  - id: "q20"
+    type: "decision"
+    phase: "idea"
+    scope: "slices"
+    kind: "question"
+    status: "settled"
+    opened_by: "q14"
+    replaces: "q16"
+    asked: "2026-12-18T10:46:04Z"
+    question: "How is the change cut into slices?"
+    background: null
+    options:
+      a: "S1 tracer: a platform that fails to build on a catalog of another core major gets CoreMajorMismatchError with the CUE error as cause (loader, coregraph, kernel acquire, errors); S2: a platform that builds is refused for an enabled catalog on a higher or lower major and for a platform module on another major, a disabled entry passes, and the render explanation goes with its tests, because a mismatched platform can no longer reach Render; S3: CatalogCoreMismatchError and the unused registry version path are removed (breaking), with the godoc, glossary and site pages; S4: the missing-core advice gives one action for both readers (library#280)"
+      b: "S2 refuses at acquire and S3 removes the render explanation"
+    pros:
+      a: "Each slice ends green"
+      b: "Smaller S2"
+    cons:
+      a: "S2 holds both the refusal and the removal of the explanation"
+      b: "Once acquire refuses, the render mismatch tests cannot acquire their platforms, so S2 would end red"
+    recommended: "a"
+    reason: "The render mismatch tests acquire core 2 platforms (render_core_mismatch_test.go:72), so the refusal and their removal must land together."
+    stakes: null
+    stopped: null
+    holds_up: null
+    predicted_answer: "a"
+    predicted_outcome: "Four slices; S1 and S4 depend on none, S2 on S1, S3 on S2"
+    answer:
+      choice: "a"
+      text: null
+      why: null
+      by: "agent"
+      rule: null
+      at: "2026-12-18T10:46:04Z"
+    thoughts: "The first cut kept the removal of the explanation apart from the refusal, which would leave the render tests red between slices."
+    evidence: null
+    leads_to: "none"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "chat"
+      message: null
+      key: null
