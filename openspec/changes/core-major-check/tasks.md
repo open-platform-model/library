@@ -13,14 +13,14 @@
 
 ## 2. A platform that builds on another core major is refused
 
-- [ ] 2.1 `opm/internal/registrytest`: serve a catalog copy on a lower core major (`opmodel.dev/core@v0`) beside the copy on core 2
-- [ ] 2.2 `opm/kernel`: add acquire tests that cover "An enabled catalog on a higher core major is refused", "An enabled catalog on a lower core major is refused", "A platform module on another core major is refused", "A disabled catalog on another core major is not refused" and "A refusal of a platform that builds holds no cause"
-- [ ] 2.3 `opm/kernel`: add a render test that covers "A missing value on the kernel's core major stays a transform error"
-- [ ] 2.4 `opm/kernel`: change the flow test to cover "The published catalog on core 2 is refused on a core 1 platform"
-- [ ] 2.5 `opm/internal/coregraph`: make the load graph test cover "A CUE release that changes the load graph is noticed", with a message that names the refusal of `AcquirePlatformFromDir`
-- [ ] 2.6 `opm/kernel`: after the shape gate, read the core imports of the platform module and of each enabled registry entry, and refuse with `CoreMajorMismatchError` and no platform
-- [ ] 2.7 `opm/kernel`: remove the render explanation (`render_core_mismatch.go`) and its tests, and move the read of the enabled entries into the acquire check
-- [ ] 2.8 Run `task check:fast`, `task lint` and `task cue:test:flow`
+- [x] 2.1 `opm/internal/registrytest`: serve a catalog copy on a lower core major (`opmodel.dev/core@v0`) beside the copy on core 2
+- [x] 2.2 `opm/kernel`: add acquire tests that cover "An enabled catalog on a higher core major is refused", "An enabled catalog on a lower core major is refused", "A platform module on another core major is refused", "A disabled catalog on another core major is not refused" and "A refusal of a platform that builds holds no cause"
+- [x] 2.3 `opm/kernel`: add a render test that covers "A missing value on the kernel's core major stays a transform error"
+- [x] 2.4 `opm/kernel`: change the flow test to cover "The published catalog on core 2 is refused on a core 1 platform"
+- [x] 2.5 `opm/internal/coregraph`: make the load graph test cover "A CUE release that changes the load graph is noticed", with a message that names the refusal of `AcquirePlatformFromDir`
+- [x] 2.6 `opm/kernel`: after the shape gate, read the core imports of the platform module and of each enabled registry entry, and refuse with `CoreMajorMismatchError` and no platform
+- [x] 2.7 `opm/kernel`: remove the render explanation (`render_core_mismatch.go`) and its tests, and move the read of the enabled entries into the acquire check
+- [x] 2.8 Run `task check:fast`, `task lint` and `task cue:test:flow`
 
 ## 3. The old mismatch error is gone
 

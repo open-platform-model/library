@@ -289,20 +289,30 @@ func (k *Kernel) AcquireCatalogFromDir(ctx context.Context, dirPath string) (*ca
 // mapping used for the platform's catalog imports is the kernel's
 // ([WithRegistry]); the verb takes no per-call override.
 //
-// A platform package that loads but does not build is refused with a
-// [*oerrors.CoreMajorMismatchError] when a module of its load graph imports a
-// core module of another major than the kernel's. A core major is a breaking
-// change. The kernel's core major is the major of its schema release, read as
-// [Kernel.SynthesizeInstance] reads it: the pin of the configured
-// [schema.OCILoader] when it pins an exact release (opmodel.dev/core@v1 with
-// the default loader), else through the kernel's schema cache. The enable
-// field of a `#registry` entry cannot be read from a failed build, so every
-// module of the load graph counts, the platform module included. The error
-// names each such module with the version that the platform module pins in
-// its cue.mod/module.cue (empty when it pins none) and the core modules it
-// imports, and it holds the build error as its Cause, so errors.Is and
-// errors.As still reach the CUE error. When every module of the graph is on
-// the kernel's core major, when the load graph cannot be read, or when the
+// A core major is a breaking change, so a platform on another core major than
+// the kernel's, lower or higher, is refused with a
+// [*oerrors.CoreMajorMismatchError] and no platform. The kernel's core major
+// is the major of its schema release, read as [Kernel.SynthesizeInstance]
+// reads it: the pin of the configured [schema.OCILoader] when it pins an
+// exact release (opmodel.dev/core@v1 with the default loader), else through
+// the kernel's schema cache. The core modules of a module are the ones its
+// own packages import, read from the load graph of the package. The error
+// names each module on another core major with the version that the platform
+// module pins in its cue.mod/module.cue (empty when it pins none) and the
+// core modules it imports.
+//
+// A platform package that builds is checked after the shape gate and before
+// the platform is constructed. The modules that count are the platform module
+// and the catalog module of each enabled `#registry` entry; a disabled entry
+// does not count. The error holds no Cause. When the kernel's core release
+// cannot be resolved, that error is returned and no platform.
+//
+// A platform package that loads but does not build is checked too. The
+// enable field of a `#registry` entry cannot be read from a failed build, so
+// every module of the load graph counts, the platform module included, and
+// the error holds the build error as its Cause, so errors.Is and errors.As
+// still reach the CUE error. When every module of the graph is on the
+// kernel's core major, when the load graph cannot be read, or when the
 // kernel's core release cannot be resolved, the build error is returned
 // unchanged.
 //
@@ -317,6 +327,9 @@ func (k *Kernel) AcquirePlatformFromDir(ctx context.Context, dirPath string) (*p
 	val, src, err := k.acquireDir(ctx, cuecontext.New(), verb, dirPath, loader.PlatformSpec, false)
 	if err != nil {
 		return nil, k.failedBuildCoreMajor(src, err)
+	}
+	if err := k.builtCoreMajor(src, val); err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
 	plat, err := platform.NewPlatformFromValue(val)
 	if err != nil {
