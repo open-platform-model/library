@@ -36,3 +36,10 @@
 - [x] 4.2 `opm/errors`: change the action of the message to one action for both readers, and update its doc comment
 - [x] 4.3 Update `docs/site/diagnostics/module-core-missing.md`
 - [x] 4.4 Run `task check:fast` and `task lint`
+
+## 5. Render refuses a platform on another core major
+
+- [ ] 5.1 `opm/kernel`: add render tests that cover "A platform with a hand-set source on another core major is refused by Render" and "A platform on the kernel's core major renders"
+- [ ] 5.2 `opm/kernel`: in `Render`, after the core floor check and before staging, run the core major check of acquire on `in.Platform` and refuse with `render refused before staging`
+- [ ] 5.3 `opm/kernel`: update the docs of `Render`, `RenderError` and the kernel package doc, and the "Where it is raised" part of `docs/site/diagnostics/core-major-mismatch.md`
+- [ ] 5.4 Run `task check:fast` and `task lint`

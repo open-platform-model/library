@@ -10,7 +10,7 @@ Part of https://github.com/open-platform-model/.github/issues/46
 
 - `Kernel.AcquirePlatformFromDir` refuses a platform whose module, or whose enabled catalog, imports a core major other than the kernel's (`opmodel.dev/core@v1`), lower or higher. It returns no platform.
 - A platform that does not build gets the same refusal when a module of its load graph imports another core major. The CUE build error stays as the cause.
-- **BREAKING**: a new error type `CoreMajorMismatchError` in `opm/errors` carries every core major refusal. `CatalogCoreMismatchError` is removed, together with the explanation that `Kernel.Render` gave after a failed pair. No mismatched platform can reach `Render` any more.
+- **BREAKING**: a new error type `CoreMajorMismatchError` in `opm/errors` carries every core major refusal. `CatalogCoreMismatchError` is removed, together with the explanation that `Kernel.Render` gave after a failed pair. `Kernel.Render` runs the same check at its start, before staging, so a platform that a caller built by hand is refused too.
 - The message of `ModuleCoreMissingError` names one action that both the module author and the instance owner can follow.
 
 ## User stories

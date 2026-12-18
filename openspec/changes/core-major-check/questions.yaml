@@ -109,6 +109,14 @@ critical:
     dropped_by: null
     dropped_why: null
     dropped_at: null
+  - behaviour: "Kernel.Render refuses a platform on another core major before staging"
+    criterion: "public-contract"
+    why: "A frontend that builds its own platform relies on Render to refuse a platform on another core major."
+    by: "agent"
+    at: "2026-12-18T12:22:44Z"
+    dropped_by: null
+    dropped_why: null
+    dropped_at: null
 entries:
   - id: "q1"
     type: "decision"
@@ -802,3 +810,46 @@ entries:
       via: "chat"
       message: null
       key: null
+  - id: "q21"
+    type: "decision"
+    phase: "build"
+    scope: "architecture"
+    kind: "question"
+    status: "settled"
+    opened_by: "q4"
+    replaces: null
+    asked: "2026-12-18T11:58:52Z"
+    question: "Does Kernel.Render also check the core majors of the platform it is given?"
+    background: "You chose the refusal at acquire because no mismatched platform could reach Render. The docs pass found that this holds only for callers that follow the documented contract: Platform.Source is an exported field, so code can build a platform by hand, set its Source and pass it to Render without AcquirePlatformFromDir. Your first workspace answer was that Render refuses at its start with the same check and error."
+    options:
+      a: "No: acquire only. Render trusts its documented contract (RenderInput.Platform must come from AcquirePlatformFromDir), and the spec text says so in place of 'cannot reach'"
+      b: "Yes: Render runs the same check at its start, before staging, as it does for the core floor, with the same CoreMajorMismatchError; one more slice with its tests"
+    pros:
+      a: "No more code; the cli and the controller already go through acquire"
+      b: "No path to a render on another major, whatever the caller does; matches your first answer"
+    cons:
+      a: "A caller that breaks the contract renders on another major with no clear error"
+      b: "One more slice and a spec change before verify; each render reads the load graph once (cheap: no evaluation)"
+    recommended: "b"
+    reason: "The read is a walk of the load graph with no evaluation, so the cost is small, and it closes the gap that the docs pass found (opm/platform/platform.go: Source is exported)."
+    stakes: "Whether a render on another core major is possible at all"
+    stopped: null
+    holds_up: "verify"
+    predicted_answer: "b"
+    predicted_outcome: "A fix slice: Render refuses a platform on another core major before staging, with a test that builds a platform with a hand-set Source"
+    answer:
+      choice: "b"
+      text: null
+      why: "recommendation: The read is a walk of the load graph with no evaluation, so the cost is small, and it closes the gap that the docs pass found (opm/platform/platform.go: Source is exported)."
+      by: "owner"
+      rule: null
+      at: "2026-12-18T12:22:04Z"
+    thoughts: "The owner wants no path to a render on another core major, whatever the caller does; acquire refuses and Render checks again."
+    evidence: null
+    leads_to: "idea"
+    doubt: null
+    observed: null
+    asked_in:
+      via: "inbox"
+      message: "msg_01MA4GA3V30DPQXJT7ZYE0VG3Y"
+      key: "q-281558e3"

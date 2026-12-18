@@ -6,7 +6,7 @@
 
 Today the kernel names a core major mismatch only inside `Kernel.Render`, after a pair failed the concreteness check (`opm/kernel/render_core_mismatch.go`). It compares each catalog with the core of the platform module, through the internal read `coregraph.Imports`. The cli, opm-controller and opm-portal use no part of that report.
 
-`AcquirePlatformFromDir` is the only way to get a platform with a `Source`, and `Render` refuses a platform with no `Source`. So a refusal in acquire covers every frontend and every render.
+Every frontend gets its platform from `AcquirePlatformFromDir`, so a refusal there covers the cli and the controller. `Platform.Source` is an exported field, so a caller can also build a platform by hand and pass it to `Render`. `Render` therefore runs the same check at its start, beside the core floor check.
 
 ## Goals / Non-Goals
 
@@ -42,6 +42,7 @@ Settled at Architecture design.
 | Platform acquisition refusal | `Kernel.AcquirePlatformFromDir`, with platforms written by `platformmodule` against the in-process registry of `opm/internal/registrytest`, whose catalog copies are moved onto another core major | the refusal of a platform that builds, of a failed build with its CUE cause, of a platform module on another major, of a lower and a higher major; that a disabled entry passes; that no platform comes back | the published catalogs on the public registry, which the flow test covers | the in-process registry stands in for the OCI registry; the flow test uses the public registry |
 | Core major error | `opm/errors`: `CoreMajorMismatchError.Error` and `Unwrap`, on values built by hand | the first sentence, both majors, the one action, every module named, the cause at the end and through `Unwrap` | whether acquire fills the fields right | none |
 | Missing-core advice | `opm/errors`: `ModuleCoreMissingError.Error` | the one action for both readers, the facts and the cause at the end | whether synthesis gives the error | none |
+| Render core major refusal | `Kernel.Render` on a platform built by hand, with its `Source` set and an enabled catalog on core 2; and on an acquired platform on the kernel's major | that `Render` refuses before staging with `CoreMajorMismatchError` and a nil cause; that a platform on the kernel's major still renders | which check inside `Render` refused | the in-process registry |
 | Render with no core major explanation | `Kernel.Render` on a platform whose catalog is on the kernel's major and whose pair fails; the flow test with the published catalog 4.8.0 | that a failed pair keeps its transform error; that the published case stops at acquire | nothing that the acquire seam does not hold | the in-process registry; the public registry in the flow test |
 
 ## Interface sheet
@@ -84,10 +85,17 @@ use a release of the module that lists opmodel.dev/core@v2; its author adds opmo
 
 - Hides: nothing.
 
+### Render core major refusal
+
+- Names: `(*kernel.Kernel).Render(ctx, in) (*RenderResult, error)`; the caller matches `*oerrors.CoreMajorMismatchError` with `errors.As`.
+- Order: the source check, then the core floor check, then the core major check, then staging. The check is the one of `AcquirePlatformFromDir` on a platform that builds, read from `in.Platform.Package`; a value with no load graph is not refused.
+- Result: no `RenderResult` and the error `render refused before staging: <CoreMajorMismatchError>`, with a nil `Cause`.
+- Hides: the load graph read and the read of the enabled entries, shared with acquire.
+
 ### Render with no core major explanation
 
 - Names: `(*kernel.Kernel).Render(ctx, in) (*RenderResult, error)`.
-- A failed pair gives its `*oerrors.TransformError` in the `*RenderError`. `Render` reads no load graph.
+- A failed pair gives its `*oerrors.TransformError` in the `*RenderError`. `Render` gives no core major explanation after a failed pair.
 - Hides: the staging and the build, as today.
 
 ## Libraries
@@ -112,6 +120,8 @@ none
 - The glossary term Core major mismatch is a refusal at acquire. Search `GLOSSARY.md` for `never a refusal before the render`.
 - The kernel package doc and the docs of `AcquirePlatformFromDir`, `Render` and `RenderError`. Search `opm/kernel/doc.go` for `refuses no pairing before the render`, and `opm/kernel/render.go` for `CatalogCoreMismatchError`.
 - The `opm/internal/corepath` package doc names the new reader of `Registry` and `RegistryEnable`. Search for `core major mismatch report`.
+
+- The kernel docs and the core major mismatch page say that `Render` also refuses a platform on another core major before staging. Search `opm/kernel/doc.go` and `opm/kernel/render.go` for `names no core major mismatch`, and the page for `Where it is raised`.
 
 ### Retired
 
@@ -158,4 +168,13 @@ Seam: Missing-core advice
 May affect: opm/errors/module_core_test.go
 Depends on: none
 Done when: the message of `ModuleCoreMissingError` tells the reader to use a release of the module that lists the kernel's core, and names the author's two ways to make one.
+Evidence: none
+
+### S5: Render refuses a platform on another core major
+
+Delivers: single-build-render "A platform with a hand-set source on another core major is refused by Render", "A platform on the kernel's core major renders"
+Seam: Render core major refusal
+May affect: opm/kernel/render_core_major_test.go, opm/kernel/render_test.go
+Depends on: S2
+Done when: `Render` refuses a hand-built platform whose enabled catalog is on core 2 with `CoreMajorMismatchError` before staging, and still renders an acquired platform on core 1.
 Evidence: none

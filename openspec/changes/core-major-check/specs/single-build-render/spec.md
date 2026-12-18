@@ -1,7 +1,20 @@
 ## ADDED Requirements
 
-### Requirement: A failed pair keeps its transform error and Render names no core major
-`Kernel.Render` SHALL take no part in the core major rule: a platform on another core major than the kernel cannot reach it, because `AcquirePlatformFromDir` refuses that platform and is the only way to obtain a platform with a source. A matched pair that fails the concreteness check SHALL give its `*TransformError`, and the error of the render SHALL hold no core major error.
+### Requirement: Kernel.Render refuses a platform on another core major before staging
+`Kernel.Render` SHALL run the core major check of `AcquirePlatformFromDir` on the platform it is given, before staging, so that no render runs on a platform whose module or enabled catalog is on another core major than the kernel, also when the caller built the platform and set its `Source` without `AcquirePlatformFromDir`. It SHALL return the same `*CoreMajorMismatchError`, with a nil `Cause`, and no result. A platform value with no load graph SHALL NOT be refused by this check.
+
+#### Scenario: A platform with a hand-set source on another core major is refused by Render
+
+- **WHEN** a caller builds a platform whose enabled catalog imports `opmodel.dev/core@v2`, sets its `Source` without `AcquirePlatformFromDir`, and passes it to `Render` with an instance
+- **THEN** `Render` returns no result and an error from which `errors.As` extracts a `*CoreMajorMismatchError` that names the catalog module and `opmodel.dev/core@v2`, with a nil `Cause`
+
+#### Scenario: A platform on the kernel's core major renders
+
+- **WHEN** a platform acquired with `AcquirePlatformFromDir`, whose module and enabled catalog import `opmodel.dev/core@v1`, is passed to `Render` with an instance whose pairs all give a concrete output
+- **THEN** `Render` returns the rendered objects and no error
+
+### Requirement: A failed pair keeps its transform error
+A matched pair that fails the concreteness check SHALL give its `*TransformError`, and the error of the render SHALL hold no core major error.
 
 #### Scenario: A missing value on the kernel's core major stays a transform error
 

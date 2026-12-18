@@ -83,6 +83,7 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | Behaviour | Criterion | Why | Marked by |
 | --- | --- | --- | --- |
 | AcquirePlatformFromDir refuses a platform on another core major than the kernel | public-contract | The controller and the cli read the refusal and its error fields to set a status and an exit. | agent |
+| Kernel.Render refuses a platform on another core major before staging | public-contract | A frontend that builds its own platform relies on Render to refuse a platform on another core major. | agent |
 
 ## Architecture design
 
@@ -94,6 +95,7 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 | Test seam of the new error type: where do its tests go? | The opm/errors package: CoreMajorMismatchError.Error and Unwrap, built by hand | agent |
 | Test seam of the missing-core advice: where do its tests go? | The opm/errors package: ModuleCoreMissingError.Error | rule |
 | Test seam of the removed render explanation: where do its tests go? | Kernel.Render with a matched platform whose pair fails (plain transform errors, no core major error), and the published-catalog flow test, which now expects the acquire refusal | agent |
+| Does Kernel.Render also check the core majors of the platform it is given? | Yes: Render runs the same check at its start, before staging, as it does for the core floor, with the same CoreMajorMismatchError; one more slice with its tests | owner |
 
 ### Where does the kernel refuse a platform on another core major?
 
@@ -160,6 +162,18 @@ The ledger tool printed this file from questions.yaml. Do not edit it: the next 
 **Not chosen:**
 
 - No test: removed code needs none: Nothing would show that a failed pair on a matched platform still reports its transform errors
+
+---
+
+### Does Kernel.Render also check the core majors of the platform it is given?
+
+> Yes: Render runs the same check at its start, before staging, as it does for the core floor, with the same CoreMajorMismatchError; one more slice with its tests
+
+**Why:** recommendation: The read is a walk of the load graph with no evaluation, so the cost is small, and it closes the gap that the docs pass found (opm/platform/platform.go: Source is exported).
+
+**Not chosen:**
+
+- No: acquire only. Render trusts its documented contract (RenderInput.Platform must come from AcquirePlatformFromDir), and the spec text says so in place of 'cannot reach': A caller that breaks the contract renders on another major with no clear error
 
 ## Program design
 
