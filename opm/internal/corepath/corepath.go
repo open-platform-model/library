@@ -29,10 +29,10 @@
 //   - ContractsCollisions, ContractsCollidingEntries: in Go, tests only; they
 //     document the collision report, whose fields the inventory decode reads
 //     relative to [Contracts].
-//   - Registry, RegistryEnable: the core imports platform.NewPlatformFromValue
-//     records at construction, which Platform.CoreImports returns and the core
-//     major check of Kernel.AcquirePlatformFromDir and Kernel.Render runs on;
-//     the modules it covers are the contract of CoreImports, and RegistryEnable is read
+//   - Registry, RegistryEnable: the core imports that the platform records,
+//     which Platform.CoreImports returns and the core major check of
+//     Kernel.AcquirePlatformFromDir and Kernel.Render runs on; the modules it
+//     covers are the contract of CoreImports, and RegistryEnable is read
 //     relative to one entry of [Registry].
 //   - Transformers: Catalog.Provides, on both of its paths, and the
 //     deprecated provider-set fold inside it.
@@ -95,13 +95,13 @@ var (
 	ContractsCollidingEntries = cue.MakePath(cue.Def("contracts"), cue.Str("collidingEntries"))
 
 	// Registry is #Platform.#registry, the map of registry entries of a
-	// platform package. Only the platform reads it, when it records its core
-	// imports, to find the enabled entries whose core imports it records. RegistryEnable is read RELATIVE to one entry of it.
+	// platform package. Only the platform reads it, to find the entries whose
+	// catalogs count when it records its core imports.
 	Registry = cue.MakePath(cue.Def("registry"))
 
 	// RegistryEnable is the `enable` field of a #registry entry: whether the
-	// platform enables the entry. Read relative to an entry of [Registry] by
-	// platform.NewPlatformFromValue.
+	// platform enables the entry. Only the platform reads it, relative to an
+	// entry of [Registry], when it records its core imports.
 	RegistryEnable = cue.ParsePath("enable")
 
 	// Catalog. Transformers is #Catalog.#transformers, the implementations
