@@ -3,8 +3,9 @@
 // fields through an artifact accessor (Instance.Components, Instance.Values,
 // Instance.ConfigSchema, Module.ConfigSchema, Module.DebugValues,
 // Platform.Contracts, Catalog.Provides), except the #registry paths, which
-// have no accessor and which only the core major check of
-// Kernel.AcquirePlatformFromDir and Kernel.Render reads. The three paths a consumer does
+// have no accessor and which only platform.NewPlatformFromValue reads, to
+// record the core imports that the core major check of
+// Kernel.AcquirePlatformFromDir and Kernel.Render runs on. The three paths a consumer does
 // read on an artifact Package (Metadata, Module, CatalogProvides) are
 // exported from opm/schema, and each path is declared in exactly one of the
 // two packages. Being internal, the variables here cannot be imported or
@@ -27,10 +28,11 @@
 //   - ContractsCollisions, ContractsCollidingEntries: in Go, tests only; they
 //     document the collision report, whose fields the inventory decode reads
 //     relative to [Contracts].
-//   - Registry, RegistryEnable: the core major check of
-//     Kernel.AcquirePlatformFromDir on a platform that builds, and of
-//     Kernel.Render on the Package of its platform, which reads the enabled
-//     entries; RegistryEnable is read relative to one entry of [Registry].
+//   - Registry, RegistryEnable: the core imports platform.NewPlatformFromValue
+//     records at construction, which Platform.CoreImports returns and the core
+//     major check of Kernel.AcquirePlatformFromDir and Kernel.Render runs on;
+//     the record covers the enabled entries, and RegistryEnable is read
+//     relative to one entry of [Registry].
 //   - Transformers: Catalog.Provides, on both of its paths, and the
 //     deprecated provider-set fold inside it.
 //   - RequiredResources, RequiredTraits, Fulfilment: the deprecated fold,
@@ -92,16 +94,13 @@ var (
 	ContractsCollidingEntries = cue.MakePath(cue.Def("contracts"), cue.Str("collidingEntries"))
 
 	// Registry is #Platform.#registry, the map of registry entries of a
-	// platform package. Only the core major check reads it, in
-	// Kernel.AcquirePlatformFromDir on a platform that builds and in
-	// Kernel.Render on the Package of its platform, to find the enabled
-	// entries. RegistryEnable is read RELATIVE to one entry of it.
+	// platform package. Only platform.NewPlatformFromValue reads it, to find
+	// the enabled entries whose core imports it records. RegistryEnable is read RELATIVE to one entry of it.
 	Registry = cue.MakePath(cue.Def("registry"))
 
 	// RegistryEnable is the `enable` field of a #registry entry: whether the
 	// platform enables the entry. Read relative to an entry of [Registry] by
-	// the core major check of Kernel.AcquirePlatformFromDir and
-	// Kernel.Render.
+	// platform.NewPlatformFromValue.
 	RegistryEnable = cue.ParsePath("enable")
 
 	// Catalog. Transformers is #Catalog.#transformers, the implementations

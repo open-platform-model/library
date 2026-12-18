@@ -56,14 +56,14 @@
 // value) keep that operation's runtime alive for exactly as long as the caller
 // holds them, and the Kernel retains nothing. Memory held by a long-lived
 // Kernel is therefore bounded by the artifacts its caller holds, not by the
-// number of operations it has run. The cross-artifact verbs read only Metadata
-// and Source from their inputs, and build nothing into a Package: Render's
-// core floor (whether the platform's #contracts carries providedBy) reads the
-// fact the platform recorded at construction, through
-// platform.Platform.CoreFloor, and its core major check only reads the load
-// graph and the registry entries of the platform's Package. That holds
+// number of operations it has run. The cross-artifact verbs build nothing
+// into a Package. Render reads the platform's Metadata, Source and the facts
+// the platform recorded at construction, and no Package: the core floor
+// (whether the platform's #contracts carries providedBy), through
+// platform.Platform.CoreFloor, and the core imports its core major check
+// runs on, through platform.Platform.CoreImports. That holds
 // for a platform the constructor built; a Platform built as a struct literal
-// decodes its Package once, on its first CoreFloor or Contracts call (see
+// decodes its Package once, on its first CoreFloor, CoreImports or Contracts call (see
 // platform.Platform). Nothing is
 // built into an input's context, so a module acquired by one Kernel
 // synthesizes on another and an instance from either renders on a third, and
