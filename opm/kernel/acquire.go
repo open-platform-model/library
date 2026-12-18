@@ -302,9 +302,10 @@ func (k *Kernel) AcquireCatalogFromDir(ctx context.Context, dirPath string) (*ca
 // core modules it imports.
 //
 // A platform package that builds is checked after the shape gate and after
-// the platform is constructed, on the core imports the platform recorded. The modules that count are the platform module
-// and the catalog module of each enabled `#registry` entry; a disabled entry
-// does not count. The error holds no Cause. When the kernel's core release
+// the platform is constructed, on the core imports the platform recorded.
+// Which modules count is the contract of [platform.Platform.CoreImports]; the
+// shape gate refuses a `#registry` that cannot be walked before that check
+// runs. The error holds no Cause. When the kernel's core release
 // cannot be resolved, that error is returned and no platform.
 //
 // A platform package that loads but does not build is checked too. The

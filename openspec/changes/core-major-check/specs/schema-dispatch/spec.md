@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Every path other than the exported three lives in opm/internal/corepath
-Every path other than `Metadata`, `Module` and `CatalogProvides` SHALL live in the internal package `opm/internal/corepath`, where no consumer can import or reassign it. A frontend reaches those fields through the artifact accessors, except the `#registry` paths, which have no accessor and which only `platform.NewPlatformFromValue` reads, to record the core imports. The paths and their readers are listed in scenario "The internal paths and their readers".
+Every path other than `Metadata`, `Module` and `CatalogProvides` SHALL live in the internal package `opm/internal/corepath`, where no consumer can import or reassign it. A frontend reaches those fields through the artifact accessors, except the `#registry` paths, which have no accessor and which only the platform reads, when it records its core imports. The paths and their readers are listed in scenario "The internal paths and their readers".
 
 #### Scenario: The internal paths and their readers
 
@@ -13,7 +13,7 @@ Every path other than `Metadata`, `Module` and `CatalogProvides` SHALL live in t
 - **AND** `Contracts`: the contract-inventory decode `NewPlatformFromValue` records at construction, which `Platform.Contracts()` returns (on a `Platform` the constructor did not build, the first `Contracts()`, `CoreFloor()` or `CoreImports()` call runs the same decode).
 - **AND** `ContractsProvidedBy`: the core-floor presence test `NewPlatformFromValue` records at construction, which `Platform.CoreFloor()` reports and `Kernel.Render` checks before staging. The inventory decode reads the same field relative to `Contracts`, and the render glue reads it in CUE.
 - **AND** `ContractsCollisions` and `ContractsCollidingEntries`: they name fields that the inventory decode reads relative to `Contracts` and the render glue reads in CUE. In Go only tests read the variables, which document the collision report.
-- **AND** `Registry` and `RegistryEnable`: the core imports that `NewPlatformFromValue` records at construction, which `Platform.CoreImports()` returns and the core major check of `Kernel.AcquirePlatformFromDir` and of `Kernel.Render` runs on; it reads the entries that are not disabled, and `RegistryEnable` reads relative to one entry of `Registry`.
+- **AND** `Registry` and `RegistryEnable`: the core imports that `NewPlatformFromValue` records at construction (or the first decode of a `Platform` the constructor did not build), which `Platform.CoreImports()` returns and the core major check of `Kernel.AcquirePlatformFromDir` and of `Kernel.Render` runs on; it reads the entries that are not disabled, and `RegistryEnable` reads relative to one entry of `Registry`.
 - **AND** `Transformers`: `Catalog.Provides()` reads it on both of its paths, to refuse an unevaluated `#transformers`, and the deprecated provider-set fold, for a catalog built against a core older than `schema.ProvidesSince`, reads every transformer through it.
 - **AND** `RequiredResources`, `RequiredTraits` and `Fulfilment`: the deprecated fold reads them relative to a transformer and to its demand entries, not from an artifact root.
 

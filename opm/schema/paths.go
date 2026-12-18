@@ -8,8 +8,9 @@ import "cuelang.org/go/cue"
 // through an accessor: Instance.Components, Instance.Values,
 // Instance.ConfigSchema, Module.ConfigSchema, Module.DebugValues,
 // Platform.Contracts and Catalog.Provides; only the #registry paths have no
-// accessor, and only platform.NewPlatformFromValue reads them, to record the
-// core imports of the core major check. Each path's
+// accessor, and only the platform reads them, when it records its core imports
+// for the core major check (at construction, or on the first decode of a
+// Platform the constructor did not build). Each path's
 // readers are:
 //
 //   - Metadata: metadata decoding of every artifact kind (including the

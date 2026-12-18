@@ -186,8 +186,8 @@
 // ([SkewWarn]) or refuses before evaluation ([SkewRefuse]).
 //
 // A core major is a breaking change, so [Kernel.AcquirePlatformFromDir]
-// refuses a platform whose own module, or the catalog module of an enabled
-// `#registry` entry, imports a core module of another major than the
+// refuses a platform whose counted modules ([platform.Platform.CoreImports]
+// says which count) import a core module of another major than the
 // kernel's, with an opm/errors CoreMajorMismatchError and no platform.
 // [Kernel.Render] runs the same check before staging, on the core imports the
 // platform recorded at construction, so a platform built by hand with its
