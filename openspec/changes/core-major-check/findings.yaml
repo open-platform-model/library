@@ -95,6 +95,61 @@ passes:
   - '29/29 tasks, all ADDED/MODIFIED reqs implemented with scenario tests, 6 removals
     confirmed; 0 critical, 3 warnings: stale docs on where the core major check reads
     (doc.go:94, doc.go:192, acquire.go:304)'
+- number: 3
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0
+  to: 5c71551d3cfe4e640cb75c85902482ad384c082f
+  at: '2026-12-18T16:07:15Z'
+  ran:
+  - smell
+  - test
+  - check
+  - test_lock
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - retired_name
+  - removed_link
+  - past_commits
+  - code_review
+  - unasked
+  - docs
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - 'Fix round 2 read closely: 13052c9e removes F23 cleanly; ad9be88a is comments
+    only, no new smell; one new test smell in 6b0c7d4a. No CWE Top 25 weakness in
+    the diff.'
+  - passes; base record for TestPrivateCacheDir_LinksSharedNamespace not needed
+  - no dependency file changed
+  - docs tool printed nothing
+  - docs tool printed nothing
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - read the full diff; one unasked branch found in enabledEntries; owner-kept behaviours
+    not re-raised
+  - 'Round 2 places confirmed true: doc.go 94 and 192, acquire.go 304, contracts.go
+    246, corepath.go 64, schema-dispatch delta, platform-artifact decode requirements;
+    two stale live spec sentences remain'
+  - 'Code holds every owner answer (q23-q28, either direction, Render check before
+    staging, kernel major as yardstick); entry helpers sit in opm/platform because
+    q23 records imports at construction, which overrides the agent''s file choice.
+    One finding: no BREAKING CHANGE footer.'
+  - 'Owner edit of openspec/verify.md removes the code review and unasked-work checks;
+    applied Task Hygiene (no delivery-operation task in tasks.md) and Cleanliness
+    (change-aware, openspec-cleanup-change followed by hand as in F20, no sub-agent):
+    1 candidate, F79 (medium) leftover errs-list seam of decodeOutputs/executingTransforms;
+    F55 counts parameter and F56 doc fix confirmed; CoreImports, counted, enabledEntries,
+    coregraph.Imports/InstanceImports, loader.BuildError, registrytest helpers and
+    test helpers of the removed tests all have live readers; no stale reference to
+    the removed names outside surface tests that pin their absence.'
+  - 29/29 tasks; all ADDED/MODIFIED reqs implemented, each scenario has a test; 6
+    removals confirmed; design order and interface sheet followed; openspec validate
+    --strict passes; 0 critical, 0 warnings; suggestions only (live spec wording already
+    recorded as F76, F77; enabledEntries fail-open as F75)
 findings:
 - id: F1
   pass: 1
@@ -996,3 +1051,294 @@ findings:
   route: docs
   outcome: fixed
   debt: null
+- id: F60
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: TestAcquirePlatformFromDir_FailedBuildOnKernelWithUnknownCoreReleaseKeepsItsBuildError
+    copies the body of misfitOnCoreTwo (the NewRegistryFromDirWithCoreTwoCopy mapping
+    with the two core 1 and core 2 coordinates, then acquireCoreMajorPlatform with
+    the enabled core 2 entry) because that helper does not return the mapping, so
+    the two fixtures can drift apart.'
+  where: opm/kernel/acquire_core_major_test.go:149
+  introduced_by: 6b0c7d4a
+  type: test
+  route: null
+  outcome: null
+  debt: D15
+- id: F61
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 9a36b5a5: title over 72 characters (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F62
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd5: title over 72 characters (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F63
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bbde6a87: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F64
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 64f8faf2: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F65
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 8a84927d: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F66
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit a2001282: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F67
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 7ad8b060: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F68
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit bf8e8dd5: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F69
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 5f05b58b: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F70
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit 387556c1: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F71
+  pass: 3
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'Commit ca31d62a: scope openspec is not a package scope (owner answered keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F72
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Style: Conventional Commits v1 with a package scope (core, loader,
+    module, kernel, errors, schema, platform, helper, render, renderstage, k8s); i2c.yaml
+    repo.rules.commit.scope: when the repo guide names the scopes in use, pick one
+    of them'
+  why: 'Past commit 5c71551d "docs(openspec): add fix round 2 to the build report
+    of core-major-check" uses the scope openspec, which is not one of the package
+    scopes the repo guide names.'
+  where: openspec/changes/core-major-check/build-report.md:161
+  introduced_by: 5c71551d
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F73
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: a statement has one home (ADR-013, decision
+    c4); a SHALL requirement goes in an openspec/specs capability'
+  why: The delta modifies the platform-artifact requirement to add CoreImports() as
+    a first decoding call, but leaves the live single-build-render requirements "The
+    check reads the recorded floor and not the platform Package" and "The check decodes
+    Package once on a platform the constructor did not build" (openspec/specs/single-build-render/spec.md:663-672)
+    restating it with only CoreFloor() or Contracts(), so after archive the same statement
+    has two homes that disagree.
+  where: openspec/changes/core-major-check/specs/single-build-render/spec.md:46
+  introduced_by: 6b0c7d4a
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F74
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: 'build-report.md Answer: past records of fix rounds 1 and 2'
+  why: The titles over 72 characters of 9a36b5a5 and bf8e8dd5 and the openspec scope
+    of bbde6a87, 64f8faf2, 8a84927d, a2001282, 7ad8b060, bf8e8dd5, 5f05b58b, 387556c1
+    and ca31d62a are kept by the past records of build-report.md.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F75
+  pass: 3
+  check: unasked
+  kind: finding
+  cites: 'searched platform-artifact ''A registry entry whose enable field is unclear
+    counts in the recorded core imports'', ''A platform records the core imports of
+    its modules at construction'', single-build-render ''Kernel.Render refuses a platform
+    on another core major before staging'', tasks 5.1-5.2, design Interface sheet
+    ''Platform core imports'' and S5 Done when: none asks what happens when #registry
+    cannot be read'
+  why: 'enabledEntries returns no entry when the #registry value cannot be iterated
+    (Fields fails, for example on an unresolved disjunction, checked with cuelang.org/go
+    v0.17.1), so CoreImports records only the platform module and the core major check
+    of Render passes every catalog of that platform unchecked, a fail-open path that
+    no requirement, scenario, task or Done when line asks for, beside the owner''s
+    fail-closed rule for an unclear enable field'
+  where: opm/platform/contracts.go:286
+  introduced_by: 6275fd6c
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F76
+  pass: 3
+  check: docs
+  kind: finding
+  cites: 'opm/platform/contracts.go facts() and opm/platform/platform.go: the first
+    Contracts, CoreFloor or CoreImports call decodes Package; same stale sentence
+    as F50, which the platform-artifact delta fixed by MODIFIED requirements'
+  why: The live single-build-render requirements 'The check reads the recorded floor
+    and not the platform's Package' (line 660) and 'The check decodes Package once
+    on a platform the constructor did not build' (lines 668 and 672), which no delta
+    modifies, still say a platform the constructor did not build decodes Package on
+    its first CoreFloor() or Contracts() call, but a first CoreImports() call now
+    decodes it too.
+  where: openspec/specs/single-build-render/spec.md:668
+  introduced_by: 6275fd6c
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F77
+  pass: 3
+  check: docs
+  kind: finding
+  cites: 'opm/kernel/render_core_mismatch.go deleted; opm/platform/contracts.go enabledEntries
+    reads corepath.Registry; design Docs list: search for ''core major mismatch report'''
+  why: 'The live schema-dispatch requirement ''The paths of the retired matcher, executor
+    and context builder stay removed'', which no delta modifies, still says #registry
+    is read from Go by corepath.Registry for the core major mismatch report, but that
+    render report is removed and only platform.NewPlatformFromValue reads it now,
+    to record the core imports.'
+  where: openspec/specs/schema-dispatch/spec.md:370
+  introduced_by: 671e70f8
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F78
+  pass: 3
+  check: decisions
+  kind: finding
+  cites: 'Owner answer (Architecture design, ''What becomes of the old render explanation
+    and its error type?''): CatalogCoreMismatchError is removed, released as a breaking
+    change with a note; AGENTS.md and CONSTITUTION pre-GA clause: a beta break lands
+    as feat! whose BREAKING CHANGE: footer is the migration note'
+  why: 'The two breaking commits fbfc36d9 (feat(errors)!: remove CatalogCoreMismatchError)
+    and 671e70f8 (feat(kernel)!: refuse at acquire) carry no BREAKING CHANGE: footer,
+    and no other commit of the branch does, so the release has no migration note for
+    the removed type.'
+  where: openspec/changes/core-major-check/proposal.md:42
+  introduced_by: fbfc36d9
+  type: null
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F79
+  pass: 3
+  check: verify_rules
+  kind: lead
+  cites: 'openspec/verify.md: Verify Cleanliness, medium-confidence candidates are
+    a SUGGESTION'
+  why: 'Cleanliness SUGGESTION, dead code candidate (medium confidence): decodeOutputs
+    returns the per-pair errors as a list and executingTransforms joins them only
+    so that explainCoreMismatch (added with them in 5c92fa54) could rework the list;
+    671e70f8 removed that rework, so Render now joins the list at once and the split
+    seam is a leftover that decodeOutputs could fold back (join under "executing transforms"
+    itself, as decodeRendered did).'
+  where: opm/kernel/render_decode.go:208
+  introduced_by: 671e70f8
+  type: code
+  route: null
+  outcome: null
+  debt: D16

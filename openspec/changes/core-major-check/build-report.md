@@ -201,3 +201,41 @@ Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text
 
 - Answer: base | a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0 | keep | TestPrivateCacheDir_LinksSharedNamespace, EvalSymlinks gives /var/home while the cache dir is /home | 2026-12-18T16:06Z
 - Answer: past | ca31d62a16ce01d572bd04a536818eb3ed29d3ed | keep | scope openspec is not a package scope | 2026-12-18T16:06Z
+
+## Fix round
+
+Round 3, after verify pass 3 (full, a8c4a0a2..5c71551d), which found 6 findings of the change.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F72 | commit 5c71551d, scope openspec | past-commit | answered |
+| F73 | live single-build-render decode requirements, through the delta | docs | fixed |
+| F75 | opm/platform/contracts.go:286, a registry that cannot be walked records no catalog | test-first | fixed |
+| F76 | openspec/specs/single-build-render/spec.md:668, decode calls without CoreImports | docs | fixed |
+| F77 | openspec/specs/schema-dispatch/spec.md:370, the removed reason for reading #registry | docs | fixed |
+| F78 | commits fbfc36d9 and 671e70f8, no BREAKING CHANGE footer | past-commit | answered |
+
+- F75: the owner chose to fail closed. When `#registry` cannot be walked as fields, `CoreImports` gives every module of the load graph, as the failed-build check counts them. The requirement "A registry that cannot be walked counts every module of the load graph" holds it.
+- F73 and F76: two MODIFIED requirements in the single-build-render delta name `CoreImports()` as a first decoding call. F77: a MODIFIED requirement in the schema-dispatch delta names the recording of the core imports as the reader of `#registry`.
+- F78: the repo puts the breaking footer in the squash footer of the pull request body (`repo.rules.release.breaking_footer`), so Ship writes the migration note there.
+
+### Commits
+
+- b106c586 test(platform): cover the core imports of an unwalkable registry (spec edits, 1 red test)
+- fb68f365 fix(platform): count every module when the registry cannot be walked
+
+Red check: the new test failed on its assertion (no entry for the catalog). Test lock: no test file changed after b106c586. Break check of the code writer: the test failed with the fallback removed, and passed after the restore. Whole suite: exit 0 after the fix commit. Check command: task check:commit, exit 0 at the fix commit.
+
+### Leads
+
+F24 (D11), F25 (D12), F26 (D13), F60 (D15), F79 (D16). Outside the change: F20, as in rounds 1 and 2.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: past | 5c71551d3cfe4e640cb75c85902482ad384c082f | keep | scope openspec is not a package scope | 2026-12-18T17:07Z
+- Answer: past | fbfc36d9da99f18edcee2274dee638c6dfcefe24 | keep | no BREAKING CHANGE footer, the footer goes in the squash footer of the pull request | 2026-12-18T17:07Z
+- Answer: past | 671e70f8b4dc7757ac4683b84cf928d78d4b8da1 | keep | no BREAKING CHANGE footer, the footer goes in the squash footer of the pull request | 2026-12-18T17:07Z
