@@ -61,7 +61,7 @@ var (
 	// platform.NewPlatformFromValue decodes its eleven data fields once
 	// and records them, and (*platform.Platform).Contracts returns the
 	// record (a Platform the constructor did not build decodes them on its
-	// first Contracts or CoreFloor call); `defined` (member schemas, not
+	// first Contracts, CoreFloor or CoreImports call); `defined` (member schemas, not
 	// data) is not decoded. Never the loader gate.
 	Contracts = cue.MakePath(cue.Def("contracts"))
 

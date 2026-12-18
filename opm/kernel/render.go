@@ -343,7 +343,7 @@ func (e *RenderError) Unwrap() error { return e.Err }
 // to a provider count of its own. The floor is the fact the platform
 // recorded at construction. That holds for a platform the constructor built;
 // a Platform built as a struct literal decodes its Package once, on its first
-// CoreFloor or Contracts call (see [platform.Platform]).
+// CoreFloor, CoreImports or Contracts call (see [platform.Platform]).
 //
 // After the floor, and before staging, Render runs the core major check of
 // [Kernel.AcquirePlatformFromDir] on the core imports the platform recorded

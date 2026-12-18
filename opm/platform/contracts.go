@@ -243,7 +243,7 @@ type tooOld struct {
 
 // facts returns the recorded facts, decoding them from Package on the first
 // call. The constructor makes that first call; on a Platform it did not
-// build, the first Contracts or CoreFloor call does.
+// build, the first Contracts, CoreFloor or CoreImports call does.
 func (p *Platform) facts() *facts {
 	p.once.Do(func() { p.recorded = decodeFacts(p.Package) })
 	return &p.recorded

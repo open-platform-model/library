@@ -31,7 +31,7 @@ render refused before staging: catalog module <catalog-path>@v<major> <version> 
 
 ### The platform pins a catalog release built on another core major
 
-<!-- Recognise it by "catalog module" at the start of the message and the two core paths, "opmodel.dev/core@v<m>" for the catalog and "opmodel.dev/core@v<n>" for the kernel. Fix: pin a release of the catalog that is built on the core path of the kernel, in the platform module or in the Platform's `spec.registry["<catalog-path>"].version`, and load the platform again. A disabled registry entry is not checked on a platform that builds. Check against: library/opm/kernel/acquire_core_major.go, opm-controller/api/v1alpha1/platform_types.go -->
+<!-- Recognise it by "catalog module" at the start of the message and the two core paths, "opmodel.dev/core@v<m>" for the catalog and "opmodel.dev/core@v<n>" for the kernel. Fix: pin a release of the catalog that is built on the core path of the kernel, in the platform module or in the Platform's `spec.registry["<catalog-path>"].version`, and load the platform again. A disabled registry entry is not checked on a platform that builds. Check against: library/opm/platform/contracts.go, library/opm/kernel/acquire_core_major.go, opm-controller/api/v1alpha1/platform_types.go -->
 
 ### The platform module is built on another core major
 

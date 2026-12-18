@@ -301,8 +301,8 @@ func (k *Kernel) AcquireCatalogFromDir(ctx context.Context, dirPath string) (*ca
 // module pins in its cue.mod/module.cue (empty when it pins none) and the
 // core modules it imports.
 //
-// A platform package that builds is checked after the shape gate and before
-// the platform is constructed. The modules that count are the platform module
+// A platform package that builds is checked after the shape gate and after
+// the platform is constructed, on the core imports the platform recorded. The modules that count are the platform module
 // and the catalog module of each enabled `#registry` entry; a disabled entry
 // does not count. The error holds no Cause. When the kernel's core release
 // cannot be resolved, that error is returned and no platform.

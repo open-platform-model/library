@@ -90,9 +90,9 @@
 // acquired platform across them: each render builds the platform from its
 // Source in its own context and builds nothing into its Package (the core
 // floor reads the fact recorded at construction; a struct-literal Platform
-// decodes its Package once, on its first CoreFloor or Contracts call, under
-// a sync.Once; the core major check only reads the Package, and a CUE value
-// may be read concurrently), so concurrent renders never write to the shared
+// decodes its Package once, on its first CoreFloor, CoreImports or Contracts
+// call, under a sync.Once; the core major check reads the recorded core
+// imports and no Package), so concurrent renders never write to the shared
 // platform. No render reuses a platform
 // value another render built, and there is no serialised render path; the
 // earlier shared-platform contract (renders filling one shared platform
@@ -189,8 +189,8 @@
 // refuses a platform whose own module, or the catalog module of an enabled
 // `#registry` entry, imports a core module of another major than the
 // kernel's, with an opm/errors CoreMajorMismatchError and no platform.
-// [Kernel.Render] runs the same check before staging, on the load graph that
-// the platform's Package carries, so a platform built by hand with its
+// [Kernel.Render] runs the same check before staging, on the core imports the
+// platform recorded at construction, so a platform built by hand with its
 // Source set is refused too, with "render refused before staging: " and the
 // same error, and no result. A failed pair of the render therefore keeps its
 // TransformError: no core major mismatch is named after the build.
