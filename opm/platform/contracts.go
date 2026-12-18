@@ -198,7 +198,10 @@ func (p *Platform) CoreFloor() error {
 // catalog module of each `#registry` entry that is not disabled to its
 // sorted core modules ("opmodel.dev/core@v1"). An entry counts unless its
 // `enable` field reads false, so an entry whose flag cannot be read is still
-// checked. ok is false when Package carried no load graph. Like
+// checked. When `#registry` cannot be walked as fields, byModule holds every
+// module of the load graph instead, as the failed-build check counts them,
+// so that no catalog passes unchecked; an absent `#registry` leaves the
+// platform module alone. ok is false when Package carried no load graph. Like
 // [Platform.CoreFloor] it reads the fact recorded at construction, not
 // Package. Each call returns a fresh map and fresh lists.
 func (p *Platform) CoreImports() (module string, byModule map[string][]string, ok bool) {
@@ -222,7 +225,8 @@ type facts struct {
 	// importsRoot is the module path of the platform module.
 	importsRoot string
 	// imports maps the platform module and the catalog module of each
-	// enabled registry entry to its sorted core modules. Never handed out.
+	// enabled registry entry to its sorted core modules, or every module of
+	// the load graph when the registry cannot be walked. Never handed out.
 	imports map[string][]string
 	// inv is the decoded inventory, nil when tooOld or err is set.
 	inv *ContractInventory
@@ -251,20 +255,22 @@ func (p *Platform) facts() *facts {
 
 // counted reads the load graph of the platform value v and keeps the modules
 // that count for the core major check: the platform module and the catalog
-// module of each enabled `#registry` entry. ok is false when v carries no
-// load graph.
+// module of each enabled `#registry` entry. When the `#registry` value cannot
+// be walked as fields it fails closed and keeps every module of the load
+// graph. ok is false when v carries no load graph.
 func counted(v cue.Value) (root string, byModule map[string][]string, ok bool) {
 	root, graph, ok := coregraph.Imports(v)
 	if !ok {
 		return "", nil, false
 	}
+	keys, walked := enabledEntries(v)
 	keep := map[string]bool{root: true}
-	for _, key := range enabledEntries(v) {
+	for _, key := range keys {
 		keep[key] = true
 	}
 	byModule = make(map[string][]string)
 	for mod, cores := range graph {
-		if keep[mod] {
+		if !walked || keep[mod] {
 			byModule[mod] = slices.Clone(cores)
 		}
 	}
@@ -274,18 +280,19 @@ func counted(v cue.Value) (root string, byModule map[string][]string, ok bool) {
 // enabledEntries returns the key of each `#registry` entry of the platform
 // value v that is enabled: the module path of its catalog with its major
 // ("opmodel.dev/catalogs/opm@v4"), the form a module takes in the load graph.
-// An entry counts as enabled unless its `enable` field reads false. It gives
-// nil when the registry cannot be read.
-func enabledEntries(v cue.Value) []string {
+// An entry counts as enabled unless its `enable` field reads false. walked is
+// false when the registry cannot be walked as fields: the caller then counts
+// every module of the load graph. An absent registry is walked, with no
+// entries.
+func enabledEntries(v cue.Value) (keys []string, walked bool) {
 	reg := v.LookupPath(corepath.Registry)
 	if !reg.Exists() {
-		return nil
+		return nil, true
 	}
 	entries, err := reg.Fields()
 	if err != nil {
-		return nil
+		return nil, false
 	}
-	var keys []string
 	for entries.Next() {
 		enabled, err := entries.Value().LookupPath(corepath.RegistryEnable).Bool()
 		if err == nil && !enabled {
@@ -293,7 +300,7 @@ func enabledEntries(v cue.Value) []string {
 		}
 		keys = append(keys, entries.Selector().Unquoted())
 	}
-	return keys
+	return keys, true
 }
 
 // decodeFacts reads the core floor, the core imports and decodes the contract inventory off a
