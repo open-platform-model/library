@@ -100,8 +100,7 @@ var (
 	Registry = cue.MakePath(cue.Def("registry"))
 
 	// RegistryEnable is the `enable` field of a #registry entry: whether the
-	// platform enables the entry. Only the platform reads it, relative to an
-	// entry of [Registry], when it records its core imports.
+	// platform enables the entry. Read relative to an entry of [Registry].
 	RegistryEnable = cue.ParsePath("enable")
 
 	// Catalog. Transformers is #Catalog.#transformers, the implementations

@@ -18,7 +18,7 @@ Every path other than `Metadata`, `Module` and `CatalogProvides` SHALL live in t
 - **AND** `RequiredResources`, `RequiredTraits` and `Fulfilment`: the deprecated fold reads them relative to a transformer and to its demand entries, not from an artifact root.
 
 ### Requirement: The paths of the retired matcher, executor and context builder stay removed
-The paths the retired Go matcher, executor and context builder read (listed in scenario "Matcher and transformer paths are gone") and `ModuleMetadataPath` SHALL stay removed from `opm/schema`: the render glue reads the components, `#composedTransformers` and `#contracts` in CUE. Only `#registry` is read from Go again, by the internal `corepath.Registry`, when a platform records its core imports at construction. A path that no kernel code reads is removed, not retained for a possible consumer.
+The paths the retired Go matcher, executor and context builder read (listed in scenario "Matcher and transformer paths are gone") and `ModuleMetadataPath` SHALL stay removed from `opm/schema`: the render glue reads the components, `#composedTransformers` and `#contracts` in CUE. Only `#registry` is read from Go again, by the internal `corepath.Registry`, when a platform records its core imports. A path that no kernel code reads is removed, not retained for a possible consumer.
 
 #### Scenario: A path no kernel code reads is removed
 
