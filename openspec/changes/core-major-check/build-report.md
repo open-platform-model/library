@@ -104,3 +104,56 @@ Check command: task check:commit, exit 0 at every code commit
 | Whole suite and docs | 3.4 |
 
 ### Answers
+
+## Fix round
+
+Round 1, after verify pass 1 (full, a8c4a0a2..387556c1), which found 12 findings of the change.
+
+### Findings
+
+| Finding | Where | Route | Outcome |
+| --- | --- | --- | --- |
+| F7 | opm/kernel/render.go:402, Render read the platform Package for the core major check | test-first | fixed |
+| F8 | opm/kernel/doc.go:60, the package doc said the check reads Package | test-first | fixed |
+| F9 | docs/getting-started.md:17 restated the acquire contract | docs | fixed |
+| F10 | commit bf8e8dd5, title over 72 characters | past-commit | answered |
+| F11 | commit 9a36b5a5, title over 72 characters | past-commit | answered |
+| F12 | eight commits with the scope openspec | past-commit | answered |
+| F13 | an unknown kernel core refuses the platform | owner | answered |
+| F14 | an unclear enable field counts | owner | answered |
+| F15 | the message of an error with no module | owner | answered |
+| F16 | a zero Kernel checks with the default core release | owner | answered |
+| F17 | docs/site/embedding/embed-the-kernel.md:14 said a core 2 catalog fails at render | docs | fixed |
+| F18 | opm/kernel/doc.go:59 said the verbs read only Metadata and Source | docs | fixed |
+
+- F7 and F8: the owner chose that the platform records its core imports at construction (`Platform.CoreImports`, under the same once as the core floor), and Render reads that record, so ADR-007 holds. The spec and the design say so. Acquire now constructs the platform before the core major check.
+- F13, F14, F15 and F16: the owner kept each behaviour. Each is a requirement of the delta specs now, with a test. F14 is stated for the recorded core imports, because the acquire shape gate refuses an unclear enable field before the check. F15 adds the rule that the kernel never returns the error with no module; the owner asked for research first, and kept the message after it.
+- The stale Reason of the removed requirement on the mismatch as data (lead F19) is corrected in the spec edit.
+
+### Commits
+
+- 1cd1d412 test(platform): cover the core imports a platform records at build (spec edits, 5 red tests, 1 red Render test, 3 guards)
+- f8156f12 test(errors): cover the core major error message with no module (spec edit, 1 guard)
+- 6275fd6c fix(kernel): read the core imports a platform records at construction
+- 14e6a0ab docs(kernel): say Render reads the core imports a platform records
+
+Red check: 6 new tests red for the right reason (the stub panics, or the Render assertion), 4 guards green, each red under its break. Test lock: no test file changed after f8156f12. Break check of the code writer: `TestRender_ReadsTheCoreImportsRecordedAtConstruction` failed with Render reading Package again, and passed after the restore. Whole suite: exit 0 after the fix commit and after the docs commit. Check command: task check:commit, exit 0 at the fix and docs commits.
+
+### Leads
+
+F1 to F6 (smells, debt D1 to D6), F19 (corrected in this round), F21 (same place as F18, corrected). Outside the change: F20, the cleanup skill that openspec/verify.md names does not load.
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+
+### Answers
+
+- Answer: past | 9a36b5a5df7bcb2353240d1176595fd8e3658467 | keep | title over 72 characters | 2026-12-18T14:56Z
+- Answer: past | bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a | keep | title over 72 characters | 2026-12-18T14:56Z
+- Answer: past | bbde6a873be366e7df5aabeece006eba85c1e45b | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | 64f8faf26174e6c948a949c9e85ce6fa103e9d01 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | 8a84927d3f6e686f5fcef847070f070f3ff7c13b | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | a20012822a749098c607fe4cd06381303ba2ec72 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | 7ad8b06005978ea677f36fdbe0edb4e7d620f8e5 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | bf8e8dd57c1eb0dc67d8a520ebb8ba02d4a0e20a | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | 5f05b58b5d2a3a9810a83af42b20e37f0c558d53 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z
+- Answer: past | 387556c19c57d4be8897ad43bd74673dabf13b98 | keep | scope openspec is not a package scope | 2026-12-18T14:56Z

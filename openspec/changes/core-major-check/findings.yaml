@@ -1,0 +1,376 @@
+passes:
+- number: 1
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: a8c4a0a254ec9eeb1d8a1a0aceca6a92eca2ade0
+  to: 387556c19c57d4be8897ad43bd74673dabf13b98
+  at: '2026-12-18T12:45:17Z'
+  ran:
+  - smell
+  - code_review
+  - unasked
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - six leads (4 code, 2 test); no CWE Top 25 weakness in the touched code
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - four behaviours with no requirement, scenario, task or Done when line
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - no finding
+  - Read every doc in the diff and searched for the retired names; two stale sentences
+    found
+  - Code keeps every decision; F19 line came from bbde6a87 and the refine a2001282
+    left it stale.
+  - 'Task Hygiene: no delivery-operation task in tasks.md. Cleanliness (change-aware,
+    SKILL.md followed by hand, no sub-agent): No dead code detected; CatalogCoreMismatchError,
+    explainCoreMismatch, enabledTransformers, registryEntry, notConcreteError, RegistryEntryVersion
+    and coreTwoRelease have no code reference left, every helper of the removed tests
+    is still called, and the main-spec text on them is REMOVED or MODIFIED by the
+    delta specs.'
+  - 29/29 tasks; 11 ADDED or MODIFIED requirements and 6 REMOVED checked; every scenario
+    has a test; design order followed; openspec validate passes
+findings:
+- id: F1
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Primitive Obsession: offCoreModules takes a nil counts map as a hidden
+    "count every module" switch (`if counts != nil && !counts[mod]`), so the failed-build
+    and built paths differ by a nil value that the call sites do not name.'
+  where: opm/kernel/acquire_core_major.go:116
+  introduced_by: 671e70f8
+  type: code
+  route: null
+  outcome: null
+  debt: D1
+- id: F2
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Mysterious Name: builtCoreMajor and failedBuildCoreMajor read as
+    nouns, yet one returns a refusal and the other rewrites an error; a name such
+    as checkBuiltCoreMajor or explainFailedBuild would say what each does.'
+  where: opm/kernel/acquire_core_major.go:86
+  introduced_by: 671e70f8
+  type: code
+  route: null
+  outcome: null
+  debt: D2
+- id: F3
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: kernelCore discards the ok result of PinnedVersion (`version, _ = schema.OCILoader{}.PinnedVersion()`);
+    should the default loader ever stop pinning, Major("") gives the core "opmodel.dev/core@"
+    and every module of a zero-value Kernel is refused, with no error that says why.
+  where: opm/kernel/acquire_core_major.go:29
+  introduced_by: 671e70f8
+  type: code
+  route: null
+  outcome: null
+  debt: D3
+- id: F4
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Insider Trading: loader.BuildError now carries the whole loaded *build.Instance
+    for every LoadDir caller (module, instance, catalog, synth), but only the platform
+    acquire reads it, and every other verb returns that error unchanged, so the load
+    graph stays reachable from errors that callers keep.'
+  where: opm/internal/loader/load.go:70
+  introduced_by: fc1551c6
+  type: code
+  route: null
+  outcome: null
+  debt: D4
+- id: F5
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication: TestAcquirePlatformFromDir_RefusalOfPlatformThatBuildsHoldsNoCause
+    reruns the three acquires of the tests above it (each with its own in-process
+    registry, the core 0 case also a GHCR fetch of the core release) only to assert
+    that Cause is nil, an assertion that fits in those tests.'
+  where: opm/kernel/acquire_core_major_built_test.go:229
+  introduced_by: 7b6730ff
+  type: test
+  route: null
+  outcome: null
+  debt: D5
+- id: F6
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Magic Number and Duplicate Assert: TestAcquirePlatformFromDir_ModuleEntryNamesThePinOfThePlatform
+    spells "0.3.0" where the constant coreMajorOnCore2 exists, and repeats the acquire
+    and the module, core and version checks of the failed-build test above it.'
+  where: opm/kernel/acquire_core_major_test.go:125
+  introduced_by: afca8076
+  type: test
+  route: null
+  outcome: null
+  debt: D6
+- id: F7
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'adr/007-shares-nothing-verbs.md Status (amended 2026-10-05: Render reads
+    no Package); AGENTS.md Repository rules: rationale goes in an ADR under adr/'
+  why: 'Render now reads the platform Package (load graph and #registry entries) on
+    every render, which reverses the ADR-007 amendment of 2026-10-05 that says Render
+    reads no Package, and the change amends no ADR to record the new rationale.'
+  where: opm/kernel/render.go:402
+  introduced_by: 9a36b5a5
+  type: code
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F8
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'adr/007-shares-nothing-verbs.md Status (amended 2026-10-05); AGENTS.md Repository
+    rules: rationale goes in an ADR under adr/'
+  why: The package doc now says the cross-artifact verbs build nothing into a Package
+    and the core major check reads the Package, which contradicts ADR-007 as amended
+    (Render reads no Package) with no ADR amendment.
+  where: opm/kernel/doc.go:60
+  introduced_by: c305833f
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F9
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: README.md, this file and docs/getting-started.md
+    link to those homes and never restate a contract'
+  why: docs/getting-started.md restates the runtime contract of Kernel.AcquirePlatformFromDir
+    (refuses, returns no platform, the error names the catalog, its version and both
+    core majors) in place of only linking to its godoc.
+  where: docs/getting-started.md:17
+  introduced_by: 24471f64
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F10
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.subject: under 72 characters; references/commit-style.md:
+    first line under 72 chars'
+  why: 'Past commit bf8e8dd5 has the title ''docs(openspec): state that Render reads
+    the platform package for the core major check'', 85 characters, over the subject
+    limit.'
+  where: openspec/changes/core-major-check/specs/single-build-render/spec.md:1
+  introduced_by: bf8e8dd5
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F11
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.subject: under 72 characters; references/commit-style.md:
+    first line under 72 chars'
+  why: 'Past commit 9a36b5a5 has the title ''feat(kernel): refuse a platform on another
+    core major at the start of Render'', 76 characters, over the subject limit.'
+  where: opm/kernel/render.go:402
+  introduced_by: 9a36b5a5
+  type: code
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F12
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit.scope: when the repo guide names the scopes in
+    use, pick one of them; AGENTS.md Style: package scope (core, loader, module, kernel,
+    errors, schema, platform, helper, render, renderstage, k8s)'
+  why: 'Past commits bbde6a87, 64f8faf2, 8a84927d, a2001282, 7ad8b060, bf8e8dd5, 5f05b58b
+    and 387556c1 use the scope ''openspec'' (for example ''docs(openspec): plan the
+    core major refusal at platform acquire''), which is not one of the package scopes
+    the repo guide names.'
+  where: openspec/changes/core-major-check/proposal.md:1
+  introduced_by: bbde6a87
+  type: docs
+  route: past-commit
+  outcome: answered
+  debt: null
+- id: F13
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched proposal.md, specs/platform-artifact and specs/single-build-render
+    (the refusal requirements), design.md (Interface sheet: Platform acquisition refusal
+    and Render core major refusal; S2 and S5 Done when) and tasks.md 2.6 and 5.2:
+    none asks for a refusal when the kernel core cannot be resolved; design.md Risks
+    names only the registry call.'
+  why: When the kernel's core release cannot be resolved, AcquirePlatformFromDir and
+    Render now fail closed with 'resolving the core major of the kernel', a new refusal
+    of a platform that builds that no artifact asks for.
+  where: opm/kernel/acquire_core_major.go:97
+  introduced_by: 671e70f8
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F14
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/platform-artifact (requirement AcquirePlatformFromDir refuses
+    a platform on another core major: a disabled entry SHALL NOT count), specs/single-build-render,
+    design.md Interface sheet and S2 Done when, tasks.md 2.6 and 2.7 (move the read):
+    none asks that an unreadable enable field counts as enabled.'
+  why: 'enabledEntries counts a #registry entry whose enable field does not read as
+    a bool as enabled, where the removed render read skipped it, and no artifact asks
+    for that rule.'
+  where: opm/kernel/acquire_core_major.go:150
+  introduced_by: 671e70f8
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F15
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched specs/platform-artifact (requirement The message of CoreMajorMismatchError
+    names the facts and one action, which names the first module of Modules), design.md
+    Interface sheet Core major error and S1 Done when, tasks.md 1.2: none asks for
+    a message with no module.'
+  why: CoreMajorMismatchError.Error has a second message form for an empty Modules
+    ('a module of the platform ... is built on another core major'), which no requirement,
+    scenario or interface line asks for.
+  where: opm/errors/core_major.go:51
+  introduced_by: fc1551c6
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F16
+  pass: 1
+  check: unasked
+  kind: finding
+  cites: 'Searched proposal.md, specs/platform-artifact and specs/single-build-render,
+    design.md Interface sheet (the kernel core is the pin of the default loader, else
+    the schema cache, for a configured loader) and S5 Done when, tasks.md 5.2: none
+    names a Kernel not built by New; only build-report.md records it as a bug fix.'
+  why: kernelCore gives a Kernel not built by New the core of the default loader's
+    pin, so the zero-value Kernel now runs the core major check in acquire and Render,
+    a behaviour that no artifact asks for.
+  where: opm/kernel/acquire_core_major.go:28
+  introduced_by: 9a36b5a5
+  type: code
+  route: owner
+  outcome: answered
+  debt: null
+- id: F17
+  pass: 1
+  check: docs
+  kind: finding
+  cites: 'opm/kernel/acquire.go and opm/kernel/acquire_core_major.go: AcquirePlatformFromDir
+    now returns CoreMajorMismatchError and no platform for a catalog on another core
+    major (the Changed list of design.md names the same fix for docs/getting-started.md)'
+  why: The embedding page says a catalog built on core 2 fails at render, but the
+    change makes Kernel.AcquirePlatformFromDir refuse such a platform when it is loaded,
+    so no render runs.
+  where: docs/site/embedding/embed-the-kernel.md:14
+  introduced_by: 671e70f8
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F18
+  pass: 1
+  check: docs
+  kind: finding
+  cites: 'opm/kernel/render.go: render calls k.builtCoreMajor(in.Platform.Source,
+    in.Platform.Package) before staging'
+  why: The kernel package doc still says the cross-artifact verbs read only Metadata
+    and Source from their inputs, but Render now reads the load graph and the registry
+    entries of the platform's Package, as the same sentence and the Render doc (Apart
+    from the floor and this check) go on to say.
+  where: opm/kernel/doc.go:59
+  introduced_by: 9a36b5a5
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F19
+  pass: 1
+  check: decisions
+  kind: lead
+  cites: 'Does Kernel.Render also check the core majors of the platform it is given?
+    (owner: Yes)'
+  why: The Reason of the REMOVED requirement says Render no longer reads core majors,
+    but the owner answered that Render runs the core major check before staging, and
+    the ADDED requirement and render.go do so.
+  where: openspec/changes/core-major-check/specs/single-build-render/spec.md:75
+  introduced_by: a2001282
+  type: docs
+  route: null
+  outcome: null
+  debt: D7
+- id: F20
+  pass: 1
+  check: verify_rules
+  kind: outside
+  cites: 'openspec/verify.md: Verify Cleanliness (required, before the report)'
+  why: openspec/verify.md tells verify to load the skill openspec-cleanup-change,
+    but the Skill tool refused that name (and openspec-cleanup, the name in its frontmatter)
+    in this run, so the Cleanliness step ran by hand from the SKILL.md text; the folder
+    name and the frontmatter name do not agree.
+  where: .claude/skills/openspec-cleanup-change/SKILL.md:2
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D8
+- id: F21
+  pass: 1
+  check: openspec
+  kind: lead
+  cites: 'single-build-render: One acquired platform stays shareable across concurrent
+    renders'
+  why: The kernel package doc still opens with 'The cross-artifact verbs read only
+    Metadata and Source from their inputs' and then says the core major check of Render
+    reads the Package, so the sentence contradicts itself; the spec words it as 'Apart
+    from the floor and the core major check, which only reads the platform's Package'.
+  where: opm/kernel/doc.go:59
+  introduced_by: c305833f
+  type: docs
+  route: null
+  outcome: null
+  debt: D9
