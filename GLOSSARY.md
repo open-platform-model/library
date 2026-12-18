@@ -125,7 +125,7 @@ The case where an instance Module requires a newer OPM-namespace Catalog build t
 _Avoid_: Version drift, mismatch (alone: Core major mismatch is another concept)
 
 **Core major mismatch**:
-The case where the Platform module, or the module of an enabled Catalog of the Platform, imports another `opmodel.dev/core` major than the kernel is built on. A core major is a breaking change, so `AcquirePlatformFromDir` refuses the Platform when it is loaded (`CoreMajorMismatchError`) and no Render runs with it. It concerns core majors, not the Catalog builds of Catalog skew.
+The case where the Platform module, or the module of an enabled Catalog of the Platform, imports another `opmodel.dev/core` major than the kernel is built on. A core major is a breaking change, so `AcquirePlatformFromDir` refuses the Platform when it is loaded (`CoreMajorMismatchError`) and no Render runs with it. When the Platform does not build, every module of its Load graph counts, a disabled Catalog included. It concerns core majors, not the Catalog builds of Catalog skew.
 _Avoid_: Core skew, core version clash
 
 **Module core missing**:
@@ -133,7 +133,7 @@ The case where a Module lists no `opmodel.dev/core` at the major the kernel make
 _Avoid_: Missing core dependency
 
 **Load graph**:
-The record that a built CUE package value carries of the modules it was loaded from and the packages each one imports. The kernel reads from it the core module that each module of a Platform and its Catalogs resolved its core imports to (the module with its major, whatever way the import is spelled), and a value with no load graph gives no answer.
+The record of the modules a CUE package was loaded from and the packages each one imports. A built package value carries it, and so does the loaded package of a Platform that does not build. The kernel reads from it the core module that each module of a Platform and its Catalogs resolved its core imports to (the module with its major, whatever way the import is spelled), and a value with no load graph gives no answer.
 _Avoid_: Dependency graph, import tree
 
 **Compiled**:

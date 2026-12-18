@@ -181,8 +181,8 @@
 // the platform carries) marks a resolved-versions row Newer by default
 // ([SkewWarn]) or refuses before evaluation ([SkewRefuse]).
 //
-// A platform on another core major never reaches the render. A core major is
-// a breaking change, so [Kernel.AcquirePlatformFromDir] refuses a platform
+// The render names no core major mismatch. A core major is a breaking
+// change, so [Kernel.AcquirePlatformFromDir] refuses a platform
 // whose own module, or the catalog module of an enabled `#registry` entry,
 // imports a core module of another major than the kernel's, with an
 // opm/errors CoreMajorMismatchError and no platform. A failed pair of the

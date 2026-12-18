@@ -292,9 +292,9 @@ type Replacement struct {
 // [*oerrors.OverSubscribedContractsError],
 // [*oerrors.UnmatchedComponentsError], [*oerrors.NotRoutableError],
 // [*oerrors.TransformError]), reachable through errors.As; the gate causes
-// are joined in that order. A failed pair keeps its TransformError: a
-// platform on another core major than the kernel's never reaches the render,
-// since [Kernel.AcquirePlatformFromDir] refuses it.
+// are joined in that order. A failed pair keeps its TransformError: the
+// render names no core major mismatch, since [Kernel.AcquirePlatformFromDir]
+// refuses a platform on another core major than the kernel's.
 type RenderError struct {
 	Diagnostics RenderDiagnostics
 	Err         error
