@@ -1,4 +1,4 @@
-version: 4
+version: 8
 
 global:
   plannotator: 'on'
@@ -21,6 +21,7 @@ repo:
     test_files:
     - "*_test.go"
     - "**/testdata/**"
+    coverage: "task test:coverage"
   rules:
     commit:
       form: "Conventional Commits, `type(scope): description`."
