@@ -53,6 +53,58 @@ passes:
   - 4/4 tasks done; diff matches proposal and tasks; controller claims checked against
     opm-controller origin/main (platformBuildRefusal, failReconcile, CoreMajorMismatchReason);
     specs not applicable (skip_specs); design adherence not verified (no design.md)
+- number: 2
+  kind: scoped
+  base: main
+  rules: openspec/verify.md
+  from: 8ae102049b8867d21dd5d69912a10f43eef2974a
+  to: 187c1ebdd01c72fcbdeae646b9442008d40d6796
+  at: '2026-12-20T09:35:35Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - smell
+  - retired_name
+  - removed_link
+  - code_review
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - unasked
+  - decisions
+  - docs
+  - verify_rules
+  - openspec
+  notes:
+  - docs-only pass; no code, test or CWE match; two doc leads; repeated Project rules
+    and Check command lines in the Fix round are endorsed by slice-build FIX-ROUND.md;
+    F1-F3 not made worse
+  - 'findings: the change core-major-docs holds no design (exit 2)'
+  - 'findings: the change core-major-docs holds no design (exit 2)'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+  - the change diff adds no test file and no dependency manifest
+  - the change diff adds no test file and no dependency manifest
+  - the change diff adds no test file and no dependency manifest
+  - no committed record of the kind past in build-report.md
+  - 'The pass adds no behaviour: tasks.md 1.4 is rewritten to name the validation
+    gates, as F4 asks; build-report.md Fix round and findings.yaml are flow records'
+  - 'All decisions kept: rewritten task 1.4 still names task docs:bundle:check (seam
+    decision); no Changed in the build section; fix round touches no other decision'
+  - Diff of pass 2 changes only the change folder; no command, flag, key or behaviour
+    of the repo changed. Every task the new task 1.4 names (fmt, vet, lint, test,
+    docs:bundle:check, openspec:check) exists in Taskfile.yml; AGENTS.md and references/ci-gates.md
+    agree with the fix-round claims on task check, check:commit and zizmor. build-report.md:12
+    (assumption on task check:commit for task 1.4) is a build-time record that the
+    Fix round section supersedes, not a false doc.
+  - 'Task hygiene: no delivery-operation task (new task 1.4 names only the validation
+    gates). Cleanliness: No dead code detected (diff of the pass touches only tasks.md,
+    build-report.md and findings.yaml; openspec-cleanup-change read from .claude/skills
+    and run inline in change-aware mode, no Explore sub-agent per brief).'
+  - 4/4 tasks done; task 1.4 now names task fmt, vet, lint, test (rules.tasks met,
+    F4 fixed); diff of the page matches proposal and tasks 1.1-1.3; specs not applicable
+    (skip_specs); design adherence not verified (no design.md)
 findings:
 - id: F1
   pass: 1
@@ -114,3 +166,37 @@ findings:
   route: fix
   outcome: fixed
   debt: null
+- id: F5
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible contradictory text: the new task 1.4 ("Run the validation gates `task
+    fmt`, `task vet`, `task lint` and `task test`, then `task docs:bundle:check` and
+    `task openspec:check`; all pass.") no longer names `task check:commit`, but the
+    build-report assumption at line 12 ("Does task 1.4 need its own run of `task check:commit`?
+    No: the check command of the slice is `task check:commit`, so one run through
+    the runner covers it.") still answers the old task text, and the Fix round section
+    does not say it replaces that assumption.'
+  where: openspec/changes/core-major-docs/tasks.md:9
+  introduced_by: 10ff4579
+  type: docs
+  route: null
+  outcome: null
+  debt: D25
+- id: F6
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Duplicated Code in a record: the pass 1 notes repeat "findings.py
+    docs exit 2: the change core-major-docs holds no design" twice and "no test file
+    and no dependency file in the change diff" three times, with no check name on
+    any note, so a reader cannot tell which of the 17 checks in `ran` wrote which
+    note (the record tool writes this list, so the fix is likely in the tool).'
+  where: openspec/changes/core-major-docs/findings.yaml:26-34
+  introduced_by: 187c1ebd
+  type: docs
+  route: null
+  outcome: null
+  debt: D26
