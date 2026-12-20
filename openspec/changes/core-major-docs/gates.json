@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "Autonomy is run, so the plan gate shows the plan also with no criterion. The wording of the two corrected sentences is the agent's own choice, and the owner approved it with the build answer.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-20T09:20:06Z"
+  }
+}
