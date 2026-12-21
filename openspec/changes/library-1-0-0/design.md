@@ -1,0 +1,88 @@
+# Design
+
+## Context
+
+See proposal.md for the motivation. The package `.` of `release-please-config.json` holds `versioning: prerelease`, `prerelease: true` and `prerelease-type: beta`, and no `release-as`. The repo rule `prerelease_line` in `i2c.yaml` says: for GA, set `prerelease` to `false`; the next releasable commit that changes the package drops the suffix with no `release-as`, and a flip in a hidden type alone opens no release pull request. A rehearsal on 2026-12-12 set `prerelease: false` and nothing else, merged a `feat` commit with release-please action 5.0.0, and the release pull request proposed exactly `1.0.0`. This repo runs the same action version.
+
+The shipped pins are releases: `DefaultSchemaModule` names core `v1.2.0`, and `go.mod` requires no OPM module. No migration gate exists today: no workflow and no task reads `migrations/`, and only the fail-mode message of the api-diff check names a fragment.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The merge of this change makes release-please propose `1.0.0`, and the release ships texts that are true at `1.0.0`.
+
+**Non-Goals:**
+
+- No code of `opm/` changes; only one doc comment does.
+- The migration gates, the release backstop and the skill (https://github.com/open-platform-model/library/issues/290).
+- The release-branch path and the route for a deliberate break after `1.0.0`.
+
+## Decisions
+
+The decisions, with their reasons and the options not chosen, are in `decisions.md`.
+
+## Risks / Trade-offs
+
+- [The release pull request proposes another number than `1.0.0`] → nothing is tagged before the release pull request merges, and the owner reads it first. The fallback is `release-as: 1.0.0` on the package in a further pull request, removed after the release.
+- [A breaking pull request after `1.0.0` lands with no fragment] → the api-diff check fails it after the `v1.0.0` tag and names the fragment, and review checks the trailer until the gates of issue 290 exist.
+- [The Purpose line of the `migration-docs` spec still says "dormant until GA"] → OpenSpec deltas change requirements, not the Purpose line; the requirements carry the rule.
+
+## Seam map
+
+Settled at Architecture design.
+
+| Part | Its tests go through | Catches | Misses | Outside systems |
+| --- | --- | --- | --- | --- |
+| Release switch and true texts | Not proven by a test | `openspec validate --strict` checks the deltas; `task check:commit` checks formatting, vet, lint and the OpenSpec specs | The version that release-please proposes shows only on the release pull request after the merge; the rehearsal of 2026-12-12 settled the form. The rule that a break carries a fragment is enforced by review until the gates exist | release-please (the action reads the config after the merge) |
+
+## Interface sheet
+
+Settled at Program design.
+
+### Release switch and true texts
+
+- Names a caller uses: the key `prerelease` of the package `.` in `release-please-config.json`, read by release-please; the README section "Stability promise"; the folder `migrations/` and its `README.md`.
+- What a caller must know: after the merge, release-please proposes `1.0.0`; after the tag, `go get github.com/open-platform-model/library@latest` resolves the newest stable release, and a breaking change of `opm/` is a new major that carries a migration fragment.
+- What it hides: nothing; the change holds no code.
+
+## Libraries
+
+Settled at Program design.
+
+none
+
+## Docs
+
+Settled at Slices and tests.
+
+### New
+
+- A reader learns the stability promise of `1.0.0`: `README.md`, section "Stability promise".
+- A contributor learns that the migration rule is armed at `1.0.0` and that review enforces it until the gates exist: `migrations/README.md`, section "Status".
+
+### Changed
+
+- The status of `migrations/`: search for "dormant until GA", "dormant through beta", "CI-enforced after" and "armed at GA".
+- The warning on `go get ...@latest`: search for "resolves the retired".
+- The provider-set fallback: search for "removed before GA".
+- The route for a break after GA: search for "an open point for GA".
+
+### Retired
+
+- "Beta promise", as the name of a README section.
+
+### Removed
+
+none
+
+## Slices
+
+### S1: Switch to 1.0.0 with true texts
+
+Delivers: migration-docs "A breaking change after 1.0.0", "Review refuses a break with no fragment", "The gates are not built yet", "Repo guidance matches the policy", "Arming condition is written down", "The GA exit criteria are linked"; catalog-acquisition "A catalog built against an older core falls back"
+Seam: Release switch and true texts
+May affect: none
+Depends on: none
+Done when: `release-please-config.json` holds `prerelease: false` on the package `.`, a search of the repo outside the OpenSpec archive, `CHANGELOG.md`, the ADRs and `references/walkthrough-decisions.md` (records, which keep their words and gain an amendment) finds none of the searches of the Docs section, and `openspec validate library-1-0-0 --strict` and `task check:commit` pass.
+Evidence: none
