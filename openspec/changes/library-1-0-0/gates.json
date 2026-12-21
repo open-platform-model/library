@@ -7,5 +7,18 @@
     "result": "approve",
     "comments": [],
     "datetime": "2026-12-21T11:40:37Z"
+  },
+  "result": {
+    "outcome": "reviewed",
+    "source": "criteria",
+    "criteria": [
+      "fix-round",
+      "open-finding"
+    ],
+    "reason": "Verify ran six fix rounds over seven passes, every fix text, and leads stay in the reports. The build report names no disputed test, bug or stop; the three changed decisions are of Program design.",
+    "result": "approve",
+    "comments": [],
+    "commit": "3dddaa3276f364ae27877c042b5f868833bc87ea",
+    "datetime": "2026-12-21T15:53:58Z"
   }
 }
