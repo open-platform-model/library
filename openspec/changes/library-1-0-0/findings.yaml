@@ -404,6 +404,68 @@ passes:
     trailer and MAJOR not asserted by api-diff-test.sh); F95 (scope of 4539cc00) and
     F96 (double citation of 0021 in the migration-docs delta) already recorded by
     code_review this pass, not recorded again; Purpose lines answered (F83)'
+- number: 7
+  kind: scoped
+  base: main
+  rules: openspec/verify.md
+  from: 20c50945b29d5be2588c14685cb459e0e8bfc9d6
+  to: fd8d1105ee219c41949021d4eb0d91333f0547ed
+  at: '2026-12-21T15:47:29Z'
+  ran:
+  - test
+  - docs
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - code_review
+  - past_commits
+  - adr
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - smell
+  - unasked
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - 'scoped to a3abed08 and fd8d1105: the MODIFIED requirement on the GA exit criteria
+    names enhancement 0021 once with its title in words, keeps the live header and
+    the scenario The GA exit criteria are linked verbatim, validate --strict passes;
+    ADR-004, README.md and migrations/README.md unchanged and still match the scenario;
+    the fix round 6 report agrees with findings.yaml (F95 kept D41, F96 fixed, F99
+    lead D40); no new false sentence'
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Project rules: i2c.yaml repo.adr_folder; the scoped diff 20c50945..fd8d1105 changes
+    no file in adr/ (only build-report.md, findings.yaml and the migration-docs delta),
+    so the check does not start; the delta edit drops a repeated citation of enhancement
+    0021 and still matches ADR-004 lines 6 and 79; no ADR touched or contradicted'
+  - Scoped patch a3abed08..fd8d1105 touches only change-folder docs (build-report.md,
+    findings.yaml, specs/migration-docs/spec.md); no code or test file, so no smell,
+    test smell or CWE Top 25 weakness to judge; earlier smell items F91 to F94 sit
+    in untouched code and are not met again
+  - 'Scoped diff 20c50945..fd8d1105: the migration-docs delta edit removes the repeated
+    0021 citation as F96 (owner, fixed) asks, with no change in meaning; build-report.md
+    round 6 and findings.yaml pass 6 are fix-round records; no unasked behaviour'
+  - 'Scoped diff (a3abed08, fd8d1105): the delta body still names enhancement 0021
+    as the GA exit criteria with header and scenario names kept (owner decision: MODIFIED
+    four requirements); the build report touches no decision; all decisions and owner
+    answers of rounds 4 to 6 hold'
+  - 'openspec/verify.md: Checks section empty; Task Hygiene clean (tasks.md unchanged
+    in this pass, 12 tasks, none a delivery operation; the deliverable is a release,
+    so the exception holds anyway); Cleanliness (openspec-cleanup-change, change-aware,
+    run inline): No dead code detected, 0 candidates; the two commits change only
+    the change folder (one delta sentence loses its repeated citation, build-report
+    round 6, findings.yaml pass 6), and no code, symbol or config key is replaced'
+  - 'openspec-verify-change (repo .agents copy; the session-listed skill is the workspace
+    one): tasks 12/12; scoped to a3abed08 and fd8d1105; the MODIFIED migration-docs
+    requirement on enhancement 0021 keeps its live heading, now cites 0021 once, and
+    still has evidence in adr/004-migration-docs-structure.md:6, README.md:91 and
+    migrations/README.md:20, none naming a GA release checklist; build-report round
+    6 matches findings F95 (kept, D41) and F96 (fixed); no CRITICAL, no WARNING, no
+    new SUGGESTION'
 findings:
 - id: F1
   pass: 1
@@ -1943,3 +2005,68 @@ findings:
   route: null
   outcome: null
   debt: D40
+- id: F100
+  pass: 7
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.commit scope; AGENTS.md Style package scopes; owner answer
+    keep for the openspec scope of change-folder commits
+  why: 'Past commits a3abed0818224e056a383ca73921960bb900daf4 "docs(openspec): cite
+    enhancement 0021 once in the migration-docs delta" and fd8d1105ee219c41949021d4eb0d91333f0547ed
+    "docs(openspec): add the sixth fix round report of library-1-0-0" use the scope
+    openspec, not a package scope the repo guide names; the owner answered this pattern
+    with keep (F6, F24, F38, F57, F73, F98).'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F101
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 73f2f1cc: title has no scope (past answer, keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F102
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 907b8f5b: title has no scope (past answer, keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F103
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit ba433bd9: scope migrations is not a listed scope (past answer, keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F104
+  pass: 7
+  check: past_commits
+  kind: answered
+  cites: null
+  why: 'commit 4539cc00: title has no scope (past answer, keep)'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
