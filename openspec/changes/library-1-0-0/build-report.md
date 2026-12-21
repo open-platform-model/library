@@ -161,3 +161,22 @@ Round 5, after pass 5 of verify (base `main`). The owner answered the five findi
 
 - Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0
+
+## Fix round
+
+Round 6, after pass 6 of verify (base `main`). The owner answered the two findings that pass 6 left open.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F96: the migration-docs delta cited enhancement 0021 twice in one sentence | code_review | owner | fixed: the repeated parenthesis is gone |
+| F95: past commit `4539cc00` has no scope | code_review | past-commit | kept (D41) |
+
+- Commit: `a3abed08`. After it: `openspec validate library-1-0-0 --strict` passes; the test command and the check command exit 0.
+- Lead: F99 (the block-mode test checks only the folder name, not the trailer and MAJOR, D40).
+
+### Answers
+
+- Answer: past | 4539cc0007fccdddd05f1340a9d3abf6feabbac3 | keep | commit title has no scope | 2026-12-21T15:47Z
+
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0
