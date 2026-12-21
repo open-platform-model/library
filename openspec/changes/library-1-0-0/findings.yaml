@@ -198,6 +198,80 @@ passes:
     decisions.md Changed in the build covers ADR-017 and the ci-gates route; no CRITICAL,
     no WARNING; live spec lines the deltas replace at archive and the Purpose lines
     are F11/F17/F19/F34, not recorded again'
+- number: 4
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: bcdb39dc8a43ed043eeb9b287bc610512ce32b9d
+  to: adb752c22c5beb6932a1effddd2b06a38718d321
+  at: '2026-12-21T12:32:26Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - adr
+  - unasked
+  - smell
+  - code_review
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - task test exits 0
+  - task check:commit exits 0, 28 of 28 items
+  - no OFFENCE or UNCOMMITTED line; no ANSWERED or IGNORED RECORD line
+  - findings.py docs exits 0 with no line
+  - findings.py docs exits 0 with no line
+  - no test file added or changed since the merge base
+  - no test file added or changed since the merge base
+  - no dependency file changed since the merge base
+  - no committed past record in build-report.md
+  - All 8 searches of Changed and Retired are clean outside records, the live specs
+    that the archive syncs, and the answered Purpose lines; New sections README "Stability
+    promise" and migrations/README.md "Status" are present and true; the api-diff
+    fail message (.tasks/api-diff.sh:102), ci-gates.md, ADR-017 and migrations/README.md
+    agree with the owner answer (type or signature break, folder migrations/unreleased/,
+    review for documented behaviour); one stale live requirement found (F45).
+  - 'Project rules: i2c.yaml repo.adr_folder, repo.rules.decision_records; ADR-017
+    passes questions 2 to 6 in the folder''s form (F25 and F42 stay fixed; the only
+    ADR edit since pass 3 is the F42 fix); the Status changes of ADR-004 (Superseded
+    by ADR-017), ADR-010 and ADR-012 pass question 7 as small amendments, the ADR-012
+    one following the owner''s answer to keep the fallback through 1.x'
+  - 'Each hunk outside the change folder maps to tasks 1.1 to 1.10 or to fix-round
+    findings F2, F4, F7 to F10 (F10: i2c.yaml beta-lines rule), F15, F18 (AGENTS.md
+    retract bullet), F25, F31, F42; commits after 73f2f1cc touch only the change folder;
+    no unasked behaviour'
+  - Code hunks (provides.go, api-diff.sh, release-please-config.json) unchanged since
+    pass 3; only D27, D31 and D33 met again; kept release-please keys endorsed by
+    the prerelease_line rule and task 1.1.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - Every decision of decisions.md holds; the two round 1 departures follow their
+    entries under Changed in the build
+  - 'openspec/verify.md: Checks section empty; Task Hygiene clean (12 tasks, none
+    a delivery operation; task check:commit runs fmt:check, vet, lint and openspec:check;
+    the deliverable is a release, so the exception applies too). Cleanliness: No dead
+    code detected (openspec-cleanup-change change-aware, done inline: no symbol, file
+    or key is removed or replaced; providesFold and pinsCoreBeforeProvides stay called
+    from Provides; api-diff warn mode stays reachable for a later prerelease tag;
+    versioning and prerelease-type are kept by task 1.1 and the prerelease_line rule;
+    commits since pass 3 change only text in ADR-017 and the change folder)'
+  - 'openspec-verify-change (repo .agents/.claude SKILL.md, same text): tasks 12/12;
+    6 ADDED/MODIFIED requirements have evidence (migrations/README.md Status and Enforcement,
+    AGENTS.md, README.md Stability promise, ADR-017, ADR-004 Status, .tasks/api-diff.sh:102
+    names migrations/unreleased/, providesFold comment, TestCatalog_Provides_CorePinDecidesThePath
+    covers the fallback scenario); design decision prerelease false with no release-as
+    holds; one WARNING F58 (README promises a fragment for every break, the rule allows
+    Migration: none); no CRITICAL; the live requirement "From the first beta ..."
+    with no end is F45 of the docs check, and the Purpose lines are F48, not recorded
+    again'
 findings:
 - id: F1
   pass: 1
@@ -903,4 +977,218 @@ findings:
   type: null
   route: null
   outcome: null
+  debt: null
+- id: F45
+  pass: 4
+  check: docs
+  kind: finding
+  cites: 'release-please-config.json sets prerelease: false (the release is 1.0.0);
+    migrations/README.md "Status: armed at 1.0.0" and the ADDED requirement "From
+    1.0.0 a breaking change of the exported API carries a migration fragment" in openspec/changes/library-1-0-0/specs/migration-docs/spec.md'
+  why: The live requirement "From the first beta a breaking change lands only as a
+    feat! commit whose BREAKING CHANGE footer is the migration note" says "From the
+    first beta on" with no end, so after 1.0.0 it still makes the commit footer the
+    migration note of every break, which contradicts the rule armed at 1.0.0 (a new
+    major with a fragment under migrations/unreleased/), and no delta of the change
+    modifies or scopes it, so the archive keeps it beside the ADDED requirement.
+  where: openspec/specs/migration-docs/spec.md:41
+  introduced_by: 6f3f8bf7
+  type: docs
+  route: owner
+  outcome: fixed
+  debt: null
+- id: F46
+  pass: 4
+  check: adr
+  kind: answered
+  cites: findings.yaml F3, F27, F28 and F43 (debt D28)
+  why: ADR-017, and ADR-004 and ADR-010 whose Status lines the diff changes, still
+    fail Review question 1 as records of a policy on migration notes with no quality
+    attribute named, and ADR-017 is not ticked on an ADR card; F27, F28 and F43 answered
+    this as the policy nature of the migration ADR line, debt D28.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F47
+  pass: 4
+  check: adr
+  kind: answered
+  cites: findings.yaml F26 and F44 (debt D32)
+  why: The Trade-off of ADR-017 still calls the api-diff check a partial automatic
+    guard although the job is not a required status check; pass 2 logged this as lead
+    F26 and pass 3 met it again as F44, debt D32.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F48
+  pass: 4
+  check: docs
+  kind: answered
+  cites: null
+  why: The Purpose lines of openspec/specs/migration-docs/spec.md ("dormant until
+    GA") and openspec/specs/api-diff-check/spec.md ("a breaking change cannot land
+    unnoticed") stay as known gaps a delta cannot change; F11, F17, F19 and F34 answered
+    them (design.md Risks, the owner kept them).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F49
+  pass: 4
+  check: docs
+  kind: answered
+  cites: null
+  why: The authoring comments of docs/site/embedding/embed-the-kernel.md (lines 14
+    and 18) still name v1.0.0-beta.N and v1.0.0-beta.1; F12, F20 and F35 answered
+    them (decisions.md leaves them for the owner docs rewrite).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F50
+  pass: 4
+  check: docs
+  kind: answered
+  cites: null
+  why: The Pre-GA clause of CONSTITUTION.md (line 123) and openspec/config.yaml (line
+    76) still lists library among the prerelease lines; F33 answered it (decisions.md
+    leaves it as written, scoped until GA, and the owner approved the plan).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F51
+  pass: 4
+  check: docs
+  kind: answered
+  cites: null
+  why: The bodies and titles of ADR-004, ADR-010 and ADR-012 and row h2 of references/walkthrough-decisions.md
+    keep their GA-future words; decisions.md "Which texts does the switch change?"
+    keeps records as history with an amendment or a Superseded line, which each now
+    carries (F2, F7 fixed), and the owner approved the plan.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F52
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit scope: a scope always; leave it out only when
+    the change spans the whole repo'
+  why: 'Past commit 73f2f1cc "docs: add the user stories and rule keywords of library-1-0-0"
+    has no scope, though it changes only the change folder (proposal.md, design.md)
+    and one word of ADR-017 and so does not span the whole repo; its sibling fix-round
+    commits use docs(openspec).'
+  where: openspec/changes/library-1-0-0/proposal.md:13
+  introduced_by: 73f2f1cce99e7e12089358a388c677ecedf9ffc5
+  type: docs
+  route: past-commit
+  outcome: kept
+  debt: D34
+- id: F53
+  pass: 4
+  check: code_review
+  kind: finding
+  cites: 'i2c.yaml repo.rules.commit scope: a scope always; leave it out only when
+    the change spans the whole repo'
+  why: 'Past commit 907b8f5b "docs: align the plan texts and ADR-017 with the round
+    1 decisions" has no scope, though four of its six files are in the change folder
+    and the other two are AGENTS.md and ADR-017, which does not span the whole repo.'
+  where: openspec/changes/library-1-0-0/decisions.md:27
+  introduced_by: 907b8f5bb52b9073e31d47a27e7e49ed1de6a1fb
+  type: docs
+  route: past-commit
+  outcome: kept
+  debt: D35
+- id: F54
+  pass: 4
+  check: smell
+  kind: answered
+  cites: null
+  why: Possible Comments smell on the providesFold "Deprecated:" marker that now says
+    the fold stays through the 1.x line; pass 1 recorded it as lead F1, logged as
+    debt D27.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F55
+  pass: 4
+  check: smell
+  kind: answered
+  cites: null
+  why: 'Possible Duplicated Code: Provides repeats the Exists/Err check on corepath.Transformers
+    that providesFold makes again (provides.go lines 68-72 and 127-133); pass 2 recorded
+    it as F22, logged as debt D31.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F56
+  pass: 4
+  check: smell
+  kind: answered
+  cites: null
+  why: 'Possible Comments smell: the api-diff.sh header "(never the highest tag, so
+    an older tag such as v0.7.0 never decides)" ties the wrong cause to its effect;
+    pass 3 recorded it as lead F41, logged as debt D33.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F57
+  pass: 4
+  check: code_review
+  kind: answered
+  cites: null
+  why: 'Past commit adb752c2 "docs(openspec): add the third fix round report of library-1-0-0"
+    uses the scope openspec, not a package scope the repo guide names; F6, F24 and
+    F38 record the owner answer keep for this pattern.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F58
+  pass: 4
+  check: openspec
+  kind: finding
+  cites: 'migration-docs delta, ADDED Requirement "From 1.0.0 a breaking change of
+    the exported API carries a migration fragment" (a fragment and a Migration: <slug>
+    trailer, or Migration: none, <reason>); proposal.md user story "carry a migration
+    fragment or a stated reason"; decisions.md "What does the README promise at 1.0.0?"
+    is an agent choice'
+  why: 'WARNING (implementation may diverge from spec): the Stability promise says
+    every breaking change "carries a migration fragment under migrations/", but the
+    rule allows `Migration: none, <reason>` with no fragment for a break that needs
+    no consumer action, so the consumer-facing README promises a fragment the rule
+    does not guarantee (the same flaw F42 fixed in ADR-017 with "a fragment or a stated
+    reason").'
+  where: README.md:89
+  introduced_by: 6f3f8bf7
+  type: docs
+  route: owner
+  outcome: fixed
   debt: null

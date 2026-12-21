@@ -116,3 +116,25 @@ Round 3, after pass 3 of verify (base `main`).
 - Lead: F41 (the header comment of `.tasks/api-diff.sh` gives the wrong cause, D33). Answered again: F38 (scope `openspec`), F39 (D27), F40 (D31), F33 to F35, F43, F44.
 - Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0
+
+## Fix round
+
+Round 4, after pass 4 of verify (base `main`). The owner answered the four findings that pass 4 left open after the third round.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F45: the live `migration-docs` requirement "From the first beta ..." had no end | docs | owner | fixed: a MODIFIED delta limits it to the beta line, up to `1.0.0` |
+| F58: the README Stability promise said every break carries a fragment | openspec | owner | fixed: "or a stated reason when no migration is needed" |
+| F52: past commit `73f2f1cc` has no scope | code_review | past-commit | kept (D34) |
+| F53: past commit `907b8f5b` has no scope | code_review | past-commit | kept (D35) |
+
+- Commit: `ba433bd9`. The session wrote the two fixes itself, because the owner's answer gave the words. `tasks.md` and `design.md` quote the README promise and take the same words.
+- After `ba433bd9`: `openspec validate library-1-0-0 --strict` passes; the test command and the check command exit 0.
+
+### Answers
+
+- Answer: past | 73f2f1cce99e7e12089358a388c677ecedf9ffc5 | keep | commit title has no scope | 2026-12-21T13:25Z
+- Answer: past | 907b8f5bb52b9073e31d47a27e7e49ed1de6a1fb | keep | commit title has no scope | 2026-12-21T13:25Z
+
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0
