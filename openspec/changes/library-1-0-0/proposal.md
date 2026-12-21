@@ -27,8 +27,8 @@ None.
 
 ### Modified Capabilities
 
-- `migration-docs`: the rule from `1.0.0` (a break carries a migration fragment, review enforces it until the gates exist), the repo guidance, the arming condition and the README section that names enhancement 0021.
-- `api-diff-check`: the fail-mode job names the folder `migrations/unreleased/`, not a fragment.
+- `migration-docs`: the rule from `1.0.0` (a break carries a migration fragment, review enforces it until the gates exist), the repo guidance, the arming condition, the README section that names enhancement 0021, and the footer rule of the beta line, which ends at `1.0.0`.
+- `api-diff-check`: the fail-mode job names the folder `migrations/unreleased/`, not a fragment, and its remedy names the fragment or a `Migration: none, <reason>` trailer (ADR-017).
 - `catalog-acquisition`: the provider-set fallback stays through the 1.x line, in place of "removed before GA".
 
 ## Impact

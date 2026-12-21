@@ -90,7 +90,7 @@ none
 
 ### S1: Switch to 1.0.0 with true texts
 
-Delivers: migration-docs "A breaking change after 1.0.0", "Review refuses a break with no fragment", "The gates are not built yet", "Repo guidance matches the policy", "Arming condition is written down", "The GA exit criteria are linked"; catalog-acquisition "A catalog built against an older core falls back"
+Delivers: migration-docs "A breaking change after 1.0.0", "Review refuses a break with no fragment", "The gates are not built yet", "Repo guidance matches the policy", "Arming condition is written down", "The GA exit criteria are linked", "Breaking change during beta"; api-diff-check "A breaking change after GA", "Each mode states its remedy"; catalog-acquisition "A catalog built against an older core falls back"
 Seam: Release switch and true texts
 May affect: none
 Depends on: none

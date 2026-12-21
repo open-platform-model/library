@@ -16,12 +16,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Doubt:** The owner may later choose another form for the next major, such as a new module, and the README then names a path that never comes.
 
-### How do the deltas change the migration-docs spec?
-
-> MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run
-
-**Doubt:** The kept header 'Repo guidance states the pre-GA migration policy' now also covers the rule from 1.0.0, which can read as a mismatch.
-
 ## Changed in the build
 
 ### Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live?
@@ -35,6 +29,12 @@ The context tool printed this file from the log. Do not edit it: the next print 
 - **Before:** The route is still open and comes with the release-branch path, before the first breaking change on main
 - **Now:** The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017)
 - **Decided by:** agent
+
+### How do the deltas change the migration-docs spec?
+
+- **Before:** MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run
+- **Now:** MODIFIED four requirements with their headers and scenario names kept, the fourth ending the beta-line footer rule at 1.0.0, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run
+- **Decided by:** owner
 
 ## Product design
 
@@ -198,8 +198,8 @@ The context tool printed this file from the log. Do not edit it: the next print 
 | What is the README section of the promise called? | Stability promise, in place of Beta promise | agent |
 | Does the README name the Go module path of the next major? | Yes: github.com/open-platform-model/library/v2 | agent |
 | Where does the issue of the gates show in the repo? | A full URL in migrations/README.md and in the migration-docs spec; the ADR amendment lines name it as library issue 290 | agent |
-| How do the deltas change the migration-docs spec? | MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run | agent |
 | What does references/ci-gates.md say about the route for a deliberate break after 1.0.0? | The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017) | agent |
+| How do the deltas change the migration-docs spec? | MODIFIED four requirements with their headers and scenario names kept, the fourth ending the beta-line footer rule at 1.0.0, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run | owner |
 
 ### What is the README section of the promise called?
 
@@ -237,19 +237,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 ---
 
-### How do the deltas change the migration-docs spec?
-
-> MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run
-
-**Why:** The rule before 1.0.0 stays true and keeps its requirements; the three that 1.0.0 makes false are rewritten in place. The rule from 1.0.0 and its interim enforcement are two requirements, because strict validation refuses one body over 500 characters and each states one behaviour.
-
-**Not chosen:**
-
-- RENAMED headers that drop pre-GA and GA-time: A rename changes the names that other requirements and the critical mark cite, and renamed scenarios fail strict validation
-- REMOVED and ADDED for each requirement: Retires live requirements whose rule before 1.0.0 stays true as history
-
----
-
 ### What does references/ci-gates.md say about the route for a deliberate break after 1.0.0?
 
 > The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017)
@@ -259,6 +246,18 @@ The context tool printed this file from the log. Do not edit it: the next print 
 **Not chosen:**
 
 - The route is still open and comes with the release-branch path, before the first breaking change on main: The code review of verify: no source in the repo holds the release-branch claim (AGENTS.md: cite a source a reader can open)
+
+---
+
+### How do the deltas change the migration-docs spec?
+
+> MODIFIED four requirements with their headers and scenario names kept, the fourth ending the beta-line footer rule at 1.0.0, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run
+
+**Why:** The owner took the recommendation in the Inbox.
+
+**Not chosen:**
+
+- MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run: The live footer rule then has no end and contradicts the rule from 1.0.0
 
 ## Slices and tests
 

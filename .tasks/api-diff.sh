@@ -99,7 +99,7 @@ report() {
     if [ "$mode" = warn ]; then
       echo "A breaking change needs a \`feat!\` commit with a \`BREAKING CHANGE:\` footer that is its migration note (ADR-010)."
     else
-      echo "The check stays red. A breaking change is MAJOR (CONSTITUTION VI) and needs a migration fragment under \`migrations/unreleased/\` per \`migrations/README.md\` (ADR-004); a deliberate break also needs the owner's sign-off, since the post-GA route is still open."
+      echo "The check stays red. A breaking change is MAJOR (CONSTITUTION VI) and needs a migration fragment under \`migrations/unreleased/\`, or a \`Migration: none, <reason>\` trailer, per \`migrations/README.md\` (ADR-017); a deliberate break also needs the owner's sign-off, since the post-GA route is still open."
     fi
   fi
   if [ "$n_inherited" -gt 0 ]; then

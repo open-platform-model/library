@@ -52,8 +52,9 @@
   ```markdown
   - On the beta line a kernel-surface break wrote no migration fragment: it landed only as a `feat!`
     commit whose `BREAKING CHANGE:` footer is the migration note the CHANGELOG shows (ADR-010). From
-    `v1.0.0` a break needs a migration fragment under `migrations/`, per the policy there. When a
-    signature changes, check the effect on `cli/` and `opm-controller/`.
+    `v1.0.0` a break needs a migration fragment under `migrations/`, or a `Migration: none, <reason>`
+    trailer, per the policy there (ADR-017). When a signature changes, check the effect on `cli/`
+    and `opm-controller/`.
   ```
 
   In the layout block of `AGENTS.md`, replace "(dormant through beta until GA, ADR-004)" with "(armed at v1.0.0, ADR-004 and ADR-017)". In `references/package-map.md`, replace "(dormant through beta until GA, CI-enforced after - ADR-004; beta notes live in the CHANGELOG footer, ADR-010)" with "(armed at v1.0.0, ADR-004 and ADR-017; beta-line notes live in the CHANGELOG footer, ADR-010)".

@@ -46,8 +46,9 @@ the frontends.
   and its sentinels in `opm/errors`: extend them there.
 - On the beta line a kernel-surface break wrote no migration fragment: it landed only as a `feat!`
   commit whose `BREAKING CHANGE:` footer is the migration note the CHANGELOG shows (ADR-010). From
-  `v1.0.0` a break needs a migration fragment under `migrations/`, per the policy there. When a
-  signature changes, check the effect on `cli/` and `opm-controller/`.
+  `v1.0.0` a break needs a migration fragment under `migrations/`, or a `Migration: none, <reason>`
+  trailer, per the policy there (ADR-017). When a signature changes, check the effect on `cli/`
+  and `opm-controller/`.
 - A `retract` in `go.mod` takes effect only from the go.mod of the version the go command resolves as
   latest, which is the highest release and falls back to a prerelease only when no release exists.
   While a release exists, a retract shipped in a prerelease is ignored: fix a bad release with the
