@@ -10,7 +10,7 @@
       "package-name": "library",
       "changelog-path": "CHANGELOG.md",
       "versioning": "prerelease",
-      "prerelease": true,
+      "prerelease": false,
       "prerelease-type": "beta",
       "changelog-sections": [
         { "type": "feat", "section": "Features" },

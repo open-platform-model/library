@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-10-03). Records ADR-013, decision d5: where the matching algorithm lives. Leaves enhancement 0019 ("Matching moves into the render build; verdicts are data; the D30 carve-out is deleted" and "`#Platform.#matchers` is removed, and the render build's glue owns the reverse index") standing. Answers core#62, "Adopt #Match from the library render glue into core", with "not now". Recorded by `record-walkthrough-decisions`, which ships no code.
+Accepted (2026-10-03). Records ADR-013, decision d5: where the matching algorithm lives. Leaves enhancement 0019 ("Matching moves into the render build; verdicts are data; the D30 carve-out is deleted" and "`#Platform.#matchers` is removed, and the render build's glue owns the reverse index") standing. Answers core#62, "Adopt #Match from the library render glue into core", with "not now". Recorded by `record-walkthrough-decisions`, which ships no code. Amended 2026-12-21 by `library-1-0-0`: the Go fold of the provider set is no longer "removed before GA". It stays through the 1.x line, because its removal is a behaviour break that only a new major can carry.
 
 ## Context
 

@@ -44,14 +44,15 @@ the frontends.
   to stage a tree: the kernel acquire verbs return a byte overlay and `module.Source` writes one out.
   The shape gate is single-sourced in `opm/internal/loader`
   and its sentinels in `opm/errors`: extend them there.
-- Before pre-GA, a kernel-surface break writes no migration fragment. On the beta line it lands only as
-  a `feat!` commit whose `BREAKING CHANGE:` footer is the migration note the CHANGELOG shows (ADR-010).
-  From GA a break needs a migration fragment under `migrations/`, per the policy there. When a signature
-  changes, check the effect on `cli/` and `opm-controller/`.
+- On the beta line a kernel-surface break wrote no migration fragment: it landed only as a `feat!`
+  commit whose `BREAKING CHANGE:` footer is the migration note the CHANGELOG shows (ADR-010). From
+  `v1.0.0` a break needs a migration fragment under `migrations/`, or a `Migration: none, <reason>`
+  trailer, per the policy there (ADR-017). When a signature changes, check the effect on `cli/`
+  and `opm-controller/`.
 - A `retract` in `go.mod` takes effect only from the go.mod of the version the go command resolves as
   latest, which is the highest release and falls back to a prerelease only when no release exists.
-  While a release exists, a retract shipped in a prerelease is ignored: fix a bad beta with the next
-  beta.
+  While a release exists, a retract shipped in a prerelease is ignored: fix a bad release with the
+  next release.
 - A squash-merge body line that starts with a function call makes
   release-please reject the whole commit, and a release can then find nothing to release. Prune the
   auto-filled body when you squash-merge.
@@ -114,7 +115,7 @@ openspec/          OpenSpec specs, active changes and archive
 .claude/skills/    hand-written skills, and links to the generated skills in .agents/skills/
 modules/           test-only CUE modules (fixtures, not shipped)
 testdata/          CUE fixtures for package tests, including the parity oracle and render fixtures
-migrations/        migration policy and fragments (dormant through beta until GA, ADR-004)
+migrations/        migration policy and fragments (armed at v1.0.0, ADR-004 and ADR-017)
 docs/              getting-started walkthrough, CUE evaluator notes (design/), site pages (site/)
 docs-kit.cue       the docs bundle config
 .cue-cache/        gitignored shared CUE module cache; tests never delete from it

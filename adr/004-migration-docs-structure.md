@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Amended 2026-10-03 by `record-walkthrough-decisions`: the arming condition now points
+Superseded by ADR-017 (2026-12-21): the rule is armed at `v1.0.0` and review enforces it until the gates exist. The layout and the correlation rule below stay in force. Earlier: Accepted. Amended 2026-10-03 by `record-walkthrough-decisions`: the arming condition now points
 at the GA exit criteria in enhancement 0021 ("A beta line reaches GA only when its exit criteria hold") (the same enhancement also holds the arming condition).
 Amended 2026-10-19 by `split-long-requirements`: the escape-hatch trailer is
 `Migration: none, <reason>` (comma, not em-dash).

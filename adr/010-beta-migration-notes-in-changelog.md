@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-09-30). Implemented by `adopt-beta-release-line`.
+Accepted (2026-09-30). Implemented by `adopt-beta-release-line`. Amended 2026-12-21 by `library-1-0-0`: `v1.0.0` ends the beta line and arms the fragment rule of ADR-004 as ADR-017 records it; the gates come later (library issue 290), and review enforces the fragment rule until then.
 
 ## Context
 

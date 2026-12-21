@@ -58,7 +58,7 @@ Two tasks have no row: `a2` and `c3` were done before the walkthrough, and the o
 | g4 | Failed pairs leave the render glue and are filled in Go, and the matching steps key on candidates, measured first. | library#186 |
 | g5 | Part A: the render module is staged in memory and each kernel shares one registry client. Part B (platform overlay mode, dropping `Platform.Package`) follows h4 and the 0026 reshape. | library#212; Part B pending |
 | h1 | A kernel verb inside the 0026 work; catalog dependencies are recognised by what the module is, not by a path prefix. | pending |
-| h2 | Core derives a per-catalog provider set; `Provides()` reads it and keeps a deprecated fallback for older catalogs until before GA. | core#120, library#195, catalog_opm#156, catalog_opm#157, opm-controller#250 |
+| h2 | Core derives a per-catalog provider set; `Provides()` reads it and keeps a deprecated fallback for older catalogs until before GA. Amended 2026-12-21: the fallback stays through the 1.x line, by the owner's decision at the 1.0.0 release (change `library-1-0-0`). | core#120, library#195, catalog_opm#156, catalog_opm#157, opm-controller#250 |
 | h3 | A cold concurrent-render test. | library#168 |
 | h4 | The core floor and the contracts inventory are decoded once at acquire into plain fields on `Platform`. | library#208 |
 | i1 | The kernel accepts `1.0.0` and `v1.0.0` alike through one helper; a controller e2e test drives a real claim through acceptance and platform build. | library#170, opm-controller#238 |

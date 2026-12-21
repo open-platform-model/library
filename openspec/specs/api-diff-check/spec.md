@@ -16,7 +16,7 @@ The check SHALL derive its outcome from the base release tag alone: when the tag
 #### Scenario: A breaking change after GA
 
 - **WHEN** the base tag is a release such as `v1.0.0` and the pull request makes an incompatible change
-- **THEN** the job fails, shows each change as an error annotation and names the migration fragment the change needs
+- **THEN** the job fails, shows each change as an error annotation and names the folder `migrations/unreleased/` for the migration fragment, or the `Migration: none, <reason>` trailer, that the change needs
 
 #### Scenario: A compatible pull request
 
@@ -89,12 +89,12 @@ A value change of `schema.DefaultSchemaModule`, which the release cascade makes 
 - **THEN** the check lists the removal as an incompatible change of the pull request
 
 ### Requirement: The check states the remedy of its mode
-In warn mode the check SHALL state that a breaking change needs a `feat!` commit with a `BREAKING CHANGE:` footer (ADR-010); in fail mode it SHALL state that a breaking change is MAJOR and needs a migration fragment per `migrations/README.md` (ADR-004). Source: ADR-013, decision j4; ADR-010; ADR-004; CONSTITUTION VI.
+In warn mode the check SHALL state that a breaking change needs a `feat!` commit with a `BREAKING CHANGE:` footer (ADR-010); in fail mode it SHALL state that a breaking change is MAJOR and needs a migration fragment under `migrations/unreleased/`, or a `Migration: none, <reason>` trailer, per `migrations/README.md` (ADR-017). Source: ADR-013, decision j4; ADR-010; ADR-017; CONSTITUTION VI.
 
 #### Scenario: Each mode states its remedy
 
 - **WHEN** the check reports a breaking change in warn mode, and again in fail mode
-- **THEN** warn mode states that the change needs a `feat!` commit with a `BREAKING CHANGE:` footer, and fail mode states that the change is MAJOR and needs a migration fragment per `migrations/README.md`
+- **THEN** warn mode states that the change needs a `feat!` commit with a `BREAKING CHANGE:` footer, and fail mode states that the change is MAJOR and needs a migration fragment under `migrations/unreleased/`, or a `Migration: none, <reason>` trailer, per `migrations/README.md`
 
 ### Requirement: A failure of the check itself fails the job in both modes
 A failure of the check itself (a tool build error, no reachable tag) SHALL fail the job in both modes. Source: ADR-013, decision j4; ADR-010; ADR-004; CONSTITUTION VI.
