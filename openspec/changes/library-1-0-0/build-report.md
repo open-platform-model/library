@@ -79,3 +79,26 @@ Round 1, after pass 1 of verify (base `main`).
 - Outside the change: F3 (ADR-004 and ADR-010 record a policy, D28), F13 (ADR-012, D29, fixed in this round as F7), F14 (the coverage command takes no base word, D30).
 - Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0
+
+Round 2, after pass 2 of verify (base `main`).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F16: the `api-diff-check` scenario said the check names the fragment | docs | owner (covered by the answer of round 1), then a delta | fixed |
+| F17: the `api-diff-check` Purpose line claims a guard for every break | docs | owner | answered: kept as a known gap, a Risks line in `design.md` |
+| F18: `AGENTS.md` said to fix a bad beta with the next beta | docs | docs | fixed |
+| F23: the Research & Decisions section did not follow the config form | code_review | docs | fixed |
+| F25: ADR-017 rejected an alternative that is no option of the decision | adr | docs | fixed |
+| F29: round 1 changed the decision on where the rule lives, with no log entry | decisions | docs | fixed: a decision of phase verify replaces it |
+| F30: round 1 changed the decision on the `ci-gates.md` sentence, with no log entry | decisions | docs | fixed: a decision of phase verify replaces it |
+| F31: the `migration-docs` delta named ADR-004 for what ADR-017 now says | openspec | owner (follows the ADR rule), then a delta | fixed |
+| F32: the proposal and tasks still described the ADR-004 amendment line | openspec | docs | fixed |
+
+- Question to the owner (F17): "The Purpose line of the `api-diff-check` spec says the check exists "so a breaking change cannot land unnoticed". A delta cannot change a Purpose line. Keep it as a known gap?" Answer: "Keep it: record it as a risk in the design, as for the `migration-docs` Purpose line".
+- F16 applies the owner's answer of round 1 ("the api-diff check fails a break of a type or a signature, and review finds a break of documented behaviour, until library#290") to the live `api-diff-check` spec.
+- Commits: `9daddc31` (the spec deltas), `907b8f5b` (the texts, ADR-017 and the printed `decisions.md`), `a766f739` (the Risks line of the owner's answer).
+- After `907b8f5b`: the test command and the check command exit 0.
+- The writer of this round wrote the new Research & Decisions section of `design.md` with a short script, not with the edit tool that its brief named; the session read the result and kept it.
+- Lead: F21 (F1 met again, D27). Outside the change: F22 (a repeated error check in `opm/catalog/provides.go`, D31), F26 (ADR-017 calls the api-diff check a partial guard; it is not a required check, D32).
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0

@@ -65,6 +65,75 @@ passes:
     only apidiff-visible breaks and names the folder, not a file); design adherence
     WARNING on ADR-012 "removed before GA" with no amendment is already F7, not recorded
     again; no CRITICAL'
+- number: 2
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: bcdb39dc8a43ed043eeb9b287bc610512ce32b9d
+  to: 1c2449194ece0bd1a23510c432e114c936228dda
+  at: '2026-12-21T12:15:51Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - smell
+  - code_review
+  - adr
+  - unasked
+  - verify_rules
+  - decisions
+  - openspec
+  notes:
+  - docs printed no line, exit 0
+  - docs printed no line, exit 0
+  - no test file in the change diff
+  - no test file in the change diff
+  - no dependency file in the change diff
+  - no past answer record in build-report.md
+  - All 8 searches of Changed and Retired are clean outside the ADRs (Status lines
+    amended or superseded), walkthrough row h2 (amended) and the specs that the archive
+    syncs; New sections "Stability promise" and migrations/README.md "Status" are
+    present and true; CONSTITUTION.md and openspec/config.yaml Pre-GA clause stays
+    true (scoped until GA); the api-diff summary line in .tasks/api-diff.sh names
+    the folder
+  - Code in the diff is two comments (opm/catalog/provides.go, .tasks/api-diff.sh)
+    and one config key (release-please-config.json); no test touched, no CWE Top 25
+    weakness.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - 'Project rules: i2c.yaml repo.rules.decision_records; ADR-017 not ticked on an
+    ADR card in decisions.md; ADR-017 questions 3 to 6 pass in the repo form (no Drivers
+    or Confirmation sections in adr/TEMPLATE.md); ADR-004, ADR-010 and ADR-012 Status
+    changes pass question 7'
+  - Each hunk outside the change folder maps to tasks 1.1 to 1.10 or to fix-round
+    findings F2 (ADR-017, ADR-004 Superseded, ADR-017 links in ADR-010, AGENTS.md,
+    package-map, migrations/README), F4 and F15 (ci-gates last sentence, migrations/README
+    api-diff text, delta scenario, design Risks, tasks 1.5), F5 (design Research &
+    Decisions), F7 (ADR-012), F8 (ci-gates v0.7.0), F9 (api-diff.sh comment), F10
+    (i2c.yaml beta-lines rule); no unasked behaviour
+  - 'openspec/verify.md: Task Hygiene clean (12 tasks, no delivery-operation task;
+    task check:commit is fmt:check, vet, lint and openspec:check; the deliverable
+    is a release, so the exception applies too). Cleanliness: No dead code detected
+    (openspec-cleanup-change change-aware, done inline: the only Go change is the
+    providesFold doc comment, providesFold and pinsCoreBeforeProvides stay called
+    from Provides; the fix round changed text only; prerelease-type beta is kept by
+    task 1.1)'
+  - Both departures come from fix round 1 (F2, F4) and need a Changed in the build
+    entry or a revert; the owner's F15 answer, the owner's two product answers and
+    the other agent and rule choices are kept in the code.
+  - 'openspec-verify-change: tasks 12/12; 6 ADDED/MODIFIED requirements with text
+    evidence, scenarios not proven by a test as the seam map records (owner approved
+    plan); two WARNINGs F31 (delta still names ADR-004 for the arming text that moved
+    to ADR-017) and F32 (decision on ADR-004 amendment replaced by ADR-017 with no
+    Changed in the build entry); Purpose line "dormant until GA" is answered F11/F19
+    and api-diff spec scenario is F16, not recorded again; no CRITICAL'
 findings:
 - id: F1
   pass: 1
@@ -303,6 +372,285 @@ findings:
     a CI backstop that review alone gives for that class of break.
   where: migrations/README.md:16
   introduced_by: 6f3f8bf7
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F16
+  pass: 2
+  check: docs
+  kind: finding
+  cites: 'Owner answer to F15 (build-report.md Fix round) and the migration-docs delta
+    Scenario "The gates are not built yet": the api-diff check names the folder `migrations/unreleased/`;
+    .tasks/api-diff.sh line 102 prints that folder, not a fragment'
+  why: Scenario "A breaking change after GA", now the live mode at 1.0.0, says the
+    job "names the migration fragment the change needs", but the check names only
+    the folder migrations/unreleased/ and no fragment file, as the owner decided.
+  where: openspec/specs/api-diff-check/spec.md:19
+  introduced_by: null
+  type: docs
+  route: owner
+  outcome: fixed
+  debt: null
+- id: F17
+  pass: 2
+  check: docs
+  kind: finding
+  cites: 'README.md "Stability promise" counts a break of a documented behaviour as
+    a breaking change; owner answer to F15 and ADR-017: the check fails a break of
+    an exported type or signature, and review finds a break of documented behaviour'
+  why: The Purpose line says the check exists "so a breaking change cannot land unnoticed",
+    which claims a guard for every break, while from 1.0.0 a break of documented behaviour
+    is a breaking change that the check cannot see and only review finds.
+  where: openspec/specs/api-diff-check/spec.md:4
+  introduced_by: null
+  type: docs
+  route: owner
+  outcome: answered
+  debt: null
+- id: F18
+  pass: 2
+  check: docs
+  kind: finding
+  cites: release-please-config.json sets prerelease to false, and README.md "Stability
+    promise" says `v1.0.0` ends the beta line
+  why: The retract bullet, next to the bullet the change rewrote, still tells the
+    reader to "fix a bad beta with the next beta", which states the beta line as the
+    present; after 1.0.0 no next beta is cut, and a bad 1.x release is fixed by the
+    next release, where a retract takes effect.
+  where: AGENTS.md:53
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F19
+  pass: 2
+  check: docs
+  kind: answered
+  cites: null
+  why: The Purpose line of openspec/specs/migration-docs/spec.md still says "dormant
+    until GA"; pass 1 answered it as F11 (design.md Risks, a delta cannot change a
+    Purpose line; the owner approved the plan).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F20
+  pass: 2
+  check: docs
+  kind: answered
+  cites: null
+  why: The authoring comments of docs/site/embedding/embed-the-kernel.md (lines 14
+    and 18) still name the newest v1.0.0-beta.N tag and v1.0.0-beta.1; pass 1 answered
+    it as F12 (decisions.md leaves them for the owner docs rewrite).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F21
+  pass: 2
+  check: smell
+  kind: answered
+  cites: null
+  why: Possible Comments smell on the providesFold "Deprecated:" marker that now says
+    the fold stays through the 1.x line; pass 1 recorded it as lead F1, already logged
+    as debt D27.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F22
+  pass: 2
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Duplicated Code: Provides checks "transformers.Err()" on corepath.Transformers
+    (lines 68-72) before it calls providesFold, which repeats the same Exists/Err
+    check and error text (lines 127-133), and providesFold has no other caller, so
+    the second check never fires.'
+  where: opm/catalog/provides.go:131
+  introduced_by: null
+  type: code
+  route: null
+  outcome: null
+  debt: D31
+- id: F23
+  pass: 2
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: "Format for that section: ## Research
+    & Decisions / ### [Topic] / **Context**: ... **Explored**: [What was investigated
+    - link to exploration notes] **Decision**: ... **Rationale**: ..."; CONSTITUTION.md
+    OpenSpec Artifact Rules, Design, recommended Research & Decisions shape'
+  why: The Research & Decisions section that the fix round added has no "### [Topic]"
+    heading and writes Context, Explored, Decision and Rationale as four "###" headings
+    instead of the bold labels the format prescribes, and its Explored names the rehearsal
+    of 2026-12-12 with no link to its notes (Rationale says they are not in this repo).
+  where: openspec/changes/library-1-0-0/design.md:9
+  introduced_by: 83206cc2
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F24
+  pass: 2
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.commit scope; AGENTS.md Style package scopes
+  why: 'Past commits 876d18fb "docs(openspec): limit the api-diff claim to type and
+    signature breaks" and 1c244919 "docs(openspec): add the fix round report of library-1-0-0"
+    use the scope openspec, which is not a package scope the repo guide names; F6
+    of pass 1 records the owner answer keep for this pattern.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F25
+  pass: 2
+  check: adr
+  kind: finding
+  cites: 'ADR-FORMAT.md Review question 2: can each option solve the problem; Template:
+    two or more options, each of which can solve the problem at the same level'
+  why: The third rejected alternative of ADR-017, "editing the text of ADR-004 in
+    place", is a way to record the decision, not an option that decides when and how
+    the migration rule is enforced at v1.0.0, so it cannot solve the problem the Context
+    states; the Status line already explains why ADR-004 is superseded and not edited.
+  where: adr/017-migration-rule-armed-at-v1-0-0.md:24
+  introduced_by: 83206cc2
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F26
+  pass: 2
+  check: adr
+  kind: lead
+  cites: '.github/workflows/api-diff.yml line 6 and references/ci-gates.md: the api-diff
+    job is not a required status check'
+  why: The Trade-off calls the api-diff check "a partial automatic guard", but the
+    job is not a required status check, so a red api-diff run does not stop a merge
+    either; the Negative consequence could state that the type and signature breaks
+    also rest on a reviewer reading the red check.
+  where: adr/017-migration-rule-armed-at-v1-0-0.md:32
+  introduced_by: 83206cc2
+  type: docs
+  route: null
+  outcome: null
+  debt: D32
+- id: F27
+  pass: 2
+  check: adr
+  kind: answered
+  cites: 'findings.yaml F2 (outcome fixed: a new ADR superseding ADR-004, as Changing
+    an ADR requires) and F3 (debt D28)'
+  why: ADR-017 fails Review question 1 for the same reason as ADR-004 and ADR-010
+    (a policy on migration notes and their gating, from an owner answer the decisions.md
+    files under Product design, with no quality attribute named), and it is not ticked
+    on an ADR card; its form follows from the fix of F2, and the policy nature of
+    the migration ADR line is debt entry D28.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F28
+  pass: 2
+  check: adr
+  kind: answered
+  cites: findings.yaml F3 (debt D28)
+  why: ADR-004 and ADR-010, whose Status lines the diff changes, still fail Review
+    question 1 as records of a policy; F3 put this outside the change as debt D28.
+    Their Status changes (ADR-004 marked Superseded by ADR-017, ADR-010 pointing at
+    ADR-017) and the ADR-012 Status amendment pass question 7 as small amendments.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F29
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'decisions.md Architecture design, ''Where does the rule armed at 1.0.0,
+    enforced by review until the gates exist live?'' (By: rule): in migrations/README.md
+    and the migration-docs spec; ADR-004 and ADR-010 get a Status amendment line;
+    not chosen: A new ADR. Also Program design, ''Where does the issue of the gates
+    show in the repo?'': the ADR amendment lines name it as library issue 290'
+  why: The fix round put the armed rule into a new ADR-017 and marked ADR-004 Superseded,
+    so the rule now also lives in ADR-017 and ADR-004 carries no amendment line naming
+    library issue 290, while decisions.md still holds the agent's choice of a Status
+    amendment line on ADR-004 (a new ADR not chosen) and has no Changed in the build
+    entry that replaces it.
+  where: adr/004-migration-docs-structure.md:5
+  introduced_by: 83206cc2
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F30
+  pass: 2
+  check: decisions
+  kind: finding
+  cites: 'decisions.md Program design, ''What does references/ci-gates.md say about
+    the route for a deliberate break after 1.0.0?'' (By: agent): The route is still
+    open and comes with the release-branch path, before the first breaking change
+    on main'
+  why: The fix of F4 dropped the clause that the route for a deliberate break after
+    1.0.0 comes with the release-branch path, before the first breaking change on
+    main, so the sentence now says only that the route is still open, and decisions.md
+    has no Changed in the build entry that replaces the agent's choice.
+  where: references/ci-gates.md:11
+  introduced_by: 83206cc2
+  type: null
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F31
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: migration-docs delta, Requirement "The GA-time enforcement design is recorded
+    in ADR-004 and summarized in migrations/README.md before GA" ("Both files SHALL
+    say that these parts are built before the first breaking change after 1.0.0, and
+    that review enforces the rule until they run") and Scenario "Arming condition
+    is written down"
+  why: 'WARNING (implementation may diverge from spec): after the fix of F2 moved
+    the arming rule to the new ADR-017, ADR-004 says only that review enforces the
+    rule until the gates exist, never that the gates are built before the first breaking
+    change after v1.0.0, and its Trade-off still says "The GA-time change implements
+    the gates, the graduation job, and the skill", while the delta requirement still
+    names ADR-004 (not ADR-017) as the file that states this.'
+  where: adr/004-migration-docs-structure.md:5
+  introduced_by: 83206cc2
+  type: docs
+  route: owner
+  outcome: fixed
+  debt: null
+- id: F32
+  pass: 2
+  check: openspec
+  kind: finding
+  cites: 'decisions.md Architecture design, "Where does the rule armed at 1.0.0, enforced
+    by review until the gates exist live?": "ADR-004 and ADR-010 get a Status amendment
+    line", with "A new ADR" under Not chosen; proposal.md What Changes and tasks.md
+    1.8 say the same'
+  why: 'WARNING (design decision not followed): the code adds ADR-017 and marks ADR-004
+    Superseded, the option the design rejected, but decisions.md has no "Changed in
+    the build" entry for it, and proposal.md (What Changes) and task 1.8 still describe
+    a Status amendment line on ADR-004 and name neither ADR-017 nor the ADR-012 amendment.'
+  where: openspec/changes/library-1-0-0/decisions.md:129
+  introduced_by: 83206cc2
   type: docs
   route: docs
   outcome: fixed
