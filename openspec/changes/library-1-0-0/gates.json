@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "The autonomy of the run is run, so the plan gate shows the plan. The owner approved the guided review with no line comment; the review carried no build-or-park question, so it counts as approve and build.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-21T11:40:37Z"
+  }
+}
