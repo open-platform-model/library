@@ -21,7 +21,7 @@ Until the gates of the enforcement design run (https://github.com/open-platform-
 #### Scenario: The gates are not built yet
 
 - **WHEN** a breaking pull request is opened after the `1.0.0` release and before the gates of the enforcement design exist
-- **THEN** no CI check requires the fragment, and the api-diff check fails the pull request and names the fragment it needs
+- **THEN** no CI check requires the fragment; the api-diff check fails the pull request only when it breaks an exported Go type or signature, and names the folder `migrations/unreleased/`; review finds a break of documented behaviour
 
 ## MODIFIED Requirements
 
