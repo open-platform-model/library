@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/open-platform-model/library/compare/v1.0.0-beta.15...v1.0.0) (2026-12-21)
+
+
+### Features
+
+* release library 1.0.0 ([#291](https://github.com/open-platform-model/library/issues/291)) ([1bebf5b](https://github.com/open-platform-model/library/commit/1bebf5b9fc937c6cca6b61a38faa8d4f95ff8443))
+
 ## [1.0.0-beta.15](https://github.com/open-platform-model/library/compare/v1.0.0-beta.14...v1.0.0-beta.15) (2026-12-18)
 
 
