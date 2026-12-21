@@ -42,7 +42,7 @@ The enforcement design SHALL be recorded in ADR-004 and summarized in `migration
 - **THEN** they name the gates, the trailer convention and the graduation job, say that the rule is armed at `1.0.0`, and say that review enforces it until the gates are built, before the first breaking change after `1.0.0`
 
 ### Requirement: ADR-004, README.md and migrations/README.md name enhancement 0021 as the GA exit criteria
-ADR-004, `README.md` and `migrations/README.md` SHALL name enhancement 0021 ("A beta line reaches GA only when its exit criteria hold") as the GA exit criteria that carry the arming condition (enhancement 0021, "A beta line reaches GA only when its exit criteria hold"), and SHALL NOT refer to a GA release checklist.
+ADR-004, `README.md` and `migrations/README.md` SHALL name enhancement 0021 ("A beta line reaches GA only when its exit criteria hold") as the GA exit criteria that carry the arming condition, and SHALL NOT refer to a GA release checklist.
 
 #### Scenario: The GA exit criteria are linked
 
