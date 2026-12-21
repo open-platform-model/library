@@ -138,3 +138,26 @@ Round 4, after pass 4 of verify (base `main`). The owner answered the four findi
 
 - Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0
+
+## Fix round
+
+Round 5, after pass 5 of verify (base `main`). The owner answered the five findings that pass 5 left open.
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F61: the `AGENTS.md` bullet named only a fragment | docs | owner | fixed: names the `Migration: none, <reason>` trailer and ADR-017 |
+| F62: the api-diff fail message named only a fragment and cited ADR-004 | docs | owner | fixed in `.tasks/api-diff.sh` and `references/ci-gates.md`: names the trailer, cites ADR-017 |
+| F63: the live `api-diff-check` remedy requirement named only a fragment | docs | owner | fixed: a MODIFIED delta names the trailer; the delta scenario "A breaking change after GA" too |
+| F79: the plan files named three MODIFIED migration-docs requirements | openspec | owner | fixed: a changed decision in the log (owner), the proposal and the S1 Delivers line |
+| F71: past commit `ba433bd9` uses the scope `migrations` | code_review | past-commit | kept (D39) |
+
+- Commit: `4539cc00`. The session made the sweep itself, because the owner's answer gave the words. The clause "a deliberate break also needs the owner's sign-off, since the post-GA route is still open" stays: the owner's earlier answer on the route keeps it.
+- The run log holds the changed decision as question `r-3pmmlkp5ya7b` with the owner's answer `r-3pmmlktomkab`. Question `r-3pmmlk5ov6ce` held no level, so `decisions.md` did not print it; `r-3pmmlkp5ya7b` restates it with its level.
+- After `4539cc00`: `openspec validate library-1-0-0 --strict` passes; the test command and the check command exit 0.
+
+### Answers
+
+- Answer: past | ba433bd9bc1a463335e48cb2964ff98cabf822bf | keep | commit scope migrations is not a listed scope | 2026-12-21T15:31Z
+
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0
