@@ -36,6 +36,7 @@ The decisions, with their reasons and the options not chosen, are in `decisions.
 - [The release pull request proposes another number than `1.0.0`] → nothing is tagged before the release pull request merges, and the owner reads it first. The fallback is `release-as: 1.0.0` on the package in a further pull request, removed after the release.
 - [A breaking pull request after `1.0.0` lands with no fragment] → the api-diff check fails a break of an exported type or signature after the `v1.0.0` tag and names the folder `migrations/unreleased/`; review finds a break of documented behaviour and checks the trailer, until the gates of issue 290 exist.
 - [The Purpose line of the `migration-docs` spec still says "dormant until GA"] → OpenSpec deltas change requirements, not the Purpose line; the requirements carry the rule.
+- [The Purpose line of the `api-diff-check` spec still says the check exists "so a breaking change cannot land unnoticed"] → the check sees a break of an exported type or signature only; review finds a break of documented behaviour. A delta cannot change the Purpose line, and the owner keeps it as a known gap; the requirements say what the check does.
 
 ## Seam map
 
