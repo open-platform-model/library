@@ -102,3 +102,17 @@ Round 2, after pass 2 of verify (base `main`).
 - Lead: F21 (F1 met again, D27). Outside the change: F22 (a repeated error check in `opm/catalog/provides.go`, D31), F26 (ADR-017 calls the api-diff check a partial guard; it is not a required check, D32).
 - Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
 - Check command: `task check:commit`, exit 0
+
+Round 3, after pass 3 of verify (base `main`).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F36: `design.md` held no RFC 2119 keyword | code_review | docs | fixed |
+| F37: `proposal.md` had no User stories section | code_review | docs | fixed |
+| F42: ADR-017 said a consumer can rely on a fragment for each break | adr | docs | fixed: "a fragment or a stated reason" |
+
+- Commit: `73f2f1cc`. The session changed one word group of the writer's first user story ("a module author" to "a Go developer"), because a module author writes CUE and does not embed the library.
+- After `73f2f1cc`: the test command and the check command exit 0.
+- Lead: F41 (the header comment of `.tasks/api-diff.sh` gives the wrong cause, D33). Answered again: F38 (scope `openspec`), F39 (D27), F40 (D31), F33 to F35, F43, F44.
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0

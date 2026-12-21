@@ -134,6 +134,70 @@ passes:
     to ADR-017) and F32 (decision on ADR-004 amendment replaced by ADR-017 with no
     Changed in the build entry); Purpose line "dormant until GA" is answered F11/F19
     and api-diff spec scenario is F16, not recorded again; no CRITICAL'
+- number: 3
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: bcdb39dc8a43ed043eeb9b287bc610512ce32b9d
+  to: 6db7b24e1211fcd7f6decb79cce1aeacf7b599a6
+  at: '2026-12-21T12:25:34Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - docs
+  - code_review
+  - smell
+  - adr
+  - unasked
+  - decisions
+  - verify_rules
+  - openspec
+  notes:
+  - findings.py docs exit 0, no retired name and no link to a removed doc
+  - findings.py docs exit 0, no retired name and no link to a removed doc
+  - no test file in the diff from the merge base
+  - no test file in the diff from the merge base
+  - no dependency file in the diff from the merge base
+  - no record of the kind past in build-report.md at HEAD
+  - Every New and Changed item of the Docs lists holds; no sentence outside the change
+    folder, the archive, CHANGELOG.md and the records is false at 1.0.0; the live
+    spec lines that the deltas change at archive (catalog-acquisition 75, api-diff-check
+    19, migration-docs 78) are not counted.
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - Code in the diff is two comments and one config key; no test touched, no CWE Top
+    25 weakness; F1/D27 and F22/D31 met again as answered.
+  - ADR-017 passes questions 2, 3, 4 and 6 in the folder's form; the Status changes
+    of ADR-004, ADR-010 and ADR-012 pass question 7 as small amendments; F25 stays
+    fixed
+  - Each hunk outside the change folder maps to tasks 1.1 to 1.10 (release-please
+    prerelease flip, README, migrations/README, MIGRATIONS.md, AGENTS.md, package-map,
+    ADR-004/010/012/017, provides.go comment, walkthrough h2, ci-gates and api-diff.sh)
+    or to fix-round findings F2, F4, F7 to F10, F15, F18 (AGENTS.md retract bullet),
+    F25, F31; no unasked behaviour
+  - Held the diff to every decision of decisions.md, the two replaced decisions at
+    their Now form, and the owner's fix-round answers (F15, F17); no breach
+  - 'openspec/verify.md: Checks section empty; Task Hygiene clean (12 tasks, none
+    a delivery operation; task check:commit runs fmt:check, vet, lint and openspec:check;
+    the deliverable is a release, so the exception applies too). Cleanliness: No dead
+    code detected (openspec-cleanup-change change-aware, done inline: no symbol, file
+    or key is removed or replaced; providesFold and pinsCoreBeforeProvides stay called
+    from Provides; prerelease-type beta and versioning are kept by task 1.1; the commits
+    since pass 2 change text only)'
+  - 'openspec-verify-change: tasks 12/12; 6 ADDED/MODIFIED requirements have evidence
+    (migrations/README.md Status and Enforcement, AGENTS.md, README.md Stability promise,
+    ADR-017, .tasks/api-diff.sh:102 names migrations/unreleased/, providesFold comment;
+    catalog-acquisition fallback scenario tested in opm/catalog/provides_test.go);
+    decisions.md Changed in the build covers ADR-017 and the ci-gates route; no CRITICAL,
+    no WARNING; live spec lines the deltas replace at archive and the Purpose lines
+    are F11/F17/F19/F34, not recorded again'
 findings:
 - id: F1
   pass: 1
@@ -654,4 +718,189 @@ findings:
   type: docs
   route: docs
   outcome: fixed
+  debt: null
+- id: F33
+  pass: 3
+  check: docs
+  kind: answered
+  cites: null
+  why: The Pre-GA clause of CONSTITUTION.md (line 123) and openspec/config.yaml (line
+    76) still lists library among the prerelease lines on the path to GA; decisions.md
+    "Does the Pre-GA clause of CONSTITUTION.md and openspec/config.yaml change?" says
+    leave it as written (scoped until GA, the MAJOR line applies from GA), and the
+    owner approved the plan (gates.json).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F34
+  pass: 3
+  check: docs
+  kind: answered
+  cites: null
+  why: The Purpose lines of openspec/specs/migration-docs/spec.md ("dormant until
+    GA") and openspec/specs/api-diff-check/spec.md ("a breaking change cannot land
+    unnoticed") stay as known gaps a delta cannot change; pass 1 and 2 answered them
+    as F11, F19 and F17 (design.md Risks, the owner kept them).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F35
+  pass: 3
+  check: docs
+  kind: answered
+  cites: null
+  why: The authoring comments of docs/site/embedding/embed-the-kernel.md (lines 14
+    and 18) still name v1.0.0-beta.N and v1.0.0-beta.1; pass 1 and 2 answered them
+    as F12 and F20 (decisions.md leaves them for the owner docs rewrite).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F36
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: "Use RFC 2119 keywords (MUST, SHALL,
+    SHOULD, MAY)."; CONSTITUTION.md OpenSpec Artifact Rules, Design: "Use RFC 2119
+    language: MUST, SHALL, SHOULD, MAY"'
+  why: design.md writes its Context, Research & Decisions, Goals, Risks and Slices
+    with no RFC 2119 keyword (MUST, SHALL, SHOULD, MAY) anywhere, so the design states
+    none of its requirements in the form the design rules ask for.
+  where: openspec/changes/library-1-0-0/design.md:239
+  introduced_by: 67fdf78a
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F37
+  pass: 3
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.proposal: "Add a ## User stories list of at most
+    about seven lines, one story per line ... A change with no user-visible behaviour
+    has no list."'
+  why: 'proposal.md has no User stories section, though the change has user-visible
+    behaviour: it makes release-please cut 1.0.0, so go get @latest resolves a stable
+    release and embedders get the SemVer promise and the migration-fragment rule.'
+  where: openspec/changes/library-1-0-0/proposal.md:1
+  introduced_by: 67fdf78a
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F38
+  pass: 3
+  check: code_review
+  kind: answered
+  cites: i2c.yaml repo.rules.commit scope; AGENTS.md Style package scopes
+  why: 'Past commits 9daddc31 "docs(openspec): name the folder and ADR-017 in the
+    spec deltas", a766f739 "docs(openspec): record the api-diff Purpose line as a
+    known gap" and 6db7b24e "docs(openspec): add the second fix round report of library-1-0-0"
+    use the scope openspec, not a package scope the repo guide names; F6 and F24 record
+    the owner answer keep for this pattern.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F39
+  pass: 3
+  check: smell
+  kind: answered
+  cites: null
+  why: Possible Comments smell on the providesFold "Deprecated:" marker that now says
+    the fold stays through the 1.x line; pass 1 recorded it as lead F1, logged as
+    debt D27.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F40
+  pass: 3
+  check: smell
+  kind: answered
+  cites: null
+  why: 'Possible Duplicated Code: Provides repeats the Exists/Err check on corepath.Transformers
+    that providesFold makes again (provides.go lines 68-72 and 127-133); pass 2 recorded
+    it as F22, logged as debt D31.'
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F41
+  pass: 3
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: the rewritten hunk "(never the highest tag, so an
+    older tag such as v0.7.0 never decides)" ties the wrong cause to its effect, since
+    an older tag is kept out by taking the nearest reachable tag, not by skipping
+    the highest one (v0.7.0 is reachable and is neither the highest by version sort
+    nor the nearest), so a reader cannot tell what the "never the highest" rule guards
+    against.'
+  where: .tasks/api-diff.sh:7
+  introduced_by: 83206cc2
+  type: code
+  route: null
+  outcome: null
+  debt: D33
+- id: F42
+  pass: 3
+  check: adr
+  kind: finding
+  cites: 'ADR-FORMAT.md Review question 5: are the good and the bad consequences stated
+    as facts; ADR-017 Decision, first bullet: a breaking pull request carries a fragment
+    and a Migration: <slug> trailer, or Migration: none, <reason>'
+  why: 'The Positive consequence says ''A consumer can rely on a fragment for each
+    break'', which is not a fact under the Decision of the same ADR: the escape hatch
+    ''Migration: none, <reason>'' lets a break land with no fragment, and the Negative
+    consequence says a missing fragment is caught only by a reviewer, so the consumer
+    can rely on a fragment or a stated reason, not on a fragment.'
+  where: adr/017-migration-rule-armed-at-v1-0-0.md:28
+  introduced_by: 83206cc2
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F43
+  pass: 3
+  check: adr
+  kind: answered
+  cites: findings.yaml F3, F27 and F28 (debt D28)
+  why: ADR-017, and ADR-004 and ADR-010 whose Status lines the diff changes, still
+    fail Review question 1 as records of a policy on migration notes with no quality
+    attribute named, and ADR-017 is not ticked on an ADR card; F27 and F28 answered
+    this as the policy nature of the migration ADR line, debt D28.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F44
+  pass: 3
+  check: adr
+  kind: answered
+  cites: findings.yaml F26 (debt D32)
+  why: The Trade-off of ADR-017 still calls the api-diff check 'a partial automatic
+    guard' although the job is not a required status check; pass 2 logged this as
+    lead F26, debt D32.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
   debt: null
