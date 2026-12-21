@@ -25,7 +25,7 @@ Alternatives rejected: keeping the rule dormant until the gates exist (a break a
 
 ## Consequences
 
-**Positive:** The rule is true from the first stable release. A consumer can rely on a fragment for each break, and the release does not wait for new CI work.
+**Positive:** The rule is true from the first stable release. A consumer can rely on a fragment or a stated reason for each break, and the release does not wait for new CI work.
 
 **Negative:** Until the gates run, a missing fragment or trailer is caught only by a reviewer, and a break of documented behaviour is caught only by a reviewer.
 

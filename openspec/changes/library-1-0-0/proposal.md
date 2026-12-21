@@ -13,6 +13,12 @@ Part of https://github.com/open-platform-model/.github/issues/38
 - `references/ci-gates.md` says that the route for a deliberate break after `1.0.0` is still open: until the gates run, the api-diff check fails a break of an exported type or signature and names the folder `migrations/unreleased/`, and review finds a break of documented behaviour (ADR-017).
 - Texts scoped to the beta line that stay true are left: the Pre-GA clause of `CONSTITUTION.md` and `openspec/config.yaml`, ADR-015 and ADR-016, and the authoring comments of the "Embed the kernel" page.
 
+## User stories
+
+- As a Go developer who embeds the library, I want `go get github.com/open-platform-model/library@latest` to resolve a stable release, so that I do not pin a beta by hand.
+- As an embedder, I want the README to state the SemVer promise of `1.0.0`, so that I know a break of `opm/` is a new major.
+- As an embedder, I want each break after `1.0.0` to carry a migration fragment or a stated reason, so that I can find the upgrade steps.
+
 ## Capabilities
 
 ### New Capabilities
