@@ -6,6 +6,7 @@ Accepted. Amended 2026-10-03 by `record-walkthrough-decisions`: the arming condi
 at the GA exit criteria in enhancement 0021 ("A beta line reaches GA only when its exit criteria hold") (the same enhancement also holds the arming condition).
 Amended 2026-10-19 by `split-long-requirements`: the escape-hatch trailer is
 `Migration: none, <reason>` (comma, not em-dash).
+Amended 2026-12-21 by `library-1-0-0`: the rule is armed at `v1.0.0`. The gates, the graduation job and the skill are not built yet; they are built before the first breaking change after `v1.0.0` (library issue 290), and review enforces the rule until then.
 
 ## Context
 

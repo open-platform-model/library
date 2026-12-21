@@ -118,9 +118,9 @@ func (c *Catalog) pinsCoreBeforeProvides() (bool, error) {
 // in Go.
 //
 // Deprecated: providesFold is the fallback for catalogs built against a core
-// older than [schema.ProvidesSince], which carry no derived `provides`. It is
-// removed before GA, after catalog_opm is republished against a core that
-// derives `provides`. [Catalog.Provides] is the entry point.
+// older than [schema.ProvidesSince], which carry no derived `provides`. It
+// stays through the 1.x line, because its removal is a behaviour break that
+// only a new major can carry. [Catalog.Provides] is the entry point.
 func (c *Catalog) providesFold() ([]string, error) {
 	found := map[string]struct{}{}
 

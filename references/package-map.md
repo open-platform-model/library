@@ -42,6 +42,6 @@ docs/design/                  CUE evaluator notes (closedness regression + canar
 docs/site/                    Authored site pages (diagnostics how-tos, Embed the kernel); ship in the library docs bundle, while opmodel.dev still reads them from git on main until it reads the library from bundles
 docs-kit.cue                  The docs bundle config (docs-kit): the go-api source over ./opm/... and the markdown source over docs/site
 .tasks/                       Task scripts, including the one that installs the pinned opm-docs into .bin/ (checksum-verified) and checks the two pins agree; catalog_opm's, byte for byte
-migrations/                   Per-change migration fragments + policy (dormant through beta until GA, CI-enforced after - ADR-004; beta notes live in the CHANGELOG footer, ADR-010)
+migrations/                   Per-change migration fragments + policy (armed at v1.0.0, ADR-004; beta-line notes live in the CHANGELOG footer, ADR-010)
 .cue-cache/                   Gitignored shared CUE module cache: the opmodel.dev tier (core + GHCR catalogs) every test and test process reads; served fixtures live in per-test private caches, and nothing in the test tree deletes from it
 ```
