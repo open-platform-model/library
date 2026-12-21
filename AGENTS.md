@@ -114,7 +114,7 @@ openspec/          OpenSpec specs, active changes and archive
 .claude/skills/    hand-written skills, and links to the generated skills in .agents/skills/
 modules/           test-only CUE modules (fixtures, not shipped)
 testdata/          CUE fixtures for package tests, including the parity oracle and render fixtures
-migrations/        migration policy and fragments (armed at v1.0.0, ADR-004)
+migrations/        migration policy and fragments (armed at v1.0.0, ADR-004 and ADR-017)
 docs/              getting-started walkthrough, CUE evaluator notes (design/), site pages (site/)
 docs-kit.cue       the docs bundle config
 .cue-cache/        gitignored shared CUE module cache; tests never delete from it

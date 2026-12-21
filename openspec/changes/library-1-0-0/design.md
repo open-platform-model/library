@@ -6,6 +6,26 @@ See proposal.md for the motivation. The package `.` of `release-please-config.js
 
 The shipped pins are releases: `DefaultSchemaModule` names core `v1.2.0`, and `go.mod` requires no OPM module. No migration gate exists today: no workflow and no task reads `migrations/`, and only the fail-mode message of the api-diff check names a fragment.
 
+## Research & Decisions
+
+### Context
+
+The package `.` must leave the beta line and release exactly `1.0.0`, with no `release-as` left in the config.
+
+### Explored
+
+- A rehearsal of 2026-12-12, run in a scratch copy of the repo outside this one. It set `prerelease: false` and nothing else, merged a `feat` commit with release-please action 5.0.0, and the release pull request proposed exactly `1.0.0`. This repo runs the same action version.
+- The rule `prerelease_line` in the `i2c.yaml` of this repo: for GA, set `prerelease` to false; the next releasable commit that changes the package drops the suffix with no `release-as`.
+- The option `prerelease` in the manifest release documentation of release-please: https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
+
+### Decision
+
+Set `prerelease: false` on the package `.` and add no `release-as`.
+
+### Rationale
+
+The rehearsal shows the form works with the pinned action version, and the repo rule `prerelease_line` already names it. The rehearsal notes are not in this repo, so the Risks section keeps a fallback: if the release pull request proposes another number, add `release-as: 1.0.0` in a further pull request.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -25,7 +45,7 @@ The decisions, with their reasons and the options not chosen, are in `decisions.
 ## Risks / Trade-offs
 
 - [The release pull request proposes another number than `1.0.0`] → nothing is tagged before the release pull request merges, and the owner reads it first. The fallback is `release-as: 1.0.0` on the package in a further pull request, removed after the release.
-- [A breaking pull request after `1.0.0` lands with no fragment] → the api-diff check fails it after the `v1.0.0` tag and names the fragment, and review checks the trailer until the gates of issue 290 exist.
+- [A breaking pull request after `1.0.0` lands with no fragment] → the api-diff check fails a break of an exported type or signature after the `v1.0.0` tag and names the folder `migrations/unreleased/`; review finds a break of documented behaviour and checks the trailer, until the gates of issue 290 exist.
 - [The Purpose line of the `migration-docs` spec still says "dormant until GA"] → OpenSpec deltas change requirements, not the Purpose line; the requirements carry the rule.
 
 ## Seam map

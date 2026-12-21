@@ -4,7 +4,7 @@
 # last release tag, and decide from that tag whether they warn or fail.
 #
 #   base tag  nearest v[0-9]* tag reachable from the base commit (never the
-#             highest tag, so v0.7.0 does not decide while the beta line runs)
+#             highest tag, so an older tag such as v0.7.0 never decides)
 #   base      in CI the first parent of the checked-out merge commit, else
 #             API_DIFF_BASE_REF (CI: the pull request's base SHA), else the
 #             merge base of HEAD with origin/main, else HEAD

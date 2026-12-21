@@ -27,7 +27,7 @@
   The gates, the release backstop and the skill of the enforcement design are not built yet. They
   are built before the first breaking change after `v1.0.0`
   (https://github.com/open-platform-model/library/issues/290). Until they run, review checks the
-  fragment and the trailer, and the api-diff check fails a breaking pull request and names the
+  fragment and the trailer, and the api-diff check fails a break of an exported type or signature and names the
   fragment it needs. The design is recorded in [ADR-004](../adr/004-migration-docs-structure.md).
   The GA exit criteria are in enhancement 0021 ("A beta line reaches GA only when its exit
   criteria hold"), which also holds the arming condition.
