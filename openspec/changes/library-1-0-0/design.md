@@ -53,7 +53,7 @@ Settled at Program design.
 ### Release switch and true texts
 
 - Names a caller uses: the key `prerelease` of the package `.` in `release-please-config.json`, read by release-please; the README section "Stability promise"; the folder `migrations/` and its `README.md`.
-- What a caller must know: after the merge, release-please proposes `1.0.0`; after the tag, `go get github.com/open-platform-model/library@latest` resolves the newest stable release, and a breaking change of `opm/` is a new major that carries a migration fragment.
+- What a caller must know: after the merge, release-please proposes `1.0.0`; after the tag, `go get github.com/open-platform-model/library@latest` resolves the newest stable release, and a breaking change of `opm/` is a new major that carries a migration fragment, or a stated reason when no migration is needed.
 - What it hides: nothing; the change holds no code.
 
 ## Libraries

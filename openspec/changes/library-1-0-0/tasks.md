@@ -7,7 +7,7 @@
   ```markdown
   ### Stability promise
 
-  From `v1.0.0`, the library keeps the SemVer promise for everything under `opm/`: a minor release adds, a patch release fixes, and neither breaks a caller. A breaking change of a type, a signature or a documented behaviour is a new major, with the Go module path `github.com/open-platform-model/library/v2`, and it carries a migration fragment under [`migrations/`](migrations/README.md).
+  From `v1.0.0`, the library keeps the SemVer promise for everything under `opm/`: a minor release adds, a patch release fixes, and neither breaks a caller. A breaking change of a type, a signature or a documented behaviour is a new major, with the Go module path `github.com/open-platform-model/library/v2`, and it carries a migration fragment under [`migrations/`](migrations/README.md), or a stated reason when no migration is needed.
 
   `v1.0.0` ends the beta line. The GA exit criteria are in enhancement 0021 ("A beta line reaches GA only when its exit criteria hold"); the library's own are no `cue.Value` in Render output, typed fetch and resolution errors, docs and specs that match the code, and three consecutive library betas with no breaking change. The breaks of the beta line are in the [CHANGELOG](CHANGELOG.md): each is a `feat!` commit whose `BREAKING CHANGE:` footer is its migration note ([ADR-010](adr/010-beta-migration-notes-in-changelog.md)).
 

@@ -50,3 +50,11 @@ ADR-004, `README.md` and `migrations/README.md` SHALL name enhancement 0021 ("A 
 - **THEN** each names enhancement 0021 ("A beta line reaches GA only when its exit criteria hold") as the GA exit criteria, and `README.md` names the library's
   own criteria among them
 - **AND** none refers to a GA release checklist
+
+### Requirement: From the first beta a breaking change lands only as a feat! commit whose BREAKING CHANGE footer is the migration note
+From the first beta up to `1.0.0`, a breaking change SHALL land only as a `feat!` commit whose `BREAKING CHANGE:` footer is the migration note, so the CHANGELOG entry release-please generates from it carries the migration guidance for that beta; the library SHALL record this rule in an ADR. From `1.0.0` the requirement "From 1.0.0 a breaking change of the exported API carries a migration fragment" applies in its place.
+
+#### Scenario: Breaking change during beta
+
+- **WHEN** a breaking change lands while the library is on its beta line, before `1.0.0`
+- **THEN** no `migrations/` fragment is required, the commit is typed `feat!` and carries a `BREAKING CHANGE:` footer stating how consumers migrate, the release it lands in advances the `-beta.N` counter, and the CHANGELOG entry for that release shows the footer as the migration note
