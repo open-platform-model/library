@@ -34,11 +34,11 @@ Repo guidance (`AGENTS.md`, `README.md`, `migrations/README.md`) SHALL state the
 - **THEN** it directs them to check downstream consumers, names the commit's `BREAKING CHANGE:` footer as the migration note of a break on the beta line, and names a migration fragment under `migrations/`, per `migrations/README.md`, for a break from `1.0.0`
 
 ### Requirement: The GA-time enforcement design is recorded in ADR-004 and summarized in migrations/README.md before GA
-The enforcement design SHALL be recorded in ADR-004 and summarized in `migrations/README.md`: a `Migration: <slug>` trailer on breaking PRs (escape hatch `Migration: none, <reason>`), a PR-time gate requiring `migrations/unreleased/<slug>.md` in the diff, a release-time backstop that performs the graduation move, and a `migration` skill. Both files SHALL say that these parts are built before the first breaking change after `1.0.0`, and that review enforces the rule until they run.
+The enforcement design SHALL be recorded in ADR-004 and summarized in `migrations/README.md`: a `Migration: <slug>` trailer (escape hatch `Migration: none, <reason>`), a PR-time gate requiring `migrations/unreleased/<slug>.md`, a release-time graduation backstop, and a `migration` skill. ADR-017 (which supersedes ADR-004 for the time of enforcement) and `migrations/README.md` SHALL say these parts are built before the first break after `1.0.0`, and review enforces the rule until then.
 
 #### Scenario: Arming condition is written down
 
-- **WHEN** a contributor reads ADR-004 or `migrations/README.md` after the `1.0.0` release
+- **WHEN** a contributor reads ADR-017 or `migrations/README.md` after the `1.0.0` release
 - **THEN** they name the gates, the trailer convention and the graduation job, say that the rule is armed at `1.0.0`, and say that review enforces it until the gates are built, before the first breaking change after `1.0.0`
 
 ### Requirement: ADR-004, README.md and migrations/README.md name enhancement 0021 as the GA exit criteria
