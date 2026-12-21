@@ -1,0 +1,309 @@
+passes:
+- number: 1
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: bcdb39dc8a43ed043eeb9b287bc610512ce32b9d
+  to: 5018a0e490b0a2fcef0db2c7aa1eae0a8088f291
+  at: '2026-12-21T11:50:14Z'
+  ran:
+  - test
+  - check
+  - test_lock
+  - smell
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - unasked
+  - adr
+  - code_review
+  - docs
+  - decisions
+  - verify_rules
+  - leads
+  - openspec
+  notes:
+  - task test exit 0
+  - task check:commit exit 0, 28 passed
+  - lock block printed no OFFENCE, UNCOMMITTED, or IGNORED line
+  - Code in the diff is one doc comment (opm/catalog/provides.go) and one config key
+    (release-please-config.json, kept keys endorsed by the repo rule prerelease_line);
+    the rest is prose. No CWE Top 25 weakness, no test touched.
+  - docs printed no retired name line, exit 0
+  - docs printed no removed link line, exit 0
+  - no test file added by the diff
+  - no test file added by the diff
+  - no dependency file changed; design Libraries says none
+  - build-report.md at HEAD holds no past record
+  - Each hunk outside the change folder maps to tasks 1.1 to 1.10, word for word;
+    the change holds no new behaviour beyond them.
+  - ADR-010 amendment passes question 7 as a small correction of fact; ADR-004 amendment
+    fails it (F2).
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records,
+    repo.rules.commit'
+  - All 8 searches of the Docs Changed and Retired lists are clean outside the ADRs,
+    the walkthrough log, the archive and the specs that the archive syncs; New sections
+    "Stability promise" and migrations/README.md "Status" are present and true. CONSTITUTION.md
+    and openspec/config.yaml Pre-GA clause stays true (scoped until GA).
+  - All 17 decisions of decisions.md hold in the diff; no Changed in the build section
+  - 'openspec/verify.md: Task Hygiene clean (12 tasks, no delivery-operation task;
+    task check:commit is fmt:check, vet, lint and openspec:check, and the deliverable
+    is a release, so the exception applies too); Cleanliness: No dead code detected
+    (openspec-cleanup-change in change-aware mode, analysis done inline because the
+    brief allows no sub-agent; providesFold, pinsCoreBeforeProvides and schema.ProvidesSince
+    stay live, api-diff warn mode stays reachable for later prerelease tags, prerelease-type
+    beta is kept by task 1.1 and the prerelease_line rule; the stale beta-line comment
+    in .tasks/api-diff.sh:7 is already F9)'
+  - Coverage did not run (task exit 200, base hash read as a task name). The only
+    Go change is a doc comment in opm/catalog/provides.go, so no changed executable
+    line exists and no coverage lead can arise. No planted_bugs command is named.
+  - 'openspec-verify-change: tasks 12/12; 6 ADDED/MODIFIED requirements all have text
+    evidence (no test seam, as design.md records); one WARNING F15 (api-diff covers
+    only apidiff-visible breaks and names the folder, not a file); design adherence
+    WARNING on ADR-012 "removed before GA" with no amendment is already F7, not recorded
+    again; no CRITICAL'
+findings:
+- id: F1
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Comments smell: the hunk "Deprecated: providesFold is the fallback
+    ... It stays through the 1.x line, because its removal is a behaviour break that
+    only a new major can carry" keeps a Deprecated marker on an unexported method
+    that no tool flags to any caller and that is now a permanent path for the whole
+    major, so the marker no longer says anything a reader can act on; a plain doc
+    line naming it the fallback for pre-ProvidesSince cores would say it.'
+  where: opm/catalog/provides.go:120
+  introduced_by: 6f3f8bf7
+  type: code
+  route: null
+  outcome: null
+  debt: D27
+- id: F2
+  pass: 1
+  check: adr
+  kind: finding
+  cites: 'ADR-FORMAT.md Review question 7 and Changing an ADR: a change to the chosen
+    option, to a driver or to a consequence is a new decision: write a new ADR and
+    set the old one to Superseded by ADR-NNN'
+  why: The Status amendment of ADR-004 changes its chosen option and a consequence
+    (Enforcement 'armed at GA' by a PR-time check and a release backstop, and 'The
+    GA-time change implements the gates, the graduation job, and the skill') into
+    review-only enforcement with the gates deferred past GA, which is a new decision
+    and not a small amendment; the body now contradicts the Status line, and the choice
+    to amend instead of a new ADR was an agent/rule choice, not an owner answer.
+  where: adr/004-migration-docs-structure.md:9
+  introduced_by: 6f3f8bf7
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: adr
+  kind: outside
+  cites: null
+  why: ADR-004 and ADR-010 (both from before this change) record a documentation process
+    policy (where migration notes live and how they are gated), which What is never
+    an ADR excludes as a rule or policy, and neither names a quality attribute; the
+    change only amends their Status lines.
+  where: adr/010-beta-migration-notes-in-changelog.md:1
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D28
+- id: F4
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'AGENTS.md Repository rules: "A statement has one home ... Cite a source
+    a reader can open ... Never cite a decision recorded only in an agent session."'
+  why: The new sentence "it comes with the release-branch path, before the first breaking
+    change on main" cites the archived add-api-diff-check change, which records only
+    that the route is an open point for GA and says nothing of the release-branch
+    path; the claim rests on the workspace roadmap (decisions.md of this change),
+    so the cited source does not hold the statement.
+  where: references/ci-gates.md:11
+  introduced_by: 6f3f8bf7
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F5
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.design: "MUST include Research & Decisions section
+    when exploration was done", with Explored linking the exploration notes'
+  why: 'The design rests on exploration (the release-please rehearsal of 2026-12-12
+    that proposed exactly 1.0.0, in Context and the seam map) but has no "Research
+    & Decisions" section with Context, Explored (a link to the rehearsal notes), Decision
+    and Rationale, and the slice says Evidence: none.'
+  where: openspec/changes/library-1-0-0/design.md:5
+  introduced_by: 67fdf78a
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F6
+  pass: 1
+  check: code_review
+  kind: answered
+  cites: 'i2c.yaml repo.rules.commit scope: when the repo guide names the scopes in
+    use, pick one of them; AGENTS.md Style package scopes'
+  why: 'Past commits 67fdf78a "docs(openspec): plan the library 1.0.0 release", a744bd55
+    "docs(openspec): record the plan gate of library-1-0-0" and 5018a0e4 "docs(openspec):
+    add the build report of library-1-0-0" use the scope openspec, which is not a
+    package scope the repo guide names; the owner answered this pattern with keep
+    in core-major-check (F12, 2026-12-18).'
+  where: null
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: null
+- id: F7
+  pass: 1
+  check: docs
+  kind: finding
+  cites: opm/catalog/provides.go (providesFold doc comment) and the catalog-acquisition
+    delta now say the fallback stays through the 1.x line
+  why: ADR-012 still says the Go fold of the provider set is a deprecated fallback
+    "removed before GA", which the switch made false, and unlike ADR-004, ADR-010
+    and walkthrough row h2 it got no Status amendment line, and the proposal does
+    not list it among the texts left on purpose.
+  where: adr/012-matching-stays-in-the-library-glue.md:21
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F8
+  pass: 1
+  check: docs
+  kind: finding
+  cites: release-please-config.json sets prerelease to false, and README.md "Stability
+    promise" says `v1.0.0` ends the beta line
+  why: The API diff paragraph, a line the change rewrote, still says the nearest tag
+    is used "so `v0.7.0` does not decide while the beta line runs", which states the
+    beta line as the present after `v1.0.0` ends it.
+  where: references/ci-gates.md:11
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F9
+  pass: 1
+  check: docs
+  kind: finding
+  cites: release-please-config.json sets prerelease to false, and README.md "Stability
+    promise" says `v1.0.0` ends the beta line
+  why: The header comment of the api-diff script says the nearest tag is used "so
+    v0.7.0 does not decide while the beta line runs", which states the beta line as
+    the present after `v1.0.0` ends it.
+  where: .tasks/api-diff.sh:7
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F10
+  pass: 1
+  check: docs
+  kind: finding
+  cites: release-please-config.json sets prerelease to false on the package `.`
+  why: The cascade rule "Beta lines" still names `library` among the repos that release
+    `X.0.0-beta.N`, which is false once the library releases `1.0.0` and its next
+    releasing commits cut 1.x releases, not a next beta.N.
+  where: i2c.yaml:160
+  introduced_by: null
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null
+- id: F11
+  pass: 1
+  check: docs
+  kind: answered
+  cites: null
+  why: The Purpose line of openspec/specs/migration-docs/spec.md still says "dormant
+    until GA"; design.md Risks records that a delta cannot change a Purpose line,
+    and the owner approved the plan with that risk (gates.json, plan approve).
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F12
+  pass: 1
+  check: docs
+  kind: answered
+  cites: null
+  why: The HTML authoring comments of docs/site/embedding/embed-the-kernel.md (lines
+    14 and 18) still name the newest v1.0.0-beta.N tag and v1.0.0-beta.1; decisions.md
+    "Do the authoring comments of the Embed the kernel page change?" says leave them
+    for the owner docs rewrite, and the owner approved the plan.
+  where: null
+  introduced_by: null
+  type: null
+  route: null
+  outcome: null
+  debt: null
+- id: F13
+  pass: 1
+  check: decisions
+  kind: outside
+  cites: null
+  why: ADR-012 still says the deprecated provider fold is removed before GA, which
+    the owner's answer (keep the fallback through 1.x) makes false; the change amended
+    the spec, the providesFold comment and walkthrough row h2 but gave ADR-012 no
+    Status amendment line as it did ADR-004 and ADR-010
+  where: adr/012-matching-stays-in-the-library-glue.md:21
+  introduced_by: null
+  type: docs
+  route: null
+  outcome: null
+  debt: D29
+- id: F14
+  pass: 1
+  check: leads
+  kind: outside
+  cites: 'runner.py contract: run coverage adds the full hash of git merge-base <branch>
+    HEAD as the last word'
+  why: repo.commands.coverage is 'task test:coverage', but the runner appends the
+    merge-base hash as the last word, so task reads the hash as a task name and exits
+    200 with no coverage run; the command needs a trailing '--' (or a task that takes
+    CLI_ARGS) to accept the base word.
+  where: i2c.yaml:24
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D30
+- id: F15
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'migration-docs delta, Scenario "The gates are not built yet": a breaking
+    pull request after 1.0.0 is failed by the api-diff check, which names the fragment
+    it needs; README.md "Stability promise" counts a break of a documented behaviour
+    as a breaking change'
+  why: The api-diff check (.tasks/api-diff.sh) fails only the incompatible type and
+    signature changes that apidiff reports, against a release base tag, and names
+    the folder migrations/unreleased/ and migrations/README.md, not a fragment file;
+    a break of documented behaviour (such as removing the providesFold fallback) passes
+    it green, so the text "the api-diff check fails a breaking pull request" claims
+    a CI backstop that review alone gives for that class of break.
+  where: migrations/README.md:16
+  introduced_by: 6f3f8bf7
+  type: docs
+  route: docs
+  outcome: fixed
+  debt: null

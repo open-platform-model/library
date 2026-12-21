@@ -56,3 +56,26 @@ No doc changed. The docs pass searched `docs/` for the beta line, the prerelease
 | --- | --- |
 | Set-up | 132.6 |
 | Whole suite and docs | 2.7 |
+
+## Fix round
+
+Round 1, after pass 1 of verify (base `main`).
+
+| Finding | Check | Route | Outcome |
+| --- | --- | --- | --- |
+| F2: the ADR-004 amendment changed its decision | adr | docs | fixed: new ADR-017; ADR-004 marked Superseded by ADR-017 |
+| F4: a sentence in `references/ci-gates.md` cited a source that does not hold it | code_review | docs | fixed |
+| F5: `design.md` had no Research & Decisions section | code_review | docs | fixed |
+| F7: ADR-012 still said the fallback is removed before GA | docs | docs | fixed: Status amendment line |
+| F8: `references/ci-gates.md` said the beta line runs | docs | docs | fixed |
+| F9: `.tasks/api-diff.sh` header said the beta line runs | docs | docs | fixed (comment only) |
+| F10: the `i2c.yaml` beta-lines rule named library | docs | docs | fixed: the rule names no repo |
+| F15: the texts said the api-diff check fails every break | openspec | owner, then docs | fixed |
+
+- Question to the owner (F15): "The new texts say the api-diff check fails every break after 1.0.0. It fails only a break of a Go type or signature. Correct the spec and the texts?" Answer: "Yes: the api-diff check fails a break of a type or a signature, and review finds a break of documented behaviour, until library#290". The spec edit is in `876d18fb`.
+- Commits: `876d18fb` (the spec edit of the owner's answer), `83206cc2` (the docs writer's corrections).
+- After `83206cc2`: the test command and the check command exit 0.
+- Lead: F1 (the `Deprecated:` marker on `providesFold`), debt entry D27.
+- Outside the change: F3 (ADR-004 and ADR-010 record a policy, D28), F13 (ADR-012, D29, fixed in this round as F7), F14 (the coverage command takes no base word, D30).
+- Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+- Check command: `task check:commit`, exit 0
