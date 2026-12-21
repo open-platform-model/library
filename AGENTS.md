@@ -50,8 +50,8 @@ the frontends.
   signature changes, check the effect on `cli/` and `opm-controller/`.
 - A `retract` in `go.mod` takes effect only from the go.mod of the version the go command resolves as
   latest, which is the highest release and falls back to a prerelease only when no release exists.
-  While a release exists, a retract shipped in a prerelease is ignored: fix a bad beta with the next
-  beta.
+  While a release exists, a retract shipped in a prerelease is ignored: fix a bad release with the
+  next release.
 - A squash-merge body line that starts with a function call makes
   release-please reject the whole commit, and a release can then find nothing to release. Prune the
   auto-filled body when you squash-merge.

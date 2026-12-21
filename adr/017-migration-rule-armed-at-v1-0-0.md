@@ -21,7 +21,7 @@ From the `v1.0.0` release, the migration rule is armed:
 - The api-diff check fails a break of an exported type or signature, and names the folder `migrations/unreleased/`. It does not see a break of documented behaviour. Review finds that break.
 - The gates, the release backstop that graduates fragments, and the `migration` skill are built later, in the work of issue 290, before the first breaking change after `v1.0.0`.
 
-Alternatives rejected: keeping the rule dormant until the gates exist (a break after `v1.0.0` would then have no rule); delaying `v1.0.0` until the gates run (the release would wait for work that it does not need); editing the text of ADR-004 in place (a change to a chosen option is a new decision).
+Alternatives rejected: keeping the rule dormant until the gates exist (a break after `v1.0.0` would then have no rule); delaying `v1.0.0` until the gates run (the release would wait for work that it does not need).
 
 ## Consequences
 

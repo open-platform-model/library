@@ -8,9 +8,9 @@ Part of https://github.com/open-platform-model/.github/issues/38
 
 - `release-please-config.json` sets `prerelease` to `false` on the package `.`. The squash commit of the pull request is the visible `feat` carrier, so release-please proposes `1.0.0`. No `release-as` is set.
 - `README.md` states the stability promise of `1.0.0` in place of the beta promise, and says that `go get ...@latest` resolves the newest stable release.
-- `migrations/README.md` states that the migration rule is armed at `1.0.0` and that review enforces it until the gates exist. `MIGRATIONS.md`, `AGENTS.md`, `README.md` and `references/package-map.md` point to it. ADR-004 and ADR-010 get a Status amendment line.
+- `migrations/README.md` states that the migration rule is armed at `1.0.0` and that review enforces it until the gates exist. `MIGRATIONS.md`, `AGENTS.md`, `README.md` and `references/package-map.md` point to it. A new ADR-017 records the arming and supersedes ADR-004 for the time and the means of enforcement. ADR-010 and ADR-012 get a Status amendment line.
 - The Deprecated comment of `providesFold` and row h2 of `references/walkthrough-decisions.md` say that the fallback stays through 1.x.
-- `references/ci-gates.md` says that the route for a deliberate break after `1.0.0` comes with the release-branch path.
+- `references/ci-gates.md` says that the route for a deliberate break after `1.0.0` is still open: until the gates run, the api-diff check fails a break of an exported type or signature and names the folder `migrations/unreleased/`, and review finds a break of documented behaviour (ADR-017).
 - Texts scoped to the beta line that stay true are left: the Pre-GA clause of `CONSTITUTION.md` and `openspec/config.yaml`, ADR-015 and ADR-016, and the authoring comments of the "Embed the kernel" page.
 
 ## Capabilities
@@ -22,6 +22,7 @@ None.
 ### Modified Capabilities
 
 - `migration-docs`: the rule from `1.0.0` (a break carries a migration fragment, review enforces it until the gates exist), the repo guidance, the arming condition and the README section that names enhancement 0021.
+- `api-diff-check`: the fail-mode job names the folder `migrations/unreleased/`, not a fragment.
 - `catalog-acquisition`: the provider-set fallback stays through the 1.x line, in place of "removed before GA".
 
 ## Impact

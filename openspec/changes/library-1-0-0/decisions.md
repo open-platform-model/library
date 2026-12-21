@@ -22,6 +22,20 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 **Doubt:** The kept header 'Repo guidance states the pre-GA migration policy' now also covers the rule from 1.0.0, which can read as a mismatch.
 
+## Changed in the build
+
+### Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live?
+
+- **Before:** In migrations/README.md and the migration-docs spec; ADR-004 and ADR-010 get a Status amendment line; AGENTS.md and README.md link to migrations/README.md
+- **Now:** In migrations/README.md and the migration-docs spec; a new ADR-017 records the arming and supersedes ADR-004 for its enforcement; ADR-010 and ADR-012 get a Status amendment line
+- **Decided by:** agent
+
+### What does references/ci-gates.md say about the route for a deliberate break after 1.0.0?
+
+- **Before:** The route is still open and comes with the release-branch path, before the first breaking change on main
+- **Now:** The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017)
+- **Decided by:** agent
+
 ## Product design
 
 | Decision | Decided | By |
@@ -126,23 +140,10 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 | Decision | Decided | By |
 | --- | --- | --- |
-| Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live? | In migrations/README.md and the migration-docs spec; ADR-004 and ADR-010 get a Status amendment line; AGENTS.md and README.md link to migrations/README.md | rule |
 | Seam of the part: the release config and the texts | Not proven by a test | agent |
 | Gap: no seam proves the critical behaviour that a break from 1.0.0 carries a migration fragment | Not proven by a test: review checks it until the gates exist | agent |
 | What carries the answer on the provider fallback? | The catalog-acquisition spec and the Deprecated comment of providesFold; the walkthrough log row h2 gets an amendment | agent |
-
-### Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live?
-
-> In migrations/README.md and the migration-docs spec; ADR-004 and ADR-010 get a Status amendment line; AGENTS.md and README.md link to migrations/README.md
-
-**Why:** AGENTS.md: a statement has one home, and README.md and AGENTS.md link to it. ADR-004 already carries two Status amendment lines.
-
-**Not chosen:**
-
-- Restate it in AGENTS.md, README.md and MIGRATIONS.md: Breaks the one-home rule of AGENTS.md (ADR-013, decision c4): a second copy drifts
-- A new ADR: The decision is a date for an existing design, not a new design; the repo amends ADRs with a Status line
-
----
+| Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live? | In migrations/README.md and the migration-docs spec; a new ADR-017 records the arming and supersedes ADR-004 for its enforcement; ADR-010 and ADR-012 get a Status amendment line | agent |
 
 ### Seam of the part: the release config and the texts
 
@@ -178,15 +179,27 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 - Only the code comment: The spec keeps a requirement that 1.0.0 makes false
 
+---
+
+### Where does the rule 'armed at 1.0.0, enforced by review until the gates exist' live?
+
+> In migrations/README.md and the migration-docs spec; a new ADR-017 records the arming and supersedes ADR-004 for its enforcement; ADR-010 and ADR-012 get a Status amendment line
+
+**Why:** Verify pass 1 found that the amendment line changed the decision of ADR-004; the ADR format asks for a new ADR and a Superseded mark. ADR-017 names library issue 290.
+
+**Not chosen:**
+
+- In migrations/README.md and the migration-docs spec; ADR-004 and ADR-010 get a Status amendment line: The ADR check of verify (ADR-FORMAT, Review question 7): the amendment changes the chosen option and a consequence of ADR-004, which is a new decision
+
 ## Program design
 
 | Decision | Decided | By |
 | --- | --- | --- |
 | What is the README section of the promise called? | Stability promise, in place of Beta promise | agent |
 | Does the README name the Go module path of the next major? | Yes: github.com/open-platform-model/library/v2 | agent |
-| What does references/ci-gates.md say about the route for a deliberate break after 1.0.0? | The route is still open and comes with the release-branch path, before the first breaking change on main | agent |
 | Where does the issue of the gates show in the repo? | A full URL in migrations/README.md and in the migration-docs spec; the ADR amendment lines name it as library issue 290 | agent |
 | How do the deltas change the migration-docs spec? | MODIFIED three requirements with their headers and scenario names kept, and two ADDED requirements: the rule from 1.0.0, and review that enforces it until the gates run | agent |
+| What does references/ci-gates.md say about the route for a deliberate break after 1.0.0? | The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017) | agent |
 
 ### What is the README section of the promise called?
 
@@ -212,18 +225,6 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 ---
 
-### What does references/ci-gates.md say about the route for a deliberate break after 1.0.0?
-
-> The route is still open and comes with the release-branch path, before the first breaking change on main
-
-**Why:** The roadmap puts the release-branch path before the first breaking V2 merge; the api-diff check fails a break after the release tag until then.
-
-**Not chosen:**
-
-- Leave 'an open point for GA': GA is then the past, and the sentence reads as a forgotten task
-
----
-
 ### Where does the issue of the gates show in the repo?
 
 > A full URL in migrations/README.md and in the migration-docs spec; the ADR amendment lines name it as library issue 290
@@ -246,6 +247,18 @@ The context tool printed this file from the log. Do not edit it: the next print 
 
 - RENAMED headers that drop pre-GA and GA-time: A rename changes the names that other requirements and the critical mark cite, and renamed scenarios fail strict validation
 - REMOVED and ADDED for each requirement: Retires live requirements whose rule before 1.0.0 stays true as history
+
+---
+
+### What does references/ci-gates.md say about the route for a deliberate break after 1.0.0?
+
+> The route is still open; until the gates of issue 290 run, the check fails a break of an exported type or signature and review finds a break of documented behaviour (ADR-017)
+
+**Why:** Verify pass 1 found that the release-branch clause cites a source that does not hold it; the owner's answer on the api-diff claim gives the rest of the sentence.
+
+**Not chosen:**
+
+- The route is still open and comes with the release-branch path, before the first breaking change on main: The code review of verify: no source in the repo holds the release-branch claim (AGENTS.md: cite a source a reader can open)
 
 ## Slices and tests
 

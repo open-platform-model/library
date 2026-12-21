@@ -8,23 +8,12 @@ The shipped pins are releases: `DefaultSchemaModule` names core `v1.2.0`, and `g
 
 ## Research & Decisions
 
-### Context
+### How the package reaches exactly 1.0.0
 
-The package `.` must leave the beta line and release exactly `1.0.0`, with no `release-as` left in the config.
-
-### Explored
-
-- A rehearsal of 2026-12-12, run in a scratch copy of the repo outside this one. It set `prerelease: false` and nothing else, merged a `feat` commit with release-please action 5.0.0, and the release pull request proposed exactly `1.0.0`. This repo runs the same action version.
-- The rule `prerelease_line` in the `i2c.yaml` of this repo: for GA, set `prerelease` to false; the next releasable commit that changes the package drops the suffix with no `release-as`.
-- The option `prerelease` in the manifest release documentation of release-please: https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md
-
-### Decision
-
-Set `prerelease: false` on the package `.` and add no `release-as`.
-
-### Rationale
-
-The rehearsal shows the form works with the pinned action version, and the repo rule `prerelease_line` already names it. The rehearsal notes are not in this repo, so the Risks section keeps a fallback: if the release pull request proposes another number, add `release-as: 1.0.0` in a further pull request.
+**Context**: The package `.` must leave the beta line and release exactly `1.0.0`, with no `release-as` left in the config.
+**Explored**: A rehearsal that ran on 2026-12-12 in a scratch copy of the repo. It set `prerelease: false` and nothing else, merged a `feat` commit with release-please action 5.0.0, and the release pull request proposed exactly `1.0.0`. This repo runs the same action version. Also the rule `prerelease_line` in the `i2c.yaml` of this repo, and the option `prerelease` in the manifest release documentation of release-please (https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md).
+**Decision**: Set `prerelease: false` on the package `.` and add no `release-as`.
+**Rationale**: The rehearsal shows that the form works with the pinned action version, and the rule `prerelease_line` already names it. The Risks section keeps a fallback: if the release pull request proposes another number, add `release-as: 1.0.0` in a further pull request.
 
 ## Goals / Non-Goals
 
