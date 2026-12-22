@@ -3,13 +3,16 @@
 # latest one.
 #
 #   release-line.sh check <branch>
-#     Refuses a version that <branch> may not release. The versions about to
-#     be released are the entries of .release-please-manifest.json that have
-#     no tag yet: a release pull request writes them, and release-please tags
-#     them after the merge.
+#     Refuses a version that <branch> may not release. A version of
+#     .release-please-manifest.json whose tag is in the history of HEAD is
+#     released and passes. A version whose tag is elsewhere is refused: another
+#     branch released it. A version with no tag is about to be released: a
+#     release pull request writes it, and release-please tags it after the
+#     merge.
 #       branch v<N>    only versions of major N
 #       another branch only a major that no branch v<major> of origin holds
-#     Exit 0: every such version is allowed, or there is none. Exit 1: refused.
+#     Needs the full history of HEAD (fetch-depth: 0 in a workflow).
+#     Exit 0: every version is allowed. Exit 1: refused.
 #
 #   release-line.sh latest <tag>
 #     Prints true when <tag> is a final version and no final version of the
@@ -26,6 +29,14 @@ readonly VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 
 remote_refs() { git ls-remote --refs origin "$1" || die "cannot list $1 of origin"; }
 
+# tag_commit <tag>: the commit of the tag on origin, or nothing. An annotated
+# tag lists its commit last, as <tag>^{}.
+tag_commit() {
+  local refs
+  refs=$(git ls-remote origin "refs/tags/$1" "refs/tags/$1^{}") || die "cannot list refs/tags/$1 of origin"
+  tail -n1 <<<"$refs" | cut -f1
+}
+
 # versions: "<tag prefix> <version>" for each manifest entry. The prefix
 # follows release-please: the component goes into the tag unless the package,
 # else the root, sets include-component-in-tag to false.
@@ -41,15 +52,24 @@ versions() {
 }
 
 check() {
-  local branch="$1" list tags heads prefix version major bad=0
+  local branch="$1" list tags heads prefix version major commit bad=0
   [ -n "$branch" ] || die "check needs a branch"
+  [ "$(git rev-parse --is-shallow-repository)" = false ] || die "check needs the full history of HEAD: this clone is shallow"
   list=$(versions)
   [ -n "$list" ] || die ".release-please-manifest.json names no version"
   tags=$(remote_refs 'refs/tags/*' | cut -f2)
   heads=$(remote_refs 'refs/heads/v*' | cut -f2)
   while read -r prefix version; do
     [[ $version =~ $VERSION_RE ]] || die "\`$version\` in the manifest is not a version"
-    if grep -qxF "refs/tags/$prefix$version" <<<"$tags"; then continue; fi
+    if grep -qxF "refs/tags/$prefix$version" <<<"$tags"; then
+      commit=$(tag_commit "$prefix$version")
+      # A commit that the full history does not hold is an error of git here,
+      # and means the same: not released from this branch.
+      if git merge-base --is-ancestor "$commit" HEAD 2>/dev/null; then continue; fi
+      echo "::error::$prefix$version is already released from another branch, so $branch may not release it."
+      bad=1
+      continue
+    fi
     major="${version%%.*}"
     if [[ $branch =~ ^v[0-9]+$ ]]; then
       if [ "v$major" = "$branch" ]; then continue; fi

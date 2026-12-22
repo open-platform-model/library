@@ -22,6 +22,10 @@ The release workflow SHALL trigger on a push to `main` and to `v1`, with the sam
 - **WHEN** the branch `v1` exists and a push to `main` carries an untagged `1.0.1` in the manifest
 - **THEN** the `release-line` job fails and no tag is made
 
+#### Scenario: main proposes a version that v1 released
+- **WHEN** `v1.0.1` is tagged on `v1` and a push to `main` carries `1.0.1` in the manifest
+- **THEN** the `release-line` job fails, because the tag is not in the history of `main`
+
 ### Requirement: The release line check runs on every pull request in the Go tests job
 The `Go tests` job SHALL run the release line script on a pull request with the base branch, passed through `env:`, and SHALL run the tests of the script. The tests SHALL also run through the Taskfile and in `task check`.
 

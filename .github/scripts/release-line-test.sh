@@ -54,10 +54,27 @@ expect "main releases the next major" 0 "" check main
 expect "v1 may not release the next major" 1 "releases major 1 only" check v1
 manifest 1.0 1.0.0
 expect "a malformed version is an error" 2 "is not a version" check main
+
+# v1 releases 1.0.1, and main proposes the same version.
+git checkout -q -b v1
+git commit -q --allow-empty -m "release 1.0.1"
+git tag -a -m release v1.0.1 && git push -q origin v1 v1.0.1
+manifest 1.0.1 1.0.0
+expect "v1 released this version itself" 0 "" check v1
+git checkout -q -
+expect "main may not repeat a version that v1 released" 1 "v1.0.1 is already released from another branch" check main
+git tag -d v1.0.1 >/dev/null
+expect "the tag need not be in the clone" 1 "already released from another branch" check main
+git clone -q --depth 1 --branch v1 "file://$work/origin" "$work/shallow"
+cp release-please-config.json .release-please-manifest.json "$work/shallow/"
+cd "$work/shallow"
+expect "a shallow clone is an error" 2 "full history" check main
+cd "$work/repo"
+
 rm .release-please-manifest.json
 expect "a missing manifest is an error" 2 "" check main
 
-expect "the highest final version is the latest" 0 true latest v1.0.0
+expect "the highest final version is the latest" 0 true latest v1.0.1
 expect "a version that is not pushed yet counts" 0 true latest v1.0.10
 expect "a prerelease is never the latest" 0 false latest v1.0.1-beta.1
 git tag v2.0.0-beta.1 && git tag v1.0.9 && git push -q origin --tags
