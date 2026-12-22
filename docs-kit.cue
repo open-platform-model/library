@@ -2,7 +2,8 @@
 // API reference opm-docs generates from the exported packages under opm/,
 // plus the authored pages under docs/site/. docs.yml checks it on every pull
 // request and publishes edge from main; release.yml's publish-docs job
-// publishes each release. Preview it with `task docs:bundle`.
+// publishes each release of main, and a release of v1 starts docs.yml on
+// main. Preview it with `task docs:bundle`.
 bundles: library: {
 	placement: {kind: "docs", root: "/docs/", owns: ["reference/library/"]}
 	version: {from: "tag", prefix: "v"}

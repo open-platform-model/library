@@ -5,6 +5,15 @@ frontend (`cli`, `opm-controller`, a planned Crossplane composition function). T
 and has no `main` package. It must never grow command, controller or output concerns: those belong to
 the frontends.
 
+## Branches
+
+| Branch | What lands |
+| --- | --- |
+| `main` | All work, by PR. Once `v1` exists, `main` releases no `1.x` version. |
+| `v1` | Fixes and minors of library `1.x`, by PR. A fix lands on `main` first, then here as a cherry-pick; when `main` no longer has the code, it comes here directly and the PR says so. No breaking change. |
+
+Never merge `main` into `v1`.
+
 ## Repository rules
 
 - `GLOSSARY.md` holds the domain terms of this repo. Use its words, and extend it when a new concept needs a name.
@@ -135,7 +144,7 @@ asks. New tests use the in-process registry in `opm/internal/registrytest`; test
 | --- | --- | --- |
 | `task fmt` / `task vet` / `task lint` / `task test` | gofmt + goimports, go vet, golangci-lint, go test | while working |
 | `task check:fast` | the four above without lint | iterative work |
-| `task check` | the four, then `docs:bundle:check`, `cascade:wiring:check`, `workflows:scan:test`, `workflows:scan`, `cite-lint`, `api:diff:test` | before merge |
+| `task check` | the four, then `docs:bundle:check`, `cascade:wiring:check`, `workflows:scan:test`, `workflows:scan`, `cite-lint`, `api:diff:test`, `release:line:test` | before merge |
 | `task check:commit` | `fmt:check` (gofmt, rewrites nothing), `vet`, `lint`, `openspec:check`; no tests | before every commit except a tests commit |
 | `task test:run TEST=TestName` | one Go test | debugging |
 | `task cite-lint` | the enhancement citation rule for Go and CUE comments | after editing comments |
