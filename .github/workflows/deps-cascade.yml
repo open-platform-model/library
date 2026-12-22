@@ -55,7 +55,7 @@ jobs:
       contents: read
       pull-requests: read
       statuses: write
-    uses: open-platform-model/.github/.github/workflows/cascade-receive.yml@ab6d03ca8a2c131ad80dadf0c0172ff5d22fa5c5 # .github main
+    uses: open-platform-model/.github/.github/workflows/cascade-receive.yml@38b9c834bc71233a0e7ddf50a0a4595a3b285273 # .github main
     with:
       dry-run: ${{ inputs.dry_run == true || vars.CASCADE_DRY_RUN != 'false' }}
       gates-only: ${{ inputs.gates_only == true }}
@@ -85,7 +85,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Publish
-        uses: open-platform-model/.github/.github/actions/cascade-publish@ab6d03ca8a2c131ad80dadf0c0172ff5d22fa5c5 # .github main
+        uses: open-platform-model/.github/.github/actions/cascade-publish@38b9c834bc71233a0e7ddf50a0a4595a3b285273 # .github main
         with:
           dry-run: ${{ inputs.dry_run == true || vars.CASCADE_DRY_RUN != 'false' }}
           gates-only: ${{ inputs.gates_only == true }}
