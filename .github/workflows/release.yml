@@ -1,22 +1,51 @@
 name: Release
 
+# This one file releases from main and from v1 (the fixes and minors of
+# library 1.x). Before release-please, release-line.sh refuses a version that
+# the branch may not release. Docs bundles publish from main only: a release
+# on v1 starts docs.yml on main with its tag.
+
 on:
   push:
     branches:
       - main
+      - v1
 
 # No workflow-wide grant: each job declares its own (security pass, owner
 # selection 30), so a read-only repo default breaks nothing.
 permissions: {}
 
 jobs:
+  release-line:
+    name: Release line
+    # Refuses, before any tag is made, a version that this branch may not
+    # release. It holds no Environment and no key. A refusal skips
+    # release-please, so no release is cut.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the release line of the branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: .github/scripts/release-line.sh check "$BRANCH"
+
   release-please:
     name: Release Please
+    needs: release-line
+    # The ref check keeps the key off any other ref even if a trigger is
+    # added later.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1'
     runs-on: ubuntu-latest
     # The only reader of RELEASE_APP_PRIVATE_KEY. The release Environment
-    # admits main only, so no workflow on another branch can read the key
-    # (owner selection 29). The job acts with the App token alone and needs
-    # nothing from GITHUB_TOKEN.
+    # admits main and v1 only, so no workflow on another branch can read the
+    # key (owner selection 29). The job acts with the App token alone and
+    # needs nothing from GITHUB_TOKEN.
     environment: release
     permissions: {}
     # Read by the cascade notify job (workspace RELEASING.md, "The cascade");
@@ -52,6 +81,9 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # The branch of the run: without it release-please works on the
+          # default branch, also when v1 was pushed.
+          target-branch: ${{ github.ref_name }}
 
   # The library docs bundle of the release (docs-kit.cue, library), built from
   # the released tag and published by docs-kit's publish.yml (docs-kit
@@ -59,6 +91,7 @@ jobs:
   # follows release-please directly. It runs here, in the run the release-PR
   # merge starts, because publish.yml publishes only from refs/heads/main: a
   # `release: published` trigger would run on the tag ref and be refused.
+  # A run of v1 cannot publish, so dispatch-docs below does it for v1.
   # When this job does not run, docs.yml's dispatch publishes the release
   # instead. No version is passed: opm-docs reads it from the tag.
   # This job grants what publish.yml's release mode needs and nothing more.
@@ -68,7 +101,7 @@ jobs:
   publish-docs:
     name: Publish the library docs bundle
     needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
+    if: needs.release-please.outputs.releases_created == 'true' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
@@ -78,6 +111,24 @@ jobs:
       project: library
       mode: release
       tag: ${{ needs.release-please.outputs.tag_name }}
+
+  # A release on v1 starts docs.yml on main in release mode with its tag. The
+  # job checks nothing out and holds actions: write alone. The docs run is a
+  # run of its own: its failure does not fail this one.
+  dispatch-docs:
+    name: Start the docs bundle on main
+    needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true' && github.ref == 'refs/heads/v1'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch docs.yml on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh workflow run docs.yml --ref main -f mode=release -f tag="$TAG"
 
   # A caller-owned job (Phase 3 wiring contract version 3.1, 4.6): it
   # declares `environment: cascade` and passes the App key only as an input

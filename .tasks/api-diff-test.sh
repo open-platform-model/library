@@ -19,7 +19,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 data="$here/apidiff/testdata"
 
 # Run the checks outside CI unless a check sets it itself.
-unset GITHUB_ACTIONS GITHUB_STEP_SUMMARY BASE API_DIFF_BASE_REF APIDIFF_BIN
+unset GITHUB_ACTIONS GITHUB_STEP_SUMMARY BASE API_DIFF_BASE_REF API_DIFF_BASE_BRANCH APIDIFF_BIN
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/api-diff-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -140,7 +140,8 @@ script="$here/api-diff.sh"
 run_main() { # run_main <name> <dir> <env...>: exit code into $tmp/<name>.rc
   local name=$1 dir=$2 rc=0
   shift 2
-  (cd "$dir" && env -u GITHUB_ACTIONS -u BASE -u API_DIFF_BASE_REF -u APIDIFF_BIN "$@" bash "$script") \
+  (cd "$dir" && env -u GITHUB_ACTIONS -u BASE -u API_DIFF_BASE_REF -u API_DIFF_BASE_BRANCH \
+    -u APIDIFF_BIN "$@" bash "$script") \
     >"$tmp/$name.out" 2>&1 || rc=$?
   echo "$rc" >"$tmp/$name.rc"
 }
@@ -201,6 +202,18 @@ check "e2e: the stub header is dropped" count "$tmp/e2e.out" 'Incompatible chang
 
 run_main e2etag "$e2e" APIDIFF_BIN="$stub" API_DIFF_BASE_REF=v1.0.0
 check "e2e: a base on the tag charges every entry but the pin" count "$tmp/e2etag.out" 'Incompatible changes in this change (3):' 1
+
+# A local run takes the merge base with origin/main, or with the branch that
+# API_DIFF_BASE_BRANCH names.
+gitc update-ref refs/remotes/origin/main v1.0.0
+gitc update-ref refs/remotes/origin/v1 "$e2e_base"
+run_main e2emain "$e2e" APIDIFF_BIN="$stub"
+check "e2e: a local run takes origin/main as the base" count "$tmp/e2emain.out" 'Incompatible changes in this change (3):' 1
+run_main e2ev1 "$e2e" APIDIFF_BIN="$stub" API_DIFF_BASE_BRANCH=v1
+check "e2e: API_DIFF_BASE_BRANCH names the base branch" count "$tmp/e2ev1.out" 'Incompatible changes in this change (2):' 1
+run_main e2enone "$e2e" APIDIFF_BIN="$stub" API_DIFF_BASE_BRANCH=v9
+check "e2e: a base branch that origin does not have exits 2" rc_is e2enone 2
+check "e2e: a missing base branch says to fetch it" count "$tmp/e2enone.out" 'origin/v9 is not in this clone' 1
 
 run_main e2eci "$e2e" GITHUB_ACTIONS=true APIDIFF_BIN="$stub" API_DIFF_BASE_REF="$e2e_base"
 check "e2e: CI ignores APIDIFF_BIN" count "$tmp/e2eci.out" 'APIDIFF_BIN is ignored in CI' 1

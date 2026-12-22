@@ -2,7 +2,7 @@ name: CUE
 
 on:
   push:
-    branches: [main]
+    branches: [main, v1]
   pull_request:
 
 # Read-only: no step pushes, publishes or calls the GitHub API, so a same-repo

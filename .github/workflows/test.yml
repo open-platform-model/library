@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, v1]
   pull_request:
 
 # Read-only: no step pushes or publishes, and the one GitHub API call (the
@@ -48,6 +48,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .tasks/cascade/wiring-check.sh --pin-on-main
+
+      # v1 releases 1.x only, and main releases no major that a branch holds.
+      # This refuses the release pull request that would break that rule,
+      # before release.yml checks it again. Local: task release:line:check.
+      - name: Release line of the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: .github/scripts/release-line.sh check "$BASE_BRANCH"
+
+      # The script of the step above, against a throwaway origin (offline).
+      - name: Release line script tests
+        run: task release:line:test
 
       # Offline set of the release-cascade task's tests (workspace
       # RELEASING.md, section "The cascade"): no network, no cue, no
