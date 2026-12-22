@@ -19,6 +19,7 @@ Router only. Facts and rules are in `AGENTS.md`.
 | A red `Consumer build` or `API diff` job | `references/ci-gates.md` | `.tasks/` |
 | Docs bundle, a site page or a doc comment on an exported symbol | `references/docs-bundle.md` | `docs/site/`, `docs-kit.cue` |
 | Choose a commit type, or fix a stalled release | `references/commit-style.md` | `migrations/` |
+| Release from `v1`, bring a fix to `v1`, or a red release line check | `references/release-line.md` | `.github/scripts/` |
 | Cite an enhancement in a comment | `references/comment-citations.md` | `references/enhancements.md` at the workspace root |
 | Resolve a citation of the form `ADR-013, decision <id>` | `references/walkthrough-decisions.md` | `adr/` |
 | Embed the kernel | `docs/getting-started.md` | `README.md` |

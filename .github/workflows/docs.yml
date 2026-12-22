@@ -8,8 +8,9 @@ name: Docs
 #
 #   pull_request       check: build and lint, publish nothing
 #   push to main       edge: publish the commit as the edge build
-#   workflow_dispatch  release: the recovery when release.yml's publish-docs
-#                      job did not run for a library release, and the backfill
+#   workflow_dispatch  release: started by release.yml's dispatch-docs job for
+#                      a release on v1; by hand as the recovery when a library
+#                      release got no bundle; and the backfill
 #                      of a release cut before this repository gained
 #                      docs-kit.cue: main's config builds the tag's opm/ and
 #                      docs/site/ (C5). The floor is v1.0.0-beta.1: older

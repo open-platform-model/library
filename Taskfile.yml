@@ -137,9 +137,10 @@ tasks:
       - go build ./...
 
   api:diff:
-    desc: List incompatible changes to the exported opm/ API since the last release tag (warns on a prerelease tag, fails on a release; BASE=<tag> to pick one)
+    desc: List incompatible changes to the exported opm/ API since the last release tag (warns on a prerelease tag, fails on a release; BASE=<tag> to pick one; BASE_BRANCH=v1 for a branch off v1)
     env:
       BASE: '{{.BASE | default ""}}'
+      API_DIFF_BASE_BRANCH: '{{.BASE_BRANCH | default ""}}'
     cmds:
       - bash .tasks/api-diff.sh
 
@@ -281,6 +282,18 @@ tasks:
       - task: docs:pins:check
       - .bin/opm-docs check --project library
 
+  release:line:check:
+    desc: "Refuse a version of .release-please-manifest.json that BRANCH (default main) may not release"
+    vars:
+      BRANCH: '{{.BRANCH | default "main"}}'
+    cmds:
+      - .github/scripts/release-line.sh check '{{.BRANCH}}'
+
+  release:line:test:
+    desc: Scenario test of the release line script, against a throwaway origin (offline)
+    cmds:
+      - bash .github/scripts/release-line-test.sh
+
   openspec:install:
     desc: Install the openspec CLI at OPENSPEC_VERSION (needs npm; install scripts do not run)
     cmds:
@@ -309,7 +322,7 @@ tasks:
       - task: openspec:check
 
   check:
-    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the workflow scanner tests and the workflow scan, the cite-lint rule, the api:diff tests, the consumer-build script tests and the strict OpenSpec check
+    desc: Run fmt, vet, lint, tests, the docs bundle check, the cascade wiring check, the workflow scanner tests and the workflow scan, the cite-lint rule, the api:diff tests, the consumer-build script tests, the release line script test and the strict OpenSpec check
     cmds:
       - task: fmt
       - task: vet
@@ -322,6 +335,7 @@ tasks:
       - task: cite-lint
       - task: consumer-build:test
       - task: api:diff:test
+      - task: release:line:test
       - task: openspec:check
 
   check:fast:

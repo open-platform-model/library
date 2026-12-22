@@ -7,7 +7,9 @@
 #             highest tag, so an older tag such as v0.7.0 never decides)
 #   base      in CI the first parent of the checked-out merge commit, else
 #             API_DIFF_BASE_REF (CI: the pull request's base SHA), else the
-#             merge base of HEAD with origin/main, else HEAD
+#             merge base of HEAD with origin/<branch>, else HEAD; <branch> is
+#             API_DIFF_BASE_BRANCH, default main. A named branch that origin
+#             does not have is an error.
 #   inherited an entry tag->base already lists: on the base branch before
 #             this change, shown but never charged to it
 #   allowed   an entry starting with a line of ALLOW (fixed prefixes, not
@@ -160,8 +162,11 @@ main() {
     base_ref=$(git rev-parse 'HEAD^1')
   elif [ -n "${API_DIFF_BASE_REF:-}" ]; then
     base_ref=$API_DIFF_BASE_REF
-  elif git rev-parse -q --verify origin/main >/dev/null; then
-    base_ref=$(git merge-base HEAD origin/main) || die "no merge base of HEAD and origin/main"
+  elif git rev-parse -q --verify "origin/${API_DIFF_BASE_BRANCH:-main}" >/dev/null; then
+    base_ref=$(git merge-base HEAD "origin/${API_DIFF_BASE_BRANCH:-main}") ||
+      die "no merge base of HEAD and origin/${API_DIFF_BASE_BRANCH:-main}"
+  elif [ -n "${API_DIFF_BASE_BRANCH:-}" ]; then
+    die "origin/$API_DIFF_BASE_BRANCH is not in this clone; fetch it"
   else
     base_ref=HEAD
   fi
