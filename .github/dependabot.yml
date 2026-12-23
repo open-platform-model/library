@@ -23,6 +23,11 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    # CUE moves in the library, the cli, the controller and the catalog
+    # together, by hand (references/cue-toolchain.md).
+    ignore:
+      - dependency-name: "cuelang.org/go"
+      - dependency-name: "cuelabs.dev/go/oci/ociregistry"
     commit-message:
       # "deps" is not a Conventional Commit type: pr-title.yml rejects it and
       # release-please drops it from the changelog. Use "build(deps)".

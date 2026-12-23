@@ -8,8 +8,8 @@ require (
 	cuelabs.dev/go/oci/ociregistry v0.0.0-20260717083115-5eb5795f322a
 	cuelang.org/go v0.17.1
 	github.com/stretchr/testify v1.12.1
-	golang.org/x/mod v0.43.0
-	k8s.io/apimachinery v0.37.1
+	golang.org/x/mod v0.44.0
+	k8s.io/apimachinery v0.37.4
 )
 
 require (
