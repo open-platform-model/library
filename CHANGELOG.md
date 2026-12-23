@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/open-platform-model/library/compare/v1.0.0...v1.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **errors:** name the failed field in a transform error ([#298](https://github.com/open-platform-model/library/issues/298)) ([c389a99](https://github.com/open-platform-model/library/commit/c389a994b06a14adcf1b70ec11fadd1a6db64d59))
+* **kernel:** quote a values field named try ([#296](https://github.com/open-platform-model/library/issues/296)) ([be27917](https://github.com/open-platform-model/library/commit/be27917608a4206ce1daeed1460e004ab1d66da2))
+
 ## [1.0.0](https://github.com/open-platform-model/library/compare/v1.0.0-beta.15...v1.0.0) (2026-12-21)
 
 
