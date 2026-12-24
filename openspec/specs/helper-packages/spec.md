@@ -57,20 +57,12 @@ The library SHALL maintain a `opm/helper/` subdirectory whose subpackages are op
 - **THEN** it maintains a `opm/helper/` subdirectory whose subpackages are opt-in, opinionated frontend conveniences
 
 ### Requirement: Two tiers lie outside opm/helper
-The packages outside `opm/helper/` SHALL fall into two tiers: the kernel (`opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/schema`, `opm/errors` and `opm/internal/**`), whose contract every frontend MUST honour, and the Kubernetes tier under `opm/k8s/` (ADR-011, requirement "The Kubernetes tier binds a Kubernetes frontend" in `kubernetes-tier`), whose contract every frontend that targets Kubernetes MUST honour. Neither tier SHALL be described as opt-in.
+The packages outside `opm/helper/` SHALL fall into two tiers: the kernel (`opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/registration`, `opm/schema`, `opm/errors` and `opm/internal/**`), whose contract every frontend MUST honour, and the Kubernetes tier under `opm/k8s/` (ADR-011, requirement "The Kubernetes tier binds a Kubernetes frontend" in `kubernetes-tier`), whose contract every frontend that targets Kubernetes MUST honour. Neither tier SHALL be described as opt-in.
 
 #### Scenario: The packages outside the helper tree fall into two tiers
 
 - **WHEN** the packages outside `opm/helper/` are read
 - **THEN** they fall into two tiers: the kernel, whose contract every frontend MUST honour, and the Kubernetes tier under `opm/k8s/`, whose contract every frontend that targets Kubernetes MUST honour, and neither tier is described as opt-in
-
-### Requirement: The exported packages outside opm/helper and opm/k8s are exactly the six kernel packages
-The exported packages outside `opm/helper/` and `opm/k8s/` SHALL be exactly `opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/schema` and `opm/errors`: no publish-side or presentation package SHALL ship in the library.
-
-#### Scenario: The exported packages outside the helper and Kubernetes trees are the six kernel packages
-
-- **WHEN** the exported packages outside `opm/helper/` and `opm/k8s/` are listed
-- **THEN** they are exactly `opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/schema` and `opm/errors`, and no publish-side or presentation package ships in the library
 
 ### Requirement: Future opt-in helpers follow the opm/helper/<name>/ convention and are added by their owning slices
 Future opt-in helpers SHALL follow the `opm/helper/<name>/` convention. Subpackages SHALL be added by their owning slices and not as part of the originating slice that established the convention.
@@ -110,3 +102,11 @@ The earlier `opm/helper/objectset` (duplicate rendered object identities) SHALL 
 
 - **WHEN** a runtime needs to refuse a render whose objects share one apply identity
 - **THEN** `opm/k8s/object` is the package that provides the check, no `opm/helper/objectset/` directory exists, and the kernel does not call the check
+
+### Requirement: The exported packages outside opm/helper and opm/k8s are exactly the kernel packages
+The exported packages outside `opm/helper/` and `opm/k8s/` SHALL be exactly `opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/registration`, `opm/schema` and `opm/errors`: no publish-side or presentation package SHALL ship in the library.
+
+#### Scenario: The exported packages outside the helper and Kubernetes trees are the kernel packages
+
+- **WHEN** the exported packages outside `opm/helper/` and `opm/k8s/` are listed
+- **THEN** they are exactly `opm/kernel`, `opm/module`, `opm/platform`, `opm/catalog`, `opm/registration`, `opm/schema` and `opm/errors`, and no publish-side or presentation package ships in the library
