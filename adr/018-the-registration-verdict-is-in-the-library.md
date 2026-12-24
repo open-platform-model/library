@@ -23,3 +23,5 @@ Two alternatives were rejected. Each frontend with its own copy: the rules have 
 **Positive:** The controller and the cli cannot give different verdicts from the same values.
 
 **Negative:** A change to a rule or to a message is now a library release followed by two frontend releases, and the message texts are part of what the package promises.
+
+**Update, 2026-12-24:** the cli does not use the package. It installs the software of a provider module and leaves out the registration, because only the controller can let a provider serve instances. The controller is the one consumer again. The package stays: library 1.1.0 released it, and the controller judges a claim with it before and after an apply.
