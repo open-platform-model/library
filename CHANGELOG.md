@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/open-platform-model/library/compare/v1.0.2...v1.1.0) (2026-12-24)
+
+
+### Features
+
+* **registration:** judge a transformer claim in the library ([#306](https://github.com/open-platform-model/library/issues/306)) ([f2b78ac](https://github.com/open-platform-model/library/commit/f2b78ac0a7268f40be25fc9a1a5f50d006a74466))
+
 ## [1.0.2](https://github.com/open-platform-model/library/compare/v1.0.1...v1.0.2) (2026-12-24)
 
 
