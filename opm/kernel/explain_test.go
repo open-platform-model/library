@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
 	"github.com/open-platform-model/library/opm/internal/diaghint"
+	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/kernel"
 	"github.com/open-platform-model/library/opm/module"
 )
@@ -309,7 +311,7 @@ func TestExplain_ModuleDirectoryKeepsTheSchemaPath(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "module.cue"), "package e\n#config: a: int & \"secretive\"\nkind: \"Module\"\n")
 	_, err := k.AcquireModuleFromDir(context.Background(), dir)
 	require.Error(t, err)
-	assert.Equal(t, "#config.a: two different values: an int and a string", oerrors.Explain(err).String())
+	assert.Equal(t, `#config.a: two different values: int and "secretive"`, oerrors.Explain(err).String())
 }
 
 // A component that lacks a value is named as the component, not as a value.
@@ -418,5 +420,54 @@ debugValues: {}
 			swapped := strings.NewReplacer("81 and 80", "80 and 81").Replace(want)
 			assert.Contains(t, []string{want, swapped}, got, "%s: %s", verb, err)
 		}
+	}
+}
+
+// A mistake in a module's own code shows the module's constants, and a module
+// with a wrong identity is told the form that is wanted.
+func TestExplain_ModuleAuthorsMistakes(t *testing.T) {
+	k := newSynthKernel(t)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "cue.mod", "module.cue"), "module: \"example.com/e@v0\"\nlanguage: version: \"v0.17.0\"\n")
+	writeFile(t, filepath.Join(dir, "module.cue"), "package e\nkind: \"Module\"\n#Policy: *\"Always\" | \"OnFailure\" | \"Never\"\ncomponents: web: restartPolicy: #Policy & \"Sometimes\"\n")
+	_, err := k.AcquireModuleFromDir(context.Background(), dir)
+	require.Error(t, err)
+	assert.Equal(t, `components.web.restartPolicy: got string "Sometimes", want one of "Always", "Never", "OnFailure"`, oerrors.Explain(err).String())
+}
+
+// Two declarations of #config that differ are the author's, in the check of
+// values as in the build.
+func TestExplain_SchemaConflictKeepsTheSchemaPath(t *testing.T) {
+	k := newSynthKernel(t)
+	schema := cuecontext.New().CompileString(`#config: x: "a"
+#config: x: "b"`)
+	err := k.ValidateConfigDetailed(schema.LookupPath(cue.ParsePath("#config")), []kernel.Source{mustSource(t, k, "v.cue", `{}`)})
+	require.Error(t, err)
+	got := oerrors.Explain(err).Findings
+	require.Len(t, got, 1, "%v", err)
+	assert.Equal(t, "#config.x", got[0].Path, "%v", err)
+
+	// A value of the user takes part: the field is one of the values.
+	err = k.ValidateConfigDetailed(cuecontext.New().CompileString(`#config: x: "a"`).LookupPath(cue.ParsePath("#config")),
+		[]kernel.Source{mustSource(t, k, "v.cue", `x: "c"`)})
+	require.Error(t, err)
+	assert.Equal(t, "values.x", oerrors.Explain(err).Findings[0].Path)
+}
+
+// A wrong version or module path of a module's identity is told the form that
+// is wanted.
+func TestExplain_IdentityForms(t *testing.T) {
+	k := newSynthKernel(t)
+	for identity, want := range map[string]string{
+		"Version: \"v1.0.0\"\nModulePath: \"example.com/modules/loc@v0\"": `metadata.version: "v1.0.0" is not a valid version: want the form 1.2.3, without a leading v`,
+		"Version: \"1.0.0\"\nModulePath: \"example.com/modules/loc\"":     `metadata.modulePath: "example.com/modules/loc" is not a valid module path: want the form example.com/modules/name@v0`,
+	} {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "cue.mod", "module.cue"), "module: \"example.com/modules/loc@v0\"\nlanguage: version: \"v0.17.0\"\ndeps: \"opmodel.dev/core@v1\": v: \""+registrytest.DefaultCoreVersion+"\"\n")
+		writeFile(t, filepath.Join(dir, "identity", "identity.cue"), "package identity\nimport core \"opmodel.dev/core@v1\"\ncore.#IdentityPackage\n"+identity+"\n")
+		writeFile(t, filepath.Join(dir, "module.cue"), "package loc\n\nimport (\n\tcore \"opmodel.dev/core@v1\"\n\tid \"example.com/modules/loc/identity\"\n)\n\ncore.#Module\nmetadata: {\n\tname:       \"loc\"\n\tmodulePath: id.ModulePath\n\tversion:    id.Version\n}\n#config: {}\ndebugValues: {}\n")
+		_, err := k.AcquireModuleFromDir(context.Background(), dir)
+		require.Error(t, err)
+		assert.Equal(t, want, oerrors.Explain(err).String(), "%v", err)
 	}
 }

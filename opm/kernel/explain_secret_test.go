@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/registrytest"
 	"github.com/open-platform-model/library/opm/kernel"
 )
 
@@ -59,6 +60,11 @@ var secretValues = []string{
 	`token: "M", confirm: "nope"`, `token: "nope", confirm: "M"`, `token: "M", other: "M"`,
 	`password: value: "M", copy: "nope"`, `password: value: "nope", copy: "M"`, `token: "M", like: "x"`,
 	`[{password: "M"}]`, `"M"`, `password: value: "M", nosuch: "M"`,
+	// Text without its quotes, and other raw words where a value belongs.
+	`password: value: M`, `password: value: "M`, `password: value: [M]`, `password: {M: "x"}`, `password: value: {M: 1}`,
+	`password: value: "a-\(M)"`, `password: value: M.x`, `password: value: x.M`, `password: value: M()`,
+	`password: value: strings.ToUpper(M)`, `password: value: len(M)`, `password: value: M M`, `password: value: #M`,
+	`password: value: _M`, `bare: value: M + 1`, `password: M`, `db: {user: "x", password: {M: "x"}}`, `byname: a: {M: "x"}`,
 }
 
 // secretFiles are pairs of sources that differ in a secret.
@@ -104,7 +110,12 @@ func TestExplain_NoSecretInAnyVerb(t *testing.T) {
 		if !strings.HasPrefix(v, "[") && !strings.HasPrefix(v, `"`) {
 			v = "{" + v + "}"
 		}
-		src := mustSource(t, k, "spec.values", v)
+		// A text that does not parse is refused by the loader.
+		src, loadErr := k.LoadSourceFromBytes("spec.values", []byte(v))
+		if loadErr != nil {
+			assertNoMarker(t, "load "+raw, loadErr)
+			continue
+		}
 		assertNoMarker(t, "synthesize "+raw, synth(src))
 		assertNoMarker(t, "validate "+raw, k.ValidateConfigDetailed(config, []kernel.Source{src}))
 		assertNoMarker(t, "directory source "+raw, directory("{}", src))
@@ -121,6 +132,67 @@ func TestExplain_NoSecretInAnyVerb(t *testing.T) {
 		assertNoMarker(t, "directory "+label, directory("{}", a, b))
 		assertNoMarker(t, "directory and file "+label, directory("{"+strings.TrimPrefix(fill.Replace(pair[0]), "values: ")+"}", b))
 	}
+}
+
+// Text without quotes is refused without being repeated, in the instance's
+// values.cue, in the debugValues of a module and in a YAML or JSON file.
+func TestExplain_NoSecretTypedWithoutQuotes(t *testing.T) {
+	k, _, modPath := publishSynthModuleAt(t, "typed", "0.1.0", secretsBody)
+	ctx := context.Background()
+	for _, raw := range []string{
+		`password: value: M`, `password: value: "M`, `password: value: [M]`, `password: {M: "x"}`,
+		`password: value: "a-\(M)"`, `password: value: strings.ToUpper(M)`, `password: value: M M`,
+	} {
+		v := strings.ReplaceAll(raw, "M", marker)
+		dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.1.0", "myrel", "default", "_", nil)
+		writeFile(t, filepath.Join(dir, "values.cue"), "package instance\n\nvalues: {\n\t"+v+"\n}\n")
+		_, err := k.AcquireInstanceFromDir(ctx, dir)
+		require.Error(t, err, raw)
+		assertNoMarker(t, "values.cue "+raw, err)
+
+		_, err = k.AcquireModuleFromDir(ctx, secretModuleDir(t, v))
+		assertNoMarker(t, "debugValues "+raw, err)
+	}
+	for name, content := range map[string]string{
+		"bare.json":  `{"password": {"value": M}}`,
+		"quote.json": `{"password": {"value": "M}}`,
+		"quote.yaml": "password:\n  value: \"M\n",
+		"alias.yaml": "password:\n  value: *M\n",
+		"key.yaml":   "password:\n  M: x\n",
+	} {
+		path := filepath.Join(t.TempDir(), name)
+		require.NoError(t, os.WriteFile(path, []byte(strings.ReplaceAll(content, "M", marker)), 0o600))
+		src, err := k.LoadSourceFromFile(path)
+		if err == nil {
+			mod := acquireSynthModule(t, k, modPath, "0.1.0")
+			_, err = k.SynthesizeInstance(ctx, kernel.InstanceInput{Module: mod, Name: "x", Namespace: "n", Values: []kernel.Source{src}})
+		}
+		require.Error(t, err, name)
+		assertNoMarker(t, name, err)
+	}
+}
+
+// secretModuleDir writes a module directory with a secret and debugValues.
+func secretModuleDir(t *testing.T, debug string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "cue.mod", "module.cue"), "module: \"example.com/modules/loc@v0\"\nlanguage: version: \"v0.17.0\"\ndeps: \"opmodel.dev/core@v1\": v: \""+registrytest.DefaultCoreVersion+"\"\n")
+	writeFile(t, filepath.Join(dir, "module.cue"), `package loc
+
+import core "opmodel.dev/core@v1"
+
+core.#Module
+metadata: {
+	name:       "loc"
+	modulePath: "example.com/modules/loc@v0"
+	version:    "0.1.0"
+}
+#config: password: core.#Secret & {$secretName: "a", $dataKey: "b"}
+debugValues: {
+	`+debug+`
+}
+`)
+	return dir
 }
 
 // Values files that no parser can read quote none of their words.

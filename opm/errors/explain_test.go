@@ -120,7 +120,7 @@ func TestExplain_PlainSentences(t *testing.T) {
 		`validating module package in /p: expected kind "Module", got "ModuleInstance": wrong OPM artifact kind`: `expected a Module, but this is a ModuleInstance`,
 		`validating module package in /p: expected kind "Module", found no kind field: wrong OPM artifact kind`:  `expected a Module, but this does not say what it is (no "kind" field)`,
 		`RenderInput.RuntimeName must be non-empty`:                                                              `the program that renders passed no usable RuntimeName (a fault of the program, not of your files)`,
-		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check that its module is in cue.mod/module.cue`,
+		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check the import path, and that its module is in cue.mod/module.cue`,
 		`expected label or ':', found 'STRING' extra`:                                                            `syntax error: expected a field name or ':', found a string`,
 		`component "web": trait "t" states no optional posture (its optional field is open)`:                     `component "web": the trait "t" does not say whether it is optional: its catalog has to set "optional"`,
 		`values file "/p/a.yaml": unknown anchor 'hunter2' referenced`:                                           `values file "/p/a.yaml": unknown anchor (not shown) referenced`,
@@ -189,8 +189,8 @@ func TestExplain_ArgumentsOfCueTexts(t *testing.T) {
 // A name of a package or a file is no value.
 func TestExplain_NamesStayInBuiltTexts(t *testing.T) {
 	for text, want := range map[string]string{
-		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check that its module is in cue.mod/module.cue`,
-		`invalid JSON for file "/p/a.json": unexpected end`:                                   `invalid JSON for file "/p/a.json": unexpected end`,
+		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check the import path, and that its module is in cue.mod/module.cue`,
+		`invalid JSON for file "/p/a.json": unexpected end`:                                   `not valid JSON`,
 	} {
 		assert.Equal(t, []string{want}, lines(cueerrors.Newf(token.NoPos, "%s", text)), text)
 	}
@@ -255,4 +255,12 @@ func TestExplain_FetchSubjectFromTheChain(t *testing.T) {
 	} {
 		assert.Equal(t, []string{"the registry refused access to " + want}, lines(fmt.Errorf("%s: %w", wrap, refused)), wrap)
 	}
+}
+
+// A path is kept whole, in a message and in an argument of it.
+func TestExplain_PathsAreNeverCut(t *testing.T) {
+	long := "/srv/releases/" + strings.Repeat("team-a/", 80) + "instance.cue"
+	assert.Equal(t, []string{"cannot read " + long}, lines(errors.New("cannot read "+long)))
+	err := cueerrors.Newf(token.NoPos, "no such file %s", long)
+	assert.Equal(t, []string{"no such file " + long}, lines(err))
 }

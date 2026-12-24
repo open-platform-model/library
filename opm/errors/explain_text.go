@@ -122,7 +122,7 @@ func clean(text string) string {
 	if strings.HasPrefix(text, "syntax error: ") {
 		text = tokenNames.Replace(text)
 	}
-	return cutAt(strings.TrimSpace(text), maxMessage)
+	return cutText(strings.TrimSpace(text), maxMessage)
 }
 
 // rewrites turn a whole text into a plain sentence. The first group of a
@@ -136,7 +136,8 @@ var rewrites = []struct {
 	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`, false},
 	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`, false},
 	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`, false},
-	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`, true},
+	{regexp.MustCompile(`(?s)^.*invalid JSON for file.*$`), `not valid JSON`, false},
+	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check the import path, and that its module is in cue.mod/module.cue`, true},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`, false},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`, false},
 	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`, false},
@@ -199,6 +200,35 @@ func keepToken(q string) string {
 	default:
 		return "(not shown)"
 	}
+}
+
+// isValueText reports whether s is how CUE writes a value: a quoted text, a
+// struct, a list or a number. A bare word is a name or a path and is never cut.
+func isValueText(s string) bool {
+	return s != "" && strings.ContainsRune("\"'{[-0123456789", rune(s[0]))
+}
+
+// cutText shortens a whole message to limit, and never inside a path or the
+// name of a module: the word the limit falls in is kept when it is one.
+func cutText(s string, limit int) string {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s
+	}
+	start, end := limit, limit
+	for start > 0 && r[start-1] != ' ' {
+		start--
+	}
+	for end < len(r) && r[end] != ' ' {
+		end++
+	}
+	if !strings.ContainsAny(string(r[start:end]), "/@") {
+		return cutAt(s, limit)
+	}
+	if end == len(r) {
+		return s
+	}
+	return string(r[:end]) + "…"
 }
 
 // cut shortens a quoted value.

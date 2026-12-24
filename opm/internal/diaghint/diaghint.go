@@ -52,6 +52,13 @@ type Field struct {
 	// value the schema takes from another field is not.
 	Schema string
 
+	// Secret says that the field or something above it is a secret.
+	Secret bool
+
+	// BelowSecret says that something above the field is a secret, so a name
+	// the user writes here stands where a secret value belongs.
+	BelowSecret bool
+
 	// Fields are the names of the fields the schema declares at the field, in
 	// its order, when it takes a group of fields. Empty for a secret and for
 	// anything below one.

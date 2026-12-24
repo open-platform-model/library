@@ -60,6 +60,8 @@ func markValues(mark valuesMark, err error) error {
 		f := diaghint.Field{Quote: mayQuote(mark.schema, rel)}
 		f.Schema = schemaText(mark.schema, rel)
 		f.Fields = fieldNames(mark.schema, rel)
+		f.Secret = underSecret(mark.schema, rel)
+		f.BelowSecret = len(rel) > 0 && underSecret(mark.schema, rel[:len(rel)-1])
 		for _, source := range mark.users {
 			if lit := literalOf(lookupField(source, rel)); lit != "" {
 				f.Literals = append(f.Literals, lit)
@@ -196,6 +198,22 @@ func fieldNames(config cue.Value, path []string) []string {
 		}
 	}
 	return names
+}
+
+// underSecret reports whether the field at path, or something above it, is
+// marked as a secret, as far as the schema can be followed.
+func underSecret(config cue.Value, path []string) bool {
+	v := config
+	for i := 0; v.Exists(); i++ {
+		if isSecret(v, 0) {
+			return true
+		}
+		if i == len(path) {
+			break
+		}
+		v = childOf(v, diaghint.Unquote(path[i]))
+	}
+	return false
 }
 
 // mayQuote reports whether a value of the field at path may be shown: every

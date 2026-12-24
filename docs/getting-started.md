@@ -156,7 +156,7 @@ A finding quotes a value that the user wrote only when the kernel knows the sche
 - a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
 - an instance name or namespace.
 
-In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
+While a module or catalog is built, the constants of its own code are shown, except in `debugValues`. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
 ## Upgrading to 1.3.1
 
@@ -166,6 +166,9 @@ No Go API or classification changes. The sentences that `errors.Explain` gives f
 - A not-found without an HTTP status reads `is not in the registry, or access to it is refused`: CUE reports a refused version lookup the same way as an absent one.
 - A certificate that is not trusted and a host name that cannot be resolved have sentences of their own.
 - A failed request names the module also when only a wrap of the error held it. `the registry did not answer` ends with what stopped the request (`connection refused`, `timed out`), never with its address.
+- Text typed without quotes reads `this is not a value; put text in quotes`: the finding never repeats it. The text of the error still holds it.
+- While a module is built, a finding shows the module's own constants, and the form of a wrong version or module path.
+- A path or a module name is never cut.
 - Two values files that differ show both values for a plain field that is no secret.
 
 ## Upgrading to 1.3.0

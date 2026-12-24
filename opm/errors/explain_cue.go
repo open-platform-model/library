@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	cueerrors "cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
 
 	"github.com/open-platform-model/library/opm/internal/diaghint"
 )
@@ -26,31 +27,38 @@ type cueEntry struct {
 	field diaghint.Field
 	// origins are the files of the values sources.
 	origins []string
+	// typed is set when the entry is about something the user wrote, where
+	// any raw word of it can be a value: no name of it is repeated.
+	typed bool
+	// open is set for a module or catalog being built, whose code and schema
+	// are its author's own: their constants are shown.
+	open bool
 }
 
 // quote reports whether a value of the field may be shown.
-func (c *cueEntry) quote() bool { return c.field.Quote }
+func (c *cueEntry) quote() bool { return c.open || c.field.Quote }
 
 // own reports whether value may be shown: the field may be, and the sources
 // write that value at it.
 func (c *cueEntry) own(value string) bool {
-	return c.quote() && slices.Contains(c.field.Literals, value)
+	return c.open || c.quote() && slices.Contains(c.field.Literals, value)
 }
 
 // shows reports whether a side of a message is a word of the schema: the name
 // of a type, or a text that stands in the schema of the field.
 func (c *cueEntry) shows(side string) bool {
-	return isKind(side) || (c.field.Schema != "" && strings.Contains(c.field.Schema, side))
+	return c.open || isKind(side) || (c.field.Schema != "" && strings.Contains(c.field.Schema, side))
 }
 
 // showsBound reports whether a bound can be shown. A bound that holds a text
 // can take it from another value of the user, so the text has to stand in the
 // schema of the field, or in the schema of an instance name.
 func (c *cueEntry) showsBound(bound string) bool {
-	if !strings.Contains(bound, `"`) || bound == `!=""` {
+	if c.open || !strings.Contains(bound, `"`) || bound == `!=""` {
 		return true
 	}
-	if path := strings.Join(c.path, "."); path == "name" || path == "namespace" {
+	// The patterns of an identity are the schema's.
+	if path := strings.Join(c.path, "."); path == "name" || path == "namespace" || strings.HasPrefix(path, "metadata.") {
 		return true
 	}
 	return !strings.HasPrefix(bound, "!=") && c.shows(strings.TrimLeft(bound, "=~!<>"))
@@ -199,7 +207,8 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 	switch {
 	case len(deeper) > 0:
 		// With one failing field, what it says about its form is certain.
-		if len(paths) == 1 {
+		// Below a secret, a field that is not allowed is the user's own word.
+		if len(paths) == 1 && (!head.field.Secret || deeper[0].format != "field not allowed") {
 			if msg, ok := refusedByAll(deeper); ok {
 				all.Message = fmt.Sprintf("%s; one form fails at %s: %s",
 					noForm, strings.Join(deeper[0].path[len(head.path):], "."), msg)
@@ -226,6 +235,25 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 	x.add(all)
 }
 
+// commonSide is the one plain value that every branch of a choice conflicts
+// with, the zero Field when that leaves a doubt. It is for a module's own code,
+// where no kernel says what was written.
+func commonSide(conflicts []*cueEntry) diaghint.Field {
+	if len(conflicts) < 2 {
+		return diaghint.Field{}
+	}
+	var common []string
+	for _, side := range conflicts[0].args[:2] {
+		if isScalar(side) && !slices.ContainsFunc(conflicts, func(c *cueEntry) bool { return c.args[0] != side && c.args[1] != side }) {
+			common = append(common, side)
+		}
+	}
+	if len(common) != 1 {
+		return diaghint.Field{}
+	}
+	return diaghint.Field{Kind: scalarKind(common[0]), Literal: common[0]}
+}
+
 // refusedByAll words one field that several forms of a choice refuse, such as
 // the field that tells the forms apart: it names what the forms want.
 func refusedByAll(conflicts []*cueEntry) (string, bool) {
@@ -248,6 +276,9 @@ func choiceMessage(head *cueEntry, constraints, conflicts []*cueEntry) (FindingK
 		}
 	}
 	got := head.field
+	if head.open && got.Kind == "" {
+		got = commonSide(conflicts)
+	}
 	// CUE does not report every form. A form that takes a value of this
 	// kind, and has no error here, would be missing from the sentence.
 	takes := got.Kind == "struct" && strings.Contains(got.Schema, "{") || got.Kind == "list" && strings.Contains(got.Schema, "[")
@@ -352,6 +383,11 @@ func describe(f diaghint.Field, quote bool) string {
 func (c *cueEntry) finding() Finding {
 	f := Finding{Path: strings.Join(c.path, "."), Positions: valueFirst(c.user, c.field, c.origins), ModulePositions: c.module}
 	switch {
+	case c.typed && !safeFormat(c.format):
+		f.Message = notAValue
+	case c.format == "field not allowed" && len(c.path) > 0 && c.field.BelowSecret:
+		f.Path = strings.Join(c.path[:len(c.path)-1], ".")
+		f.Kind, f.Message = FindingUnknownField, "holds a field that is not allowed here"
 	case c.format == "field not allowed" && len(c.path) > 0:
 		name := diaghint.Unquote(c.path[len(c.path)-1])
 		f.Kind, f.Message = FindingUnknownField, fmt.Sprintf("the field %q is not allowed here", name)
@@ -474,14 +510,26 @@ func (c *cueEntry) constraintMessage() (FindingKind, string) {
 	}
 	switch {
 	case strings.HasPrefix(bound, "=~"):
-		return FindingPattern, fmt.Sprintf("%s does not match the pattern %s", subject, cut(bound[2:]))
+		return FindingPattern, patternMessage(subject, bound[2:])
 	case strings.HasPrefix(bound, "!~"):
-		return FindingPattern, fmt.Sprintf("%s must not match the pattern %s", subject, cut(bound[2:]))
+		return FindingPattern, fmt.Sprintf("%s must not match the pattern %s", subject, bound[2:])
 	case bound == `!=""`:
 		return FindingOutOfBounds, "must not be empty"
 	default:
 		return FindingOutOfBounds, fmt.Sprintf("%s is out of bounds, want %s", subject, cut(bound))
 	}
+}
+
+// patternMessage words a failed pattern. The patterns of a module's identity
+// are said as the form they want.
+func patternMessage(subject, pattern string) string {
+	switch {
+	case strings.HasPrefix(pattern, `"^\\d+\\.\\d+\\.\\d+`):
+		return subject + " is not a valid version: want the form 1.2.3, without a leading v"
+	case strings.HasSuffix(pattern, `@v[0-9]+$"`):
+		return subject + " is not a valid module path: want the form example.com/modules/name@v0"
+	}
+	return subject + " does not match the pattern " + pattern
 }
 
 // boundText is a bound as one of the accepted forms of a choice.
@@ -562,11 +610,38 @@ func valueFirst(positions []Position, f diaghint.Field, origins []string) []Posi
 	return out
 }
 
+const notAValue = "this is not a value; put text in quotes"
+
+// safeFormat reports whether a CUE message of this format repeats no word of
+// what was typed, once entryText has sorted its arguments: the formats this
+// package words itself, a parser's, and the ones that name a package or a key.
+func safeFormat(format string) bool {
+	if format == "%s" || format == "%v" || !strings.Contains(format, "%") {
+		return true
+	}
+	return slices.ContainsFunc([]string{
+		"incomplete value", "incompatible list lengths", "conflicting values", "invalid value",
+		"expected", "missing", "string literal", "illegal", "package", "import", "duplicate key",
+		"beside \"values\"", "the top level", "line %d",
+	}, func(s string) bool { return strings.Contains(format, s) })
+}
+
 func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 	format, args := ce.Msg()
 	c := &cueEntry{format: format, origins: ctx.origins}
 	c.path, c.internal = diaghint.Path(ce.Path(), ctx.sources, ctx.authored)
-	c.field = ctx.fields[diaghint.Key(c.path)]
+	field, known := ctx.fields[diaghint.Key(c.path)]
+	// Two declarations of the module's #config that differ are no value of
+	// the user: the path stays the author's.
+	root := ""
+	if p := ce.Path(); len(p) > 0 {
+		root = p[0]
+	}
+	if known && field.Kind == "" && len(field.Literals) == 0 && strings.HasPrefix(format, "conflicting values") &&
+		(root == "#config" || root == "#module") && !inSources(ce, ctx.origins) {
+		c.path = append([]string{"#config"}, c.path[1:]...)
+	}
+	c.field = field
 	for _, a := range args {
 		c.args = append(c.args, fmt.Sprint(a))
 	}
@@ -586,12 +661,26 @@ func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 			c.user = appendPositions(c.user, maxPositions, pos)
 		}
 	}
+	first := ""
+	if len(c.path) > 0 {
+		first = c.path[0]
+	}
+	c.open = ctx.authored && !ctx.output && first != "" && first != "debugValues"
+	c.typed = !ctx.output && (first == diaghint.ValuesRoot || first == "debugValues" ||
+		!ctx.authored && len(c.user) > 0)
 	c.msg = entryText(ce, c.quote() || (len(c.path) == 0 && !strings.Contains(format, "value")))
 	// A line a message names is the line its position shows.
 	if len(c.user) > 0 {
 		c.msg = lineLead.ReplaceAllString(c.msg, "")
 	}
 	return c
+}
+
+// inSources reports whether a position of ce is in a values source.
+func inSources(ce cueerrors.Error, origins []string) bool {
+	return slices.ContainsFunc(cueerrors.Positions(ce), func(p token.Pos) bool {
+		return p.IsValid() && slices.Contains(origins, p.Filename())
+	})
 }
 
 // namingFormats hold names of files, packages and fields, never a value.
@@ -621,7 +710,7 @@ func entryText(ce cueerrors.Error, quote bool) string {
 		case format == "%s" || format == "%v":
 		case !quote && !named && !isKind(s):
 			shown[i] = "(not shown)"
-		case len([]rune(s)) > maxValue:
+		case len([]rune(s)) > maxValue && isValueText(s):
 			shown[i] = cut(s)
 		}
 	}
