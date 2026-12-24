@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/open-platform-model/library/compare/v1.0.1...v1.0.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **loader:** carry embedded data files in the overlay ([#304](https://github.com/open-platform-model/library/issues/304)) ([0d81de7](https://github.com/open-platform-model/library/commit/0d81de7180b9952d436c7a44f9fc97bc85fce541))
+
 ## [1.0.1](https://github.com/open-platform-model/library/compare/v1.0.0...v1.0.1) (2026-12-23)
 
 
