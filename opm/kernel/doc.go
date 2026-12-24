@@ -308,7 +308,8 @@
 // context, unifies in stack order, then validates the merged value against the
 // schema with concreteness enforced. [Kernel.ValidateConfigDetailed] says what
 // it returns. A single value is a one-element slice. A
-// [Source] is CUE source bytes plus their origin and is bound to no context;
+// [Source] is a values payload (CUE, JSON or YAML, as
+// [Kernel.LoadSourceFromFile] says) plus its origin and is bound to no context;
 // per-source attribution flows through [token.Pos.Filename], populated from
 // [cue.Filename](Origin) when the kernel compiles the source where it is used.
 // Use [Kernel.LoadSourceFromFile] or [Kernel.LoadSourceFromBytes] to construct

@@ -404,10 +404,12 @@ func TestKernel_ExportedSurface(t *testing.T) {
 		"AcquireModuleFromDir",
 		"AcquireModuleFromRegistry",
 		"AcquirePlatformFromDir",
+		"IgnoredSourceFields",
 		"LoadSourceFromBytes",
 		"LoadSourceFromFile",
 		"Render",
 		"SchemaCache",
+		"SourceJSON",
 		"SynthesizeInstance",
 		"ValidateConfigDetailed",
 	}

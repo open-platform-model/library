@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/load"
 	"cuelang.org/go/cue/parser"
 
@@ -15,7 +17,8 @@ import (
 )
 
 // LoadSourceFromBytes wraps b as a [Source] with Origin origin after checking
-// that it parses as CUE. Nothing is evaluated: the kernel compiles the source
+// that it parses as CUE (JSON parses as CUE; YAML does not, so a YAML file is
+// read with [Kernel.LoadSourceFromFile]). Nothing is evaluated: the kernel compiles the source
 // with [cue.Filename](origin) in the context of the operation that uses it,
 // so any validation error positions carry origin via [token.Pos.Filename]. A
 // caller holding a string passes []byte(s).
@@ -33,18 +36,31 @@ func (k *Kernel) LoadSourceFromBytes(origin string, b []byte) (Source, error) {
 
 // LoadSourceFromFile reads a values file from disk and returns a [Source]
 // whose Origin is the file's absolute path and whose Data is the file's
-// bytes, after checking that they parse as CUE. Nothing is evaluated here:
-// the operation that uses the source loads it through
+// bytes. The extension selects the format: .cue is CUE; .json, .yaml and .yml
+// (in any case) are data. A file with any other extension, or none, is
+// refused unless it is empty.
+//
+// A CUE file is checked for syntax and nothing is evaluated here: the
+// operation that uses the source loads it through
 // [cuelang.org/go/cue/load.Instances] at the file's directory (so imports
 // resolve as they do for any CUE file, through the kernel's [WithRegistry]
 // mapping like every other kernel load, and never through a mutated process
-// environment), builds it in that operation's own context, and unwraps a
-// top-level `values:` field that exists without error (OPM values files
-// conventionally wrap their payload in one), so the value carried into
-// validation is the inner object.
+// environment) and builds it in that operation's own context.
 //
-// Returns an error if the file cannot be read, or one positioned at the
-// file's path if it does not parse.
+// A JSON or YAML file is data: it has no imports, references or constraints,
+// a string that looks like CUE stays a string, and an int stays apart from a
+// float. It is refused when it holds more than one YAML document, a top level
+// that is not a map, a key twice in one map, or a field beside a top-level
+// `values` field.
+//
+// In every format a top-level `values:` field that exists without error is
+// unwrapped (OPM values files conventionally wrap their payload in one), so
+// the value carried into validation is the inner object. An empty file is "no
+// values supplied". Sources unify: a JSON or YAML file that states another
+// value than an earlier source conflicts with it, and overrides nothing.
+//
+// Returns an error if the file cannot be read or is refused, naming the file
+// and, where there is one, the line.
 func (k *Kernel) LoadSourceFromFile(path string) (Source, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
@@ -60,10 +76,104 @@ func (k *Kernel) LoadSourceFromFile(path string) (Source, error) {
 	if err != nil {
 		return Source{}, fmt.Errorf("reading values file %q: %w", path, err)
 	}
-	if err := parseSource(absPath, data); err != nil {
+	if err := checkFileSource(Source{Origin: absPath, Data: data}); err != nil {
 		return Source{}, err
 	}
 	return Source{Origin: absPath, Data: data}, nil
+}
+
+// checkFileSource is the check [Kernel.LoadSourceFromFile] runs on what it
+// read, by the format of the file.
+func checkFileSource(s Source) error {
+	if len(s.Data) == 0 {
+		return nil
+	}
+	switch format := formatOf(s.Origin); format {
+	case formatCUE:
+		return parseSource(s.Origin, s.Data)
+	case formatJSON, formatYAML:
+		_, err := decodeData(cuecontext.New(), s, format)
+		return err
+	default:
+		return unsupportedFormat(s.Origin)
+	}
+}
+
+// SourceJSON returns the values payload of source as JSON, read the way every
+// kernel operation reads it: by its format, with a top-level `values` field
+// unwrapped. It is for a frontend that needs one file's values as data, such
+// as a merge of its own over recorded values. A source with no values returns
+// nil and no error. A payload that is not concrete is an error at the
+// source's positions.
+func (k *Kernel) SourceJSON(source Source) ([]byte, error) {
+	v, err := compileSource(cuecontext.New(), source, k.loadOptions())
+	if err != nil || !v.Exists() {
+		return nil, err
+	}
+	out, err := v.MarshalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("values source %q: %w", source.Origin, err)
+	}
+	return out, nil
+}
+
+// IgnoredSourceFields returns the regular top-level fields of a CUE source
+// that no operation applies: the ones beside a top-level `values` field that
+// no other declaration of the file refers to, in file order and in CUE label
+// form. Such a file is accepted, so a frontend warns with this list.
+// Definitions, hidden fields and optional fields are never listed. A source
+// without a `values` field, and a JSON or YAML file (which is refused when it
+// holds such a field), returns none.
+func (k *Kernel) IgnoredSourceFields(source Source) ([]string, error) {
+	v, err := buildSource(cuecontext.New(), source, k.loadOptions())
+	if err != nil || !v.Exists() {
+		return nil, err
+	}
+	if values := v.LookupPath(corepath.Values); !values.Exists() || values.Err() != nil {
+		return nil, nil
+	}
+	used, err := referencedFields(source)
+	if err != nil {
+		return nil, err
+	}
+	iter, err := v.Fields()
+	if err != nil {
+		return nil, err
+	}
+	var ignored []string
+	for iter.Next() {
+		sel := iter.Selector()
+		if isValuesSelector(sel) || (sel.IsString() && used[sel.Unquoted()]) {
+			continue
+		}
+		ignored = append(ignored, sel.String())
+	}
+	return ignored, nil
+}
+
+// referencedFields names the top-level fields of a CUE source that the source
+// itself refers to.
+func referencedFields(s Source) (map[string]bool, error) {
+	file, err := parser.ParseFile(s.Origin, s.Data)
+	if err != nil {
+		return nil, fmt.Errorf("parsing source %q: %w", s.Origin, err)
+	}
+	targets := map[ast.Node]bool{}
+	ast.Walk(file, func(n ast.Node) bool {
+		if ident, ok := n.(*ast.Ident); ok && ident.Node != nil {
+			targets[ident.Node] = true
+		}
+		return true
+	}, nil)
+	used := map[string]bool{}
+	for _, d := range file.Decls {
+		if field, ok := d.(*ast.Field); ok && targets[field.Value] {
+			if name, _, err := ast.LabelName(field.Label); err == nil {
+				used[name] = true
+			}
+		}
+	}
+	return used, nil
 }
 
 // parseSource checks that data parses as CUE, reporting a syntax error
@@ -75,32 +185,54 @@ func parseSource(origin string, data []byte) error {
 	return nil
 }
 
-// compileSource compiles s in ctx so that every position the value carries
-// names s.Origin. A file-backed source (an absolute Origin naming an existing
-// file) is loaded through cue/load at the file's directory with Data overlaid
-// at Origin, so its imports resolve exactly as they would for the file on
-// disk, through opts: the operation's load settings as [Kernel.loadOptions]
-// builds them (the kernel's [WithRegistry] mapping and its shared registry
-// client), the zero value to read the process environment and let cue/load
-// build its own registry. This is the same mapping and client every other
-// load of the operation uses, so a values file importing a registry module
-// resolves it the way directory acquisition would; the process environment
-// is never mutated. Any other source is compiled from Data with
-// [cue.Filename](Origin) and carries no imports, so opts are unused for it.
-// After either, a top-level `values:` field that exists without error is
-// unwrapped: OPM values files conventionally wrap their payload in one, and
-// the value carried into validation must be the inner object so it unifies
-// against the module's #config directly.
+// compileSource compiles s in ctx ([buildSource]) and unwraps a top-level
+// `values:` field that exists without error: OPM values files conventionally
+// wrap their payload in one, and the value carried into validation must be
+// the inner object so it unifies against the module's #config directly.
+func compileSource(ctx *cue.Context, s Source, opts loader.Options) (cue.Value, error) {
+	v, err := buildSource(ctx, s, opts)
+	if err != nil || !v.Exists() {
+		return v, err
+	}
+	if values := v.LookupPath(corepath.Values); values.Exists() && values.Err() == nil {
+		v = values
+	}
+	return v, nil
+}
+
+// buildSource builds the whole document of s in ctx so that every position
+// the value carries names s.Origin. A file-backed source (an absolute Origin
+// naming an existing file) is read by the format its extension selects
+// ([formatOf]): JSON and YAML as data ([decodeData]), and CUE through
+// cue/load at the file's directory with Data overlaid at Origin, so its
+// imports resolve exactly as they would for the file on disk, through opts:
+// the operation's load settings as [Kernel.loadOptions] builds them (the
+// kernel's [WithRegistry] mapping and its shared registry client), the zero
+// value to read the process environment and let cue/load build its own
+// registry. This is the same mapping and client every other load of the
+// operation uses, so a values file importing a registry module resolves it
+// the way directory acquisition would; the process environment is never
+// mutated. A file of any other extension is refused. A source that is not
+// file-backed is compiled from Data as CUE with [cue.Filename](Origin),
+// whatever its Origin is called, and carries no imports, so opts are unused
+// for it.
 //
-// An empty Data is "no values supplied" and compiles to the zero value, which
+// An empty Data is "no values supplied" and builds to the zero value, which
 // every consumer treats as absent. A compile failure is returned as the raw
 // CUE error tree, positioned at Origin.
-func compileSource(ctx *cue.Context, s Source, opts loader.Options) (cue.Value, error) {
+func buildSource(ctx *cue.Context, s Source, opts loader.Options) (cue.Value, error) {
 	if len(s.Data) == 0 {
 		return cue.Value{}, nil
 	}
 	var v cue.Value
 	if isFileBacked(s.Origin) {
+		switch format := formatOf(s.Origin); format {
+		case formatCUE:
+		case formatJSON, formatYAML:
+			return decodeData(ctx, s, format)
+		default:
+			return cue.Value{}, unsupportedFormat(s.Origin)
+		}
 		cfg := &load.Config{
 			Dir:     filepath.Dir(s.Origin),
 			Overlay: map[string]load.Source{s.Origin: load.FromBytes(s.Data)},
@@ -124,9 +256,6 @@ func compileSource(ctx *cue.Context, s Source, opts loader.Options) (cue.Value, 
 	}
 	if err := v.Err(); err != nil {
 		return cue.Value{}, err
-	}
-	if values := v.LookupPath(corepath.Values); values.Exists() && values.Err() == nil {
-		v = values
 	}
 	return v, nil
 }
