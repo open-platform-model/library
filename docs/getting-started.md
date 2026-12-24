@@ -118,11 +118,13 @@ vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{
     defaults, user, prod,
 })
 if vErr != nil {
-    // CUE-native error tree — walk via cueerrors.Errors / Positions, or
-    // print with cueerrors.Print. Values that fail the schema are marked
-    // with *errors.ConfigValidationError (opm/errors), for errors.As. The kernel ships no formatter; the
-    // frontend owns presentation.
-    cueerrors.Print(os.Stderr, vErr, nil)
+    // CUE-native error tree. Values that fail the schema are marked with
+    // *errors.ConfigValidationError (opm/errors), for errors.As. For the
+    // user, explain it: one finding for each problem. The frontend owns
+    // presentation.
+    for _, f := range oerrors.Explain(vErr).Findings {
+        fmt.Fprintln(os.Stderr, f, f.Positions)
+    }
     return vErr
 }
 ```
@@ -134,6 +136,25 @@ if vErr != nil {
 `LoadSourceFromFile` reads `.cue`, `.json`, `.yaml` and `.yml` files. A JSON or YAML file is plain data: it has no imports, references or constraints. It is limited compared with CUE, and a source in any format unifies with the others: a YAML file cannot override a value that another file or the instance package states. The godoc of `Kernel.LoadSourceFromFile` lists what is refused.
 
 A frontend that merges values itself reads each file with `Kernel.SourceJSON`. A frontend that accepts CUE files asks `Kernel.IgnoredSourceFields` for the fields beside `values` that nothing applies, and warns.
+
+## Explain an error to a user
+
+`errors.Explain` (`opm/errors`) reads any error that the kernel returns and gives an `Explanation`: a list of findings and the number of findings left out. Each finding has a kind, the field in the user's terms (`values.image.tag`, `name`, `components.web`), a message in simple words, the positions in the user's own files and values sources, and apart from them the positions inside published modules, as module path, version, file and line.
+
+```text
+values.mesage: the module has no field "mesage", did you mean "message"?
+values.cms: got string "three", want int
+values.replicas: 1000 is out of bounds, want <=200
+```
+
+The error itself does not change: its text, `errors.Is`, `errors.As` and the `cue/errors` helpers work as before. A position of a values source that is not a file (a JSON form of a Kubernetes object, for example) counts in the bytes you passed, so show it only when the user can see those bytes. A value of a field that the module marks as secret is not quoted in a finding. The text of the error can still quote it, so do not show that text beside the findings.
+
+## Upgrading to 1.3.0
+
+No Go API changes or goes away, and no input that worked before is refused. `errors.Explain` is new. What you may see differently:
+
+- Some error texts name the in-memory directory of a published module with another spelling (`/opm-registry-module/x.example~modules~app@v0@v0.1.0`). Do not parse such a path.
+- A frontend that rewrites CUE error texts itself can use `errors.Explain` instead.
 
 ## Upgrading to 1.2.0
 

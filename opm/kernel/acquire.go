@@ -419,7 +419,7 @@ func (k *Kernel) AcquireInstanceFromDir(ctx context.Context, dirPath string, val
 
 	inst, err := processInstance(spec)
 	if err != nil {
-		return nil, fmt.Errorf("Kernel.AcquireInstanceFromDir: %w", err)
+		return nil, markSecrets(configOf(spec), fmt.Errorf("Kernel.AcquireInstanceFromDir: %w", err))
 	}
 	inst.Source = src
 	return inst, nil
@@ -526,14 +526,14 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 func checkInstanceValues(spec cue.Value, compiled []cue.Value) error {
 	configSchema := spec.LookupPath(schema.Module).LookupPath(corepath.Config)
 	if err := validateCompiled(configSchema, compiled, false); err != nil {
-		return fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err)
+		return markSecrets(configSchema, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
 	}
 	built := spec.LookupPath(corepath.Values)
 	if !configSchema.Exists() || !built.Exists() {
 		return nil
 	}
 	if err := validateValues(configSchema, []cue.Value{built}, false); err != nil {
-		return fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err)
+		return markSecrets(configSchema, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
 	}
 	return nil
 }
@@ -555,7 +555,7 @@ func attributeValuesError(cueCtx *cue.Context, opts loader.Options, authoredSrc 
 		return nil
 	}
 	if vErr := valuesConflict(authored, compiled); vErr != nil {
-		return fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(authored), vErr)
+		return markSecrets(configOf(authored), fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(authored), vErr))
 	}
 	return nil
 }

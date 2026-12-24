@@ -76,7 +76,7 @@ func validateSources(schema cue.Value, sources []Source, opts loader.Options, re
 		return err
 	}
 	if err := validateCompiled(schema, values, requireConcrete); err != nil {
-		return &oerrors.ConfigValidationError{Err: err}
+		return markSecrets(schema, &oerrors.ConfigValidationError{Err: err})
 	}
 	return nil
 }
@@ -143,7 +143,7 @@ func walkDisallowed(schema, val cue.Value, pathPrefix []cue.Selector, acc cueerr
 		fieldPath := append(slices.Clone(pathPrefix), sel)
 
 		if !schema.Allows(sel) {
-			acc = cueerrors.Append(acc, &fieldNotAllowedError{pos: child.Pos(), path: fieldPath})
+			acc = cueerrors.Append(acc, &fieldNotAllowedError{pos: child.Pos(), path: fieldPath, schema: schema})
 			continue
 		}
 
@@ -161,6 +161,36 @@ func walkDisallowed(schema, val cue.Value, pathPrefix []cue.Selector, acc cueerr
 type fieldNotAllowedError struct {
 	pos  token.Pos
 	path []cue.Selector
+	// schema is the struct that does not allow the field.
+	schema cue.Value
+}
+
+// KnownFields names the fields the schema has where the refused field
+// stands, the ones of every branch of a disjunction included.
+// [oerrors.Explain] suggests the nearest one.
+func (e *fieldNotAllowedError) KnownFields() []string {
+	var names []string
+	collectFields(e.schema, 0, &names)
+	return names
+}
+
+// collectFields appends the names of the regular and optional fields of v.
+func collectFields(v cue.Value, depth int, names *[]string) {
+	if op, args := v.Expr(); op == cue.OrOp && depth < secretDepth {
+		for _, a := range args {
+			collectFields(a, depth+1, names)
+		}
+		return
+	}
+	iter, err := v.Fields(cue.Optional(true))
+	if err != nil {
+		return
+	}
+	for iter.Next() {
+		if sel := iter.Selector(); sel.IsString() && !slices.Contains(*names, sel.Unquoted()) {
+			*names = append(*names, sel.Unquoted())
+		}
+	}
 }
 
 func (e *fieldNotAllowedError) Position() token.Pos         { return e.pos }

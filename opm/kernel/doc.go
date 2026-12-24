@@ -330,8 +330,9 @@
 // the *ConfigValidationError of opm/errors (see ValidateConfigDetailed for
 // what is marked). Walk them via
 // [cuelang.org/go/cue/errors.Errors] / [cuelang.org/go/cue/errors.Positions],
-// or print via [cuelang.org/go/cue/errors.Print]. Presentation belongs to the
-// frontend — the kernel does not ship a formatter.
+// or print via [cuelang.org/go/cue/errors.Print]. For a text a user can act
+// on, [github.com/open-platform-model/library/opm/errors.Explain] turns any
+// error of the kernel into findings. Presentation belongs to the frontend.
 //
 // A caller holding a *module.Module or *module.Instance composes its
 // ConfigSchema() accessor with the primitive, e.g.

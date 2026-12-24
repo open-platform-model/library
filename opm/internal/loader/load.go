@@ -89,6 +89,10 @@ func (e *BuildError) Error() string {
 	return fmt.Sprintf("building %s package from %s: %v", e.Label, e.PkgDir, e.Err)
 }
 
+// ArtifactLabel is Label. The explanation of an error reads it to tell the
+// schema of a module being built from the values of a user.
+func (e *BuildError) ArtifactLabel() string { return e.Label }
+
 // Unwrap returns the CUE build error.
 func (e *BuildError) Unwrap() error {
 	return e.Err

@@ -237,7 +237,7 @@ func TestOverlayFromFS_RekeysUnderSyntheticRoot(t *testing.T) {
 
 func TestSyntheticRoot(t *testing.T) {
 	got := SyntheticRoot("x.example/modules/hello@v0", "v0.0.2")
-	assert.Equal(t, filepath.Join(VolumeRoot("opm-registry-module"), "x.example_modules_hello_v0_v0.0.2"), got)
+	assert.Equal(t, filepath.Join(VolumeRoot("opm-registry-module"), "x.example~modules~hello@v0@v0.0.2"), got)
 	assert.True(t, filepath.IsAbs(got))
 	assert.Equal(t, got, SyntheticRoot("x.example/modules/hello@v0", "v0.0.2"), "deterministic")
 	assert.NotEqual(t, got, SyntheticRoot("x.example/modules/hello@v0", "v0.0.3"))

@@ -35,8 +35,11 @@
 // [cuelang.org/go/cue/errors] for the canonical interface and helpers
 // (Errors, Positions, Print). [*ConfigValidationError] marks one as a
 // validation failure and wraps the CUE error tree unchanged, so those
-// helpers see through it. The library does not project CUE diagnostics into
-// Go types of its own, nor does it ship a presentation-layer formatter;
-// frontends walk the CUE error tree and render however their consumer
-// requires.
+// helpers see through it.
+//
+// [Explain] reads any error of the kernel as findings in plain data: the
+// field in the user's terms, what is wrong in simple words, and the places
+// in the user's files apart from the places inside published modules. It
+// prints nothing and lays nothing out beyond one line for a finding; a
+// frontend owns how findings look.
 package errors

@@ -195,7 +195,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 			input.Values = cue.Value{}
 			if rebuilt, _, rErr := synth.Instance(cueCtx, coreVersion, input); rErr == nil {
 				if vErr := valuesConflict(rebuilt, compiled); vErr != nil {
-					return nil, fmt.Errorf("Kernel.SynthesizeInstance: instance %q: %w", in.Name, vErr)
+					return nil, markSecrets(configOf(rebuilt), fmt.Errorf("Kernel.SynthesizeInstance: instance %q: %w", in.Name, vErr))
 				}
 			}
 		}
@@ -211,7 +211,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	// processInstance afterwards.
 	configSchema := spec.LookupPath(schema.Module).LookupPath(corepath.Config)
 	if vErr := validateCompiled(configSchema, compiled, false); vErr != nil {
-		return nil, fmt.Errorf("Kernel.SynthesizeInstance: instance %q: %w", bestEffortInstanceName(spec), vErr)
+		return nil, markSecrets(configSchema, fmt.Errorf("Kernel.SynthesizeInstance: instance %q: %w", bestEffortInstanceName(spec), vErr))
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -225,7 +225,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	// package.
 	inst, err := processInstance(spec)
 	if err != nil {
-		return nil, fmt.Errorf("Kernel.SynthesizeInstance: %w", err)
+		return nil, markSecrets(configSchema, fmt.Errorf("Kernel.SynthesizeInstance: %w", err))
 	}
 	// Stamp the staged tree synth built (the module's cloned overlay plus the
 	// synthesized instance package under its reserved subdirectory) so a
