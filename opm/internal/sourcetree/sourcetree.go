@@ -261,7 +261,9 @@ func IsSynthetic(root string) bool {
 // real directory beneath an overlay root into the load, the registry acquire
 // and instance synthesis refuse ([CheckRootAbsent]) when something does.
 func SyntheticRoot(modPath, version string) string {
-	repl := strings.NewReplacer("/", "_", ":", "_", "@", "_", "+", "_")
+	// "~" stands for "/" and no module path holds it, so opm/errors.Explain
+	// reads the module and version back off a position.
+	repl := strings.NewReplacer("/", "~", ":", "_")
 	safe := repl.Replace(modPath + "@" + modversion.Canonical(version))
 	return filepath.Join(SyntheticBase, safe)
 }

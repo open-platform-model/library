@@ -1,0 +1,319 @@
+package errors
+
+import (
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/open-platform-model/library/opm/internal/diaghint"
+)
+
+const (
+	maxPositions       = 4
+	maxModulePositions = 2
+	maxValue           = 60
+	maxMessage         = 400
+	maxRead            = 8192
+)
+
+// appendPositions appends the positions not yet listed, up to limit.
+func appendPositions(list []Position, limit int, more ...Position) []Position {
+	for _, p := range more {
+		if len(list) < limit && !slices.Contains(list, p) {
+			list = append(list, p)
+		}
+	}
+	return list
+}
+
+// userPosition reads a CUE position. ok is false for a file the kernel
+// generated, which the user cannot open.
+func userPosition(file string, line, column int) (Position, bool) {
+	// The files the kernel renders into a user's own directory.
+	if filepath.Base(file) == "opm-values.cue" || strings.Contains(filepath.ToSlash(file), "/opm-synth-instance/") {
+		return Position{}, false
+	}
+	module, rel, ok := moduleFile(file)
+	switch {
+	case !ok:
+		if strings.Contains(filepath.ToSlash(file), "/opm-render/") {
+			return Position{}, false
+		}
+		return Position{File: file, Line: line, Column: column}, true
+	case strings.HasPrefix(rel, "opm-synth-instance/"):
+		return Position{}, false
+	default:
+		return Position{Module: module, File: rel, Line: line, Column: column}, true
+	}
+}
+
+// moduleFile reads a path below a registry module's in-memory root, or below
+// the CUE module cache, as the module and the file in it.
+func moduleFile(path string) (module, file string, ok bool) {
+	if _, rest, found := strings.Cut(filepath.ToSlash(path), "/opm-registry-module/"); found {
+		return syntheticModule(rest)
+	}
+	_, rest, found := strings.Cut(filepath.ToSlash(path), "/mod/extract/")
+	if !found {
+		return "", "", false
+	}
+	at := strings.Index(rest, "@")
+	if at < 0 {
+		return "", "", false
+	}
+	version, file, _ := strings.Cut(rest[at:], "/")
+	return rest[:at] + version, file, true
+}
+
+// syntheticModule reads "<root>/<file>" below the in-memory registry module
+// directory, where the root is "path@major@version" with "~" for "/".
+func syntheticModule(rest string) (module, file string, ok bool) {
+	root, file, _ := strings.Cut(rest, "/")
+	at := strings.LastIndex(root, "@")
+	if at < 0 {
+		return "", "", false
+	}
+	name, version := strings.ReplaceAll(root[:at], "~", "/"), root[at+1:]
+	if major := strings.LastIndex(name, "@"); major >= 0 {
+		name = name[:major]
+	}
+	return name + "@" + version, file, true
+}
+
+var (
+	// internalLead matches the wraps that name the kernel's own steps.
+	internalLead = regexp.MustCompile(`(Kernel\.\w+|instance synthesis|staging render module|building render module|loading the render module|executing transforms|compiling values sources|unifying values sources|building \w+ package from [^:]+|loading \w+ package from [^:]+ \([^)]*\)): `)
+	// stagedPath matches a path below a root that exists in memory or in the
+	// cache only.
+	stagedPath = regexp.MustCompile(`[^\s"'(]*(opm-registry-module|opm-render|/mod/extract)/[^\s"'():,]*`)
+	lineLead   = regexp.MustCompile(`^line \d+: `)
+)
+
+// clean removes internal names and staging paths from a text, words the texts
+// that only a builder of the kernel would understand, and cuts it.
+func clean(text string) string {
+	// Only the start of a text is shown, so a long one is cut before the work.
+	if len(text) > maxRead {
+		text = strings.ToValidUTF8(text[:maxRead], "")
+	}
+	text = internalLead.ReplaceAllString(text, "")
+	// A decoder's text about a values file can quote a word of it.
+	if strings.HasPrefix(text, "values file ") {
+		text = decoderQuoted.ReplaceAllStringFunc(text, keepToken)
+	}
+	text = stagedPath.ReplaceAllStringFunc(text, func(p string) string {
+		if pos, ok := userPosition(p, 0, 0); ok && pos.Module != "" {
+			return strings.TrimSpace(pos.Module + " " + pos.File)
+		}
+		return "a generated file"
+	})
+	text = cueWords.Replace(text)
+	for _, r := range rewrites {
+		if m := r.match.FindStringSubmatchIndex(text); m != nil {
+			text = string(r.match.ExpandString(nil, r.to, text, m))
+		}
+	}
+	if strings.HasPrefix(text, "syntax error: ") {
+		text = tokenNames.Replace(text)
+	}
+	return cutAt(strings.TrimSpace(text), maxMessage)
+}
+
+// rewrites turn a whole text into a plain sentence. The first group of a
+// match that a sentence names is taken over.
+var rewrites = []struct {
+	match *regexp.Regexp
+	to    string
+}{
+	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`},
+	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`},
+	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`},
+	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`},
+	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`},
+	{regexp.MustCompile(`(?s)^.*?(expected [^,]*?(?:'[^']*'[^,]*?)*), found ('[^']*').*$`), `syntax error: $1, found $2`},
+}
+
+// cueWords says in words what CUE calls a struct.
+var cueWords = strings.NewReplacer(
+	"in struct literal", "between { and }",
+	"a struct", group,
+	"type struct", "type group of fields",
+)
+
+// tokenNames says in words what a parser calls its tokens.
+var tokenNames = strings.NewReplacer(
+	"'EOF'", "the end of the file", "'STRING'", "a string", "'IDENT'", "a name",
+	"'INT'", "a number", "'FLOAT'", "a number",
+	"expected label", "expected a field name", "expected operand", "expected a value",
+)
+
+var (
+	// quoted matches a quoted word of a decoder's or parser's text.
+	quoted = regexp.MustCompile("'[^']*'|`[^`]*`|\"[^\"]*\"")
+	// decoderQuoted matches a word a YAML or JSON decoder quotes.
+	decoderQuoted = regexp.MustCompile("'[^']*'|`[^`]*`")
+	// moduleVersion matches a module with its version.
+	moduleVersion = regexp.MustCompile(`[a-z0-9._-]+\.[a-z0-9._~/-]+@v\d+\.\d+\.\d+[\w.+-]*`)
+)
+
+// keepToken keeps a quoted name of a token or a punctuation mark, which can
+// hold no value of the user, and hides every other quoted word.
+func keepToken(q string) string {
+	switch inner := q[1 : len(q)-1]; {
+	case inner == "EOF" || inner == "STRING" || inner == "IDENT" || inner == "INT" || inner == "FLOAT":
+		return q
+	case len([]rune(inner)) <= 1:
+		return q
+	case len(inner) <= 2 && !strings.ContainsFunc(inner, unicode.IsLetter) && !strings.ContainsFunc(inner, unicode.IsDigit):
+		return q
+	default:
+		return "(not shown)"
+	}
+}
+
+// cut shortens a quoted value.
+func cut(s string) string { return cutAt(s, maxValue) }
+
+func cutAt(s string, limit int) string {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s
+	}
+	end := "…"
+	if r[0] == '"' {
+		end = `…"`
+	}
+	return string(r[:limit]) + end
+}
+
+// isKind reports whether s is the name of a CUE type.
+func isKind(s string) bool {
+	switch s {
+	case "_", "string", "int", "float", "number", "bool", "bytes", "null", "struct", "list":
+		return true
+	}
+	return false
+}
+
+// isScalar reports whether s is how CUE writes one concrete value.
+func isScalar(s string) bool { return scalarKind(s) != "" }
+
+func scalarKind(s string) string {
+	switch {
+	case s == "true" || s == "false":
+		return "bool"
+	case s == "null":
+		return "null"
+	case len(s) > 1 && s[0] == '"' && s[len(s)-1] == '"' && !strings.Contains(s, `" | `):
+		return "string"
+	}
+	if _, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return "int"
+	}
+	if _, err := strconv.ParseFloat(s, 64); err == nil {
+		return "float"
+	}
+	return ""
+}
+
+// isCompound reports whether s is how CUE writes a struct or a list.
+func isCompound(s string) bool {
+	return strings.HasPrefix(s, "{") || strings.HasPrefix(s, "[")
+}
+
+// group is what a message calls a CUE struct.
+const group = "a group of fields"
+
+// maxNamed bounds the fields a message names.
+const maxNamed = 4
+
+// named adds the fields of the schema to a message that wants a group of them.
+func named(msg string, f diaghint.Field) string {
+	if !strings.HasSuffix(msg, "want "+group) || len(f.Fields) == 0 {
+		return msg
+	}
+	if len(f.Fields) > maxNamed {
+		return msg + ": " + strings.Join(f.Fields[:maxNamed], ", ") + " and more"
+	}
+	return msg + ": " + strings.Join(f.Fields, ", ")
+}
+
+// withArticle is "a string", "an int", "null", "a group of fields".
+func withArticle(kind string) string {
+	switch kind {
+	case "struct":
+		return group
+	case "null":
+		return kind
+	case "int":
+		return "an " + kind
+	default:
+		return "a " + kind
+	}
+}
+
+// orList joins the accepted forms of a choice.
+func orList(items []string) string {
+	if len(items) < 2 {
+		return list(items, "")
+	}
+	head := list(items[:len(items)-1], ", ")
+	return head + " or " + cut(items[len(items)-1])
+}
+
+func list(items []string, last string) string {
+	short := make([]string, 0, len(items))
+	for _, s := range items {
+		short = append(short, cut(s))
+	}
+	const most = 8
+	if len(short) > most {
+		return strings.Join(short[:most], ", ") + ", and " + strconv.Itoa(len(short)-most) + " more"
+	}
+	return strings.Join(short, last)
+}
+
+// nearest returns the name of known that name is most likely a mistype of,
+// or "".
+func nearest(name string, known []string) string {
+	best, bestAt := "", 3
+	for _, k := range known {
+		d := distance(strings.ToLower(name), strings.ToLower(k))
+		if d < bestAt && d*2 < max(len(name), len(k)) {
+			best, bestAt = k, d
+		}
+	}
+	return best
+}
+
+// distance is the number of letters to add, remove, change or swap with the
+// next one to turn a into b.
+func distance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	d := make([][]int, len(x)+1)
+	for i := range d {
+		d[i] = make([]int, len(y)+1)
+		d[i][0] = i
+	}
+	for j := range d[0] {
+		d[0][j] = j
+	}
+	for i := 1; i <= len(x); i++ {
+		for j := 1; j <= len(y); j++ {
+			change := 1
+			if x[i-1] == y[j-1] {
+				change = 0
+			}
+			d[i][j] = min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+change)
+			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
+				d[i][j] = min(d[i][j], d[i-2][j-2]+1)
+			}
+		}
+	}
+	return d[len(x)][len(y)]
+}

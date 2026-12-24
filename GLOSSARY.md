@@ -32,6 +32,10 @@ _Avoid_: Utils, convenience layer
 A public Kernel method that does one operation: acquire, synthesize, validate or render. It shares nothing with other verbs.
 _Avoid_: Command, endpoint, API call
 
+**Finding**:
+One problem that `errors.Explain` reads off an error of the Kernel: the field in the user's terms, a message in simple words and the places in files, as plain data.
+_Avoid_: Diagnostic (the rows of a render), issue, violation
+
 ### Artifacts
 
 **Artifact**:

@@ -118,11 +118,13 @@ vErr := k.ValidateConfigDetailed(mod.ConfigSchema(), []kernel.Source{
     defaults, user, prod,
 })
 if vErr != nil {
-    // CUE-native error tree — walk via cueerrors.Errors / Positions, or
-    // print with cueerrors.Print. Values that fail the schema are marked
-    // with *errors.ConfigValidationError (opm/errors), for errors.As. The kernel ships no formatter; the
-    // frontend owns presentation.
-    cueerrors.Print(os.Stderr, vErr, nil)
+    // CUE-native error tree. Values that fail the schema are marked with
+    // *errors.ConfigValidationError (opm/errors), for errors.As. For the
+    // user, explain it: one finding for each problem. The frontend owns
+    // presentation.
+    for _, f := range oerrors.Explain(vErr).Findings {
+        fmt.Fprintln(os.Stderr, f, f.Positions)
+    }
     return vErr
 }
 ```
@@ -134,6 +136,37 @@ if vErr != nil {
 `LoadSourceFromFile` reads `.cue`, `.json`, `.yaml` and `.yml` files. A JSON or YAML file is plain data: it has no imports, references or constraints. It is limited compared with CUE, and a source in any format unifies with the others: a YAML file cannot override a value that another file or the instance package states. The godoc of `Kernel.LoadSourceFromFile` lists what is refused.
 
 A frontend that merges values itself reads each file with `Kernel.SourceJSON`. A frontend that accepts CUE files asks `Kernel.IgnoredSourceFields` for the fields beside `values` that nothing applies, and warns.
+
+## Explain an error to a user
+
+`errors.Explain` (`opm/errors`) reads any error that the kernel returns and gives an `Explanation`: a list of findings and the number of findings left out. Each finding has a kind, the field in the user's terms (`values.image.tag`, `name`, `components.web`), a message in simple words, the positions in the user's own files and values sources, and apart from them the positions inside published modules, as module path, version, file and line.
+
+```text
+values.mesage: the module has no field "mesage", did you mean "message"?
+values.cms: got string "three", want int
+values.replicas: 1000 is out of bounds, want <=200
+```
+
+The error itself does not change: its text, `errors.Is`, `errors.As` and the `cue/errors` helpers work as before. A position of a values source that is not a file (a JSON form of a Kubernetes object, for example) counts in the bytes you passed, so show it only when the user can see those bytes. The text of the error can quote any value, secret ones included, so do not show it beside the findings.
+
+### When a finding shows a value
+
+A finding quotes a value that the user wrote only when the kernel knows the schema of that field and knows that neither the field nor anything above or below it is a secret. That holds for:
+
+- a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
+- an instance name or namespace.
+
+In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
+
+## Upgrading to 1.3.0
+
+No Go API changes or goes away. `errors.Explain` is new. What you may see differently:
+
+- Some error texts name the in-memory directory of a published module with another spelling (`/opm-registry-module/x.example~modules~app@v0@v0.1.0`). Do not parse such a path.
+- `ValidateConfigDetailed` now refuses a field that the schema does not have below an optional field (`opt: {y: 5}` where `#config` declares `opt?: {x?: int}`). `SynthesizeInstance` and `AcquireInstanceFromDir` refused such values already, so no instance that was accepted is refused now.
+- When an instance package does not build because a value is wrong, `AcquireInstanceFromDir` returns the error of the values check (`instance "web": #module.#config.replicas: ...`) instead of the build error.
+- An object given where the schema takes a plain value is reported as a wrong type only, without "field not allowed" for each of its fields.
+- A frontend that rewrites CUE error texts itself can use `errors.Explain` instead.
 
 ## Upgrading to 1.2.0
 

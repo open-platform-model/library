@@ -80,6 +80,9 @@ type BuildError struct {
 	// Instance is the loaded package instance whose build failed.
 	Instance *build.Instance
 
+	// Value is the built value, which holds the error.
+	Value cue.Value
+
 	// Err is the CUE build error.
 	Err error
 }
@@ -88,6 +91,10 @@ type BuildError struct {
 func (e *BuildError) Error() string {
 	return fmt.Sprintf("building %s package from %s: %v", e.Label, e.PkgDir, e.Err)
 }
+
+// ArtifactLabel is Label. The explanation of an error reads it to tell the
+// schema of a module being built from the values of a user.
+func (e *BuildError) ArtifactLabel() string { return e.Label }
 
 // Unwrap returns the CUE build error.
 func (e *BuildError) Unwrap() error {
@@ -169,7 +176,7 @@ func LoadDir(cueCtx *cue.Context, src *opmmodule.Source, opts Options, spec Arti
 
 	val := cueCtx.BuildInstance(instances[0])
 	if err := val.Err(); err != nil {
-		return cue.Value{}, &BuildError{Label: spec.Label, PkgDir: pkgDir, Instance: instances[0], Err: err}
+		return cue.Value{}, &BuildError{Label: spec.Label, PkgDir: pkgDir, Instance: instances[0], Value: val, Err: err}
 	}
 
 	if err := gate(val, spec); err != nil {

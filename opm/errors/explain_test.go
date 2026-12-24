@@ -1,0 +1,220 @@
+package errors_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
+	cueerrors "cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	oerrors "github.com/open-platform-model/library/opm/errors"
+)
+
+func lines(err error) []string {
+	var out []string
+	for _, f := range oerrors.Explain(err).Findings {
+		out = append(out, f.String())
+	}
+	return out
+}
+
+func TestExplain_NilAndPlainErrors(t *testing.T) {
+	assert.Empty(t, oerrors.Explain(nil).Findings)
+	assert.Equal(t,
+		[]string{"Name is required"},
+		lines(fmt.Errorf("Kernel.SynthesizeInstance: %w", oerrors.ErrMissingName)))
+}
+
+// A render refusal reads as one finding for each demand and component, and a
+// component that is unresolved is not listed a second time as unhandled.
+func TestExplain_RenderRefusal(t *testing.T) {
+	err := fmt.Errorf("render: %w", errors.Join(
+		&oerrors.UnresolvedDemandsError{Demands: []oerrors.UnresolvedDemand{
+			{Component: "web", Kind: "resource", FQN: "opmodel.dev/x/container@v1"},
+			{Component: "db", Kind: "trait", FQN: "opmodel.dev/x/backup@v1", DefinedBy: "opmodel.dev/catalogs/opm@v4", Unprovided: true},
+		}},
+		&oerrors.UnmatchedComponentsError{Components: []oerrors.UnmatchedComponent{
+			{Component: "web"},
+			{Component: "job"},
+			{Component: "api", Candidates: []oerrors.CandidateVerdict{{Transformer: "t/deploy@v1", MissingLabels: []string{"kind"}}}},
+		}},
+		&oerrors.SkewError{Path: "opmodel.dev/core@v1", ModuleVersion: "v1.3.0", PlatformVersion: "v1.2.0"},
+	))
+	assert.Equal(t, []string{
+		`components.web: needs the resource "opmodel.dev/x/container@v1", which no enabled catalog of the platform defines`,
+		`components.db: needs the trait "opmodel.dev/x/backup@v1" of the catalog "opmodel.dev/catalogs/opm@v4", and nothing on this platform provides it`,
+		`components.job: nothing on this platform can render it`,
+		`components.api: nothing on this platform can render it; "t/deploy@v1" would render it with the labels kind`,
+		`the module needs "opmodel.dev/core@v1" v1.3.0 and the platform has v1.2.0`,
+	}, lines(err))
+}
+
+func TestExplain_FetchFailures(t *testing.T) {
+	for kind, want := range map[oerrors.FetchKind]string{
+		oerrors.FetchNotFound:     "x.example/m@v1.0.0 is not in the registry",
+		oerrors.FetchUnauthorized: "the registry refused access to x.example/m@v1.0.0",
+		oerrors.FetchUnreachable:  "the registry did not answer for x.example/m@v1.0.0",
+	} {
+		err := fmt.Errorf("fetching module: %w", &oerrors.FetchError{Kind: kind, Coordinate: "x.example/m@v1.0.0", Err: errors.New("401")})
+		assert.Equal(t, []string{want}, lines(err))
+	}
+}
+
+// A text with a staging directory names the module instead.
+func TestExplain_NoStagingPath(t *testing.T) {
+	err := errors.New("instance synthesis: reading /opm-registry-module/x.example~m@v1@v1.0.0/a.cue: " +
+		"open /tmp/c/mod/extract/opmodel.dev/core@v1.2.0/types.cue: denied")
+	assert.Equal(t, []string{"reading x.example/m@v1.0.0 a.cue: open opmodel.dev/core@v1.2.0 types.cue: denied"}, lines(err))
+}
+
+// The output of a transformer is explained at its deepest field, under the
+// component.
+func TestExplain_TransformError(t *testing.T) {
+	built := cuecontext.New().CompileString(`rendered: "web :: t": output: {metadata: namespace: "a" & "b"}`)
+	cause := built.LookupPath(cue.MakePath(cue.Str("rendered"), cue.Str("web :: t"), cue.Str("output"))).Validate()
+	require.Error(t, cause)
+	err := fmt.Errorf("executing transforms: %w", errors.Join(&oerrors.TransformError{Component: "web", Transformer: "t", Cause: cause}))
+	assert.Equal(t, []string{`components.web: "t" cannot render it: output.metadata.namespace: two different values of type string`}, lines(err))
+}
+
+type emptyMulti struct{}
+
+func (*emptyMulti) Error() string   { return "" }
+func (*emptyMulti) Unwrap() []error { return nil }
+
+// Every error gives a finding that says something, whatever it is made of.
+func TestExplain_NeverEmpty(t *testing.T) {
+	var nilFetch *oerrors.FetchError
+	var nilTransform *oerrors.TransformError
+	for name, err := range map[string]error{
+		"typed nil fetch":     nilFetch,
+		"typed nil transform": nilTransform,
+		"no cause":            &oerrors.ConfigValidationError{},
+		"empty text":          errors.New(""),
+		"empty join":          &emptyMulti{},
+		"wrapped empty join":  fmt.Errorf("doing: %w", &emptyMulti{}),
+		"transform no cause":  &oerrors.TransformError{Component: "web", Transformer: "t"},
+		"no demands":          &oerrors.UnresolvedDemandsError{},
+		"fetch no cause":      &oerrors.FetchError{Coordinate: "a/b@v1"},
+		"context":             fmt.Errorf("Kernel.Render: %w", context.Canceled),
+	} {
+		got := oerrors.Explain(err).Findings
+		require.NotEmpty(t, got, name)
+		for _, f := range got {
+			assert.NotEmpty(t, f.Message, name)
+		}
+	}
+}
+
+// Texts that only a builder of the kernel would understand are worded anew.
+func TestExplain_PlainSentences(t *testing.T) {
+	for text, want := range map[string]string{
+		`validating module package in /p: expected kind "Module", got "ModuleInstance": wrong OPM artifact kind`: `expected a Module, but this is a ModuleInstance`,
+		`validating module package in /p: expected kind "Module", found no kind field: wrong OPM artifact kind`:  `expected a Module, but this does not say what it is (no "kind" field)`,
+		`RenderInput.RuntimeName must be non-empty`:                                                              `the program that renders passed no usable RuntimeName (a fault of the program, not of your files)`,
+		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check that its module is in cue.mod/module.cue`,
+		`expected label or ':', found 'STRING' extra`:                                                            `syntax error: expected a field name or ':', found a string`,
+		`component "web": trait "t" states no optional posture (its optional field is open)`:                     `component "web": the trait "t" does not say whether it is optional: its catalog has to set "optional"`,
+		`values file "/p/a.yaml": unknown anchor 'hunter2' referenced`:                                           `values file "/p/a.yaml": unknown anchor (not shown) referenced`,
+	} {
+		assert.Equal(t, []string{want}, lines(errors.New(text)), text)
+	}
+	assert.Equal(t,
+		[]string{`the platform is built on an opmodel.dev/core that is too old: use v1.2.0 or later in the cue.mod/module.cue of the platform`},
+		lines(&oerrors.PlatformCoreTooOldError{Field: "providedBy", Since: "1.2.0"}))
+	assert.Equal(t,
+		[]string{`the registry failed to serve a/b@v1.0.0 (status 503): try again later`},
+		lines(&oerrors.FetchError{Kind: oerrors.FetchUnreachable, Status: 503, Coordinate: "a/b@v1.0.0"}))
+	assert.Less(t, len([]rune(lines(errors.New(strings.Repeat("x", 100000)))[0])), 420)
+}
+
+// A refused demand names the transformer that refused it, or the catalog.
+func TestExplain_DemandMessages(t *testing.T) {
+	err := &oerrors.UnresolvedDemandsError{Demands: []oerrors.UnresolvedDemand{
+		{Component: "a", Kind: "resource", FQN: "f", Disqualified: []oerrors.UnifyRefusal{{Transformer: "t", Conflicts: []string{"p"}}}},
+		{Component: "b", Kind: "resource", FQN: "f", DefinedBy: "c"},
+	}}
+	assert.Equal(t, []string{
+		`components.a: needs the resource "f", and "t" does not accept it: they differ at p`,
+		`components.b: needs the resource "f" of the catalog "c", and nothing on this platform renders it`,
+	}, lines(err))
+}
+
+// The same problem stated twice is one finding, and a path into the kernel's
+// own workings is replaced by the words around it.
+func TestExplain_RepeatsAndInternalPaths(t *testing.T) {
+	bad := func(src string) error { return cuecontext.New().CompileString(src).Validate() }
+	one := bad(`a: 1 & 2`)
+	assert.Len(t, lines(errors.Join(one, one)), 1)
+	assert.Equal(t, []string{"the render failed"}, lines(fmt.Errorf("the render failed: %w", bad(`match: web: 1 & 2`))))
+	assert.Equal(t, []string{`components.web: two different values of type int`}, lines(bad(`#components: web: _x: 1 & 2`)))
+}
+
+// The output of a transformer is a choice of shapes that the user did not
+// make, so only its deepest field is named.
+func TestExplain_TransformOutputChoice(t *testing.T) {
+	built := cuecontext.New().CompileString("#O: {n: \"a\", ...} | [..._]\noutput: #O & {n: \"b\"}")
+	err := &oerrors.TransformError{Component: "web", Transformer: "t", Cause: built.LookupPath(cue.ParsePath("output")).Validate()}
+	got := lines(err)
+	require.Len(t, got, 1)
+	assert.Contains(t, got[0], "output.n: two different values")
+}
+
+// A file the kernel renders into a directory is none the user can open.
+func TestExplain_GeneratedFilesAreNoPositions(t *testing.T) {
+	for _, file := range []string{"/u/mod/opm-synth-instance/values.cue", "/u/inst/opm-values.cue", "/opm-render/instance/a.cue"} {
+		err := cuecontext.New().CompileString("a: 1 & 2", cue.Filename(file)).Validate()
+		got := oerrors.Explain(err).Findings
+		require.Len(t, got, 1, file)
+		assert.Empty(t, got[0].Positions, file)
+		assert.Empty(t, got[0].ModulePositions, file)
+	}
+}
+
+// An argument of a CUE text that can be a value is left out, and a verb that
+// expected a number still reads well.
+func TestExplain_ArgumentsOfCueTexts(t *testing.T) {
+	err := cueerrors.Newf(token.NoPos, "cannot use value %s as %s after %d tries", `"hunter2"`, "int", 90210)
+	assert.Equal(t, []string{"cannot use value (not shown) as int after (not shown) tries"}, lines(err))
+}
+
+// A name of a package or a file is no value.
+func TestExplain_NamesStayInBuiltTexts(t *testing.T) {
+	for text, want := range map[string]string{
+		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check that its module is in cue.mod/module.cue`,
+		`invalid JSON for file "/p/a.json": unexpected end`:                                   `invalid JSON for file "/p/a.json": unexpected end`,
+	} {
+		assert.Equal(t, []string{want}, lines(cueerrors.Newf(token.NoPos, "%s", text)), text)
+	}
+}
+
+// Without the kernel's word on what the user wrote, no side is the user's.
+func TestExplain_NoSideIsGuessed(t *testing.T) {
+	err := cuecontext.New().CompileString(`a: 5 & "x"`).Validate()
+	got := oerrors.Explain(err).Findings
+	require.Len(t, got, 1)
+	assert.Equal(t, oerrors.FindingConflict, got[0].Kind)
+	assert.NotContains(t, got[0].Message, "got ")
+	assert.NotContains(t, got[0].Message, "want ")
+}
+
+func TestExplain_PlatformContracts(t *testing.T) {
+	err := errors.Join(
+		&oerrors.OverSubscribedContractsError{Contracts: []oerrors.OverSubscribedContract{{Key: "k", Catalogs: []string{"a", "b"}}}},
+		&oerrors.ContractCollisionsError{Contracts: []oerrors.ContractCollision{{Key: "d", Catalogs: []string{"a", "b"}}}},
+		&oerrors.UnresolvedDemandsError{Demands: []oerrors.UnresolvedDemand{{Component: "w", Kind: "trait", FQN: "f", DefinedBy: "c", Unprovided: true}}},
+	)
+	assert.Equal(t, []string{
+		`"k" has more than one provider on the platform (a, b): enable only one`,
+		`"d" is defined by more than one enabled catalog (a, b): enable only one`,
+		`components.w: needs the trait "f" of the catalog "c", and nothing on this platform provides it`,
+	}, lines(err))
+}
