@@ -59,7 +59,7 @@ func TestExplain_RenderRefusal(t *testing.T) {
 
 func TestExplain_FetchFailures(t *testing.T) {
 	for kind, want := range map[oerrors.FetchKind]string{
-		oerrors.FetchNotFound:     "x.example/m@v1.0.0 is not in the registry",
+		oerrors.FetchNotFound:     "x.example/m@v1.0.0 is not in the registry, or access to it is refused",
 		oerrors.FetchUnauthorized: "the registry refused access to x.example/m@v1.0.0",
 		oerrors.FetchUnreachable:  "the registry did not answer for x.example/m@v1.0.0",
 	} {
@@ -217,4 +217,12 @@ func TestExplain_PlatformContracts(t *testing.T) {
 		`"d" is defined by more than one enabled catalog (a, b): enable only one`,
 		`components.w: needs the trait "f" of the catalog "c", and nothing on this platform provides it`,
 	}, lines(err))
+}
+
+// A host name that does not resolve is said to be that, and nothing of the
+// request, which can hold a credential, is quoted.
+func TestExplain_UnknownHost(t *testing.T) {
+	err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "a/b@v1.0.0", Err: errors.New(
+		`cannot do HTTP request: Get "https://user:hunter2@nohost.invalid/v2/": dial tcp: lookup nohost.invalid on 127.0.0.53:53: no such host`)}
+	assert.Equal(t, []string{"the host name of the registry cannot be resolved, so a/b@v1.0.0 could not be fetched (no such host)"}, lines(err))
 }

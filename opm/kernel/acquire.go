@@ -481,7 +481,16 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 	opts := k.loadOptions()
 	compiled, merged, err := mergeSources(cueCtx, sources, opts)
 	if err != nil {
-		return cue.Value{}, nil, nil, markValues(valuesMark{sources: sources}, fmt.Errorf("%s: %w", verb, err))
+		// Two sources that differ are refused before the layered build.
+		// Build the package as authored for the module's #config, so that
+		// the refusal can say what the field takes.
+		mark := valuesMark{sources: sources}
+		if values, cErr := compileSources(cueCtx, sources, opts); cErr == nil {
+			if spec, bErr := loader.LoadDir(cueCtx, authored, opts, loader.InstanceSpec); bErr == nil {
+				mark.schema, mark.users = configOf(spec), values
+			}
+		}
+		return cue.Value{}, nil, nil, markValues(mark, fmt.Errorf("%s: %w", verb, err))
 	}
 	if err := ctx.Err(); err != nil {
 		return cue.Value{}, nil, nil, err

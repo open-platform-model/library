@@ -156,7 +156,16 @@ A finding quotes a value that the user wrote only when the kernel knows the sche
 - a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
 - an instance name or namespace.
 
-In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
+In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
+
+## Upgrading to 1.3.1
+
+No Go API or classification changes. The sentences that `errors.Explain` gives for a failed registry request changed:
+
+- A fetch that fails during a load no longer says that a package cannot be found. It says what the registry did: it limits requests, failed, sent a damaged answer, did not answer or refused access.
+- A not-found without an HTTP status reads `is not in the registry, or access to it is refused`: CUE reports a refused version lookup the same way as an absent one.
+- A certificate that is not trusted and a host name that cannot be resolved have sentences of their own.
+- Two values files that differ show both values for a plain field that is no secret.
 
 ## Upgrading to 1.3.0
 

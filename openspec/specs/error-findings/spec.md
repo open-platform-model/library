@@ -45,10 +45,17 @@ The findings that `errors.Explain` reads off an error of the kernel, so that eve
 - **WHEN** a render is refused for unresolved demands, unmatched components, version skew or a failed transformer
 - **THEN** there is one finding for each row, under `components.<name>` where a component is concerned
 
+#### Scenario: Two values files that differ
+
+- **WHEN** two sources give different values for a plain field of `#config` that is no secret
+- **THEN** the finding shows both values, for validation, synthesis and instance acquire
+
 #### Scenario: A failed registry request
 
-- **WHEN** a fetch fails
-- **THEN** one finding says that the module is not there, that access is refused or that the registry did not answer
+- **WHEN** a fetch fails, by itself, for a dependency or for an import of a values file
+- **THEN** one finding names the module and version and says that the registry limits requests, failed, sent a damaged answer, did not answer or refused access, that its certificate is not trusted or its host name cannot be resolved, or that the module is not in the registry
+- **AND** no failure reads as a package that cannot be found
+- **AND** a not-found that carries no status reads `is not in the registry, or access to it is refused`, because a refused lookup reads the same
 
 ### Requirement: Findings are bounded
 

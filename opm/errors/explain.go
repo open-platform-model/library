@@ -3,6 +3,7 @@ package errors
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	cueerrors "cuelang.org/go/cue/errors"
@@ -141,7 +142,8 @@ func (e Explanation) String() string {
 // SynthesizeInstance or AcquireInstanceFromDir, and for an instance name or
 // namespace. In every other case, a render and a module or catalog build among
 // them, and for every group of fields or list, a finding names the type and not the
-// value. Constants and bounds of a schema are shown, and so are field names.
+// value. Constants and bounds of a schema are shown. The names of fields and keys are
+// always shown, also one that a module builds from a secret value.
 func Explain(err error) (out Explanation) {
 	if err == nil {
 		return Explanation{}
@@ -241,10 +243,18 @@ func (x *explainer) walk(err error, ctx explainContext) {
 		break
 	}
 	// Nothing on the chain is readable as data: the outermost text says the
-	// most.
-	if err != nil {
-		x.add(Finding{Message: clean(err.Error())})
+	// most. A damaged answer to a direct fetch is one that no classification
+	// covers.
+	if err == nil {
+		return
 	}
+	if text := err.Error(); directFetch.MatchString(text) && damagedAnswer.MatchString(text) {
+		if what := moduleVersion.FindString(text); what != "" {
+			x.add(Finding{Kind: FindingRegistry, Message: damagedMessage(what)})
+			return
+		}
+	}
+	x.add(Finding{Message: clean(err.Error())})
 }
 
 // dropRepeatedUnmatched leaves out "nothing can render it" for a component
@@ -362,22 +372,53 @@ func (x *explainer) fetch(e *FetchError) {
 	if what == "" {
 		what = "a module that the build depends on"
 	}
-	switch {
-	case e.Kind == FetchNotFound:
-		f.Message = what + " is not in the registry"
-	case e.Kind == FetchUnauthorized:
-		f.Message = "the registry refused access to " + what
-	case e.Status >= 500:
-		f.Message = fmt.Sprintf("the registry failed to serve %s (status %d): try again later", what, e.Status)
-	case e.Kind == FetchUnreachable:
-		f.Message = "the registry did not answer for " + what
-	default:
-		f.Message = "getting " + what + " from the registry failed"
-		if e.Err != nil {
-			f.Message += ": " + clean(e.Err.Error())
-		}
-	}
+	f.Message = fetchMessage(e, what)
 	x.add(f)
+}
+
+// fetchMessage says what a failed registry request means, by its
+// classification. Only an absent module is said to be absent, and a cause is
+// never worded as a missing package.
+func fetchMessage(e *FetchError, what string) string {
+	cause := ""
+	if e.Err != nil {
+		cause = e.Err.Error()
+	}
+	switch {
+	case e.Status == http.StatusTooManyRequests || rateLimited.MatchString(cause):
+		return "the registry limits the number of requests, so " + what + " could not be fetched: try again later"
+	case e.Kind == FetchNotFound && e.Status == http.StatusNotFound:
+		return what + " is not in the registry"
+	// CUE reports a refused tag lookup as not found and drops the status, so
+	// without a status the two cannot be told apart.
+	case e.Kind == FetchNotFound:
+		return what + " is not in the registry, or access to it is refused"
+	case e.Kind == FetchUnauthorized:
+		return "the registry refused access to " + what
+	case e.Status >= http.StatusInternalServerError:
+		return fmt.Sprintf("the registry failed to serve %s (status %d): try again later", what, e.Status)
+	case e.Kind == FetchUnreachable:
+		// Only the last part of the cause is kept: the text before it holds
+		// the address of the request.
+		if m := untrusted.FindString(cause); m != "" {
+			return fmt.Sprintf("the certificate of the registry is not trusted, so %s could not be fetched (%s)", what, cut(m))
+		}
+		if strings.Contains(cause, unknownHost) {
+			return fmt.Sprintf("the host name of the registry cannot be resolved, so %s could not be fetched (%s)", what, unknownHost)
+		}
+		return "the registry did not answer for " + what
+	case damagedAnswer.MatchString(cause):
+		return damagedMessage(what)
+	}
+	msg := what + " could not be fetched from the registry"
+	if e.Status != 0 {
+		msg += fmt.Sprintf(" (status %d)", e.Status)
+	}
+	return msg
+}
+
+func damagedMessage(what string) string {
+	return "the registry sent a damaged answer for " + what + ": try again later"
 }
 
 func (f *Finding) addPosition(p Position) {
