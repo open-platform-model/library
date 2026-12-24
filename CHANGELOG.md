@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/open-platform-model/library/compare/v1.3.0...v1.3.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **errors:** hide mistyped secrets and name the failed module ([#316](https://github.com/open-platform-model/library/issues/316)) ([df2a3b1](https://github.com/open-platform-model/library/commit/df2a3b1b609cf13b2b0710d0b5fb7e12fd458743))
+* **errors:** say what a registry really answered ([#314](https://github.com/open-platform-model/library/issues/314)) ([f22ccde](https://github.com/open-platform-model/library/commit/f22ccde8ffa31f9c36c28b14b75ea8070e33abac))
+
 ## [1.3.0](https://github.com/open-platform-model/library/compare/v1.2.0...v1.3.0) (2026-12-24)
 
 
