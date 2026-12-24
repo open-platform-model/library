@@ -155,7 +155,8 @@ func (l OCILoader) loadVersioned(ctx *cue.Context) (cue.Value, string, error) {
 		loadID = loadID + ".latest"
 	}
 
-	cfg := &load.Config{Env: cueenv.Override(l.Registry, l.CacheDir)}
+	env := cueenv.Override(l.Registry, l.CacheDir)
+	cfg := &load.Config{Env: env, Registry: cueenv.LazyModuleRegistry(env)}
 	instances := load.Instances([]string{loadID}, cfg)
 	if len(instances) == 0 {
 		return cue.Value{}, "", fmt.Errorf("schema OCILoader: load.Instances returned no instances for %q", moduleID)

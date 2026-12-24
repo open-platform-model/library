@@ -10,6 +10,7 @@ import (
 	"cuelang.org/go/mod/module"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/cueenv"
 )
 
 // ModFileSource yields a published module's cue.mod/module.cue. It is the
@@ -42,7 +43,7 @@ type RegistryConfig struct {
 // files it fetches are the same artifacts a build fetches, so a closure
 // derivation never adds an artifact class to the frontend's registry path.
 func NewRegistry(cfg RegistryConfig) (ModFileSource, error) {
-	reg, err := modconfig.NewRegistry(&modconfig.Config{
+	reg, err := cueenv.ModuleRegistry(modconfig.Config{
 		CUERegistry: cfg.Registry,
 		ClientType:  cfg.ClientType,
 		Env:         cfg.Env,

@@ -105,9 +105,8 @@ func compileSource(ctx *cue.Context, s Source, opts loader.Options) (cue.Value, 
 			Dir:     filepath.Dir(s.Origin),
 			Overlay: map[string]load.Source{s.Origin: load.FromBytes(s.Data)},
 			Env:     opts.Env,
-		}
-		if opts.Registry != nil {
-			cfg.Registry = opts.Registry
+			// The caller's registry, else one built from Env.
+			Registry: opts.LoadRegistry(),
 		}
 		instances := load.Instances([]string{filepath.Base(s.Origin)}, cfg)
 		if len(instances) == 0 {

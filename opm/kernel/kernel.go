@@ -40,6 +40,14 @@ import (
 // a registry call fails or it constructs a new Kernel. The schema cache's
 // loader is not part of this: a [schema.OCILoader] is configured on its own
 // and keeps its own client, and the opt-in helper tier builds its own.
+//
+// Every one of these clients limits the wait for a registry: 30 seconds to
+// connect, 10 for the TLS handshake and one minute for the response header,
+// and no limit on the transfer of a response body. A request that runs into
+// a limit fails with an error that names the registry host, says that it
+// timed out and classifies as unreachable. A limit that
+// [net/http.DefaultTransport] sets is kept in place of the library's, which is
+// how a program chooses another one.
 type Kernel struct {
 	schemaLoader   schema.Loader
 	schemaCache    *schema.Cache

@@ -35,6 +35,10 @@ os.Setenv("CUE_REGISTRY", schema.PublicRegistry)
 
 Operators in air-gapped environments set `CUE_REGISTRY` to an internal mirror, or pre-seed `$CUE_CACHE_DIR` with the extracted `opmodel.dev/core@v1` module and the catalogs the platform imports (run any schema-touching command and one render once with registry access, then ship the populated cache directory).
 
+### A registry that does not answer
+
+Since 1.2.0 the library stops waiting for a registry that accepts the connection and never answers: after one minute without a response header the operation fails, names the registry host and classifies as unreachable. A large download over a slow link is not affected, because the transfer of a response has no limit. If your registry needs more than one minute before it answers, set a longer `ResponseHeaderTimeout` on `http.DefaultTransport` before you use the kernel.
+
 ## Construct a kernel
 
 ```go
