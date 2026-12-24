@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/open-platform-model/library/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+
+### Features
+
+* **kernel:** limit the wait for a silent registry ([#310](https://github.com/open-platform-model/library/issues/310)) ([a0192a4](https://github.com/open-platform-model/library/commit/a0192a4a478e64c62432b2f433f314406f14f1e7))
+* **kernel:** read JSON and YAML values files ([#309](https://github.com/open-platform-model/library/issues/309)) ([9f6783c](https://github.com/open-platform-model/library/commit/9f6783cc66b2ea1783df811a2476fe9f50c047d3))
+
 ## [1.1.0](https://github.com/open-platform-model/library/compare/v1.0.2...v1.1.0) (2026-12-24)
 
 
