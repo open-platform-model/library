@@ -141,7 +141,7 @@ func TestExplain_ValuesRefusals(t *testing.T) {
 		require.Len(t, got, 1)
 		assert.Equal(t, "values.replicas", got[0].Path)
 		assert.Equal(t, oerrors.FindingConflict, got[0].Kind)
-		assert.Equal(t, "two different values of type int (one values file adds to another and cannot override it)", got[0].Message)
+		assert.Equal(t, "two different values: 1 and 3 (one values file adds to another and cannot override it)", got[0].Message)
 		assert.ElementsMatch(t, []string{"a.cue:1:20", "b.cue:1:19"}, []string{got[0].Positions[0].String(), got[0].Positions[1].String()})
 	})
 }
@@ -171,7 +171,7 @@ func TestExplain_RegistryMissIsOneSentence(t *testing.T) {
 	got := oerrors.Explain(err).Findings
 	require.Len(t, got, 1)
 	assert.Equal(t, oerrors.FindingRegistry, got[0].Kind)
-	assert.Equal(t, "test.example/nothing@v0.1.0 is not in the registry", got[0].Message)
+	assert.Equal(t, "test.example/nothing@v0.1.0 is not in the registry, or access to it is refused", got[0].Message)
 }
 
 // Validation against a #config names the fields below `values`, and hides a
@@ -274,7 +274,7 @@ func TestExplain_MissingDependencyIsNamed(t *testing.T) {
 	require.Error(t, err)
 	got := oerrors.Explain(err).Findings
 	require.Len(t, got, 1)
-	assert.Equal(t, modPath+"@v0.9.0 is not in the registry", got[0].Message)
+	assert.Equal(t, modPath+"@v0.9.0 is not in the registry, or access to it is refused", got[0].Message)
 	require.NotEmpty(t, got[0].Positions)
 	assert.Equal(t, filepath.Join(dir, "instance.cue"), got[0].Positions[0].File)
 }
@@ -379,5 +379,44 @@ debugValues: {}
 		`sec: inner: 5`: `values.sec.inner: got an int, want a group of fields`,
 	} {
 		assert.Equal(t, []string{want}, explained(t, k, mod, "x", "{"+values+"}"), values)
+	}
+}
+
+// Two values files that differ show both values for a plain field of the
+// module's #config, and the types for anything else.
+func TestExplain_TwoFilesShowPlainValues(t *testing.T) {
+	k, mod, modPath := publishSynthModuleAt(t, "explaintwo", "0.1.0", `
+#config: {
+	port: int | *8080
+	password?: core.#Secret & {$secretName: "app", $dataKey: "p"}
+	loose?: _
+}
+debugValues: {}
+#components: {}
+`)
+	ctx := context.Background()
+	config := mod.Package.LookupPath(cue.ParsePath("#config"))
+	dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.1.0", "myrel", "default", "{}", nil)
+
+	for _, tc := range []struct{ a, b, want string }{
+		{`port: 80`, `port: 81`, `values.port: two different values: 81 and 80 (one values file adds to another and cannot override it)`},
+		{`password: value: "hunter2"`, `password: value: "hunter3"`, `values.password.value: two different values of type string (one values file adds to another and cannot override it)`},
+		{`loose: "x"`, `loose: "y"`, `values.loose: two different values of type string (one values file adds to another and cannot override it)`},
+	} {
+		a := mustSource(t, k, "/values/a.cue", tc.a)
+		b := mustSource(t, k, "/values/b.cue", tc.b)
+		sources := []kernel.Source{a, b}
+		_, synthErr := k.SynthesizeInstance(ctx, kernel.InstanceInput{Module: mod, Name: "x", Namespace: "n", Values: sources})
+		_, dirErr := k.AcquireInstanceFromDir(ctx, dir, sources...)
+		for verb, err := range map[string]error{
+			"synthesize": synthErr, "validate": k.ValidateConfigDetailed(config, sources), "directory": dirErr,
+		} {
+			require.Error(t, err, verb)
+			got := oerrors.Explain(err).String()
+			want := tc.want
+			// The values may come in either order.
+			swapped := strings.NewReplacer("81 and 80", "80 and 81").Replace(want)
+			assert.Contains(t, []string{want, swapped}, got, "%s: %s", verb, err)
+		}
 	}
 }

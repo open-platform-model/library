@@ -164,7 +164,20 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	opts := k.loadOptions()
 	compiled, merged, err := mergeSources(cueCtx, in.Values, opts)
 	if err != nil {
-		return nil, markValues(valuesMark{sources: in.Values}, fmt.Errorf("Kernel.SynthesizeInstance: %w", err))
+		// Two sources that differ are refused before anything is built.
+		// Build without values for the module's #config, so that the
+		// refusal can say what the field takes.
+		mark := valuesMark{sources: in.Values}
+		if values, cErr := compileSources(cueCtx, in.Values, opts); cErr == nil {
+			bare := synth.Input{
+				Module: in.Module, Name: in.Name, Namespace: in.Namespace,
+				Labels: in.Labels, Annotations: in.Annotations, Load: opts,
+			}
+			if spec, _, bErr := synth.Instance(cueCtx, coreVersion, bare); bErr == nil {
+				mark.schema, mark.users = configOf(spec), values
+			}
+		}
+		return nil, markValues(mark, fmt.Errorf("Kernel.SynthesizeInstance: %w", err))
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

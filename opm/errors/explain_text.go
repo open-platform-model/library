@@ -112,6 +112,9 @@ func clean(text string) string {
 	})
 	text = cueWords.Replace(text)
 	for _, r := range rewrites {
+		if r.noFetch && strings.Contains(text, "cannot fetch ") {
+			continue
+		}
 		if m := r.match.FindStringSubmatchIndex(text); m != nil {
 			text = string(r.match.ExpandString(nil, r.to, text, m))
 		}
@@ -127,15 +130,17 @@ func clean(text string) string {
 var rewrites = []struct {
 	match *regexp.Regexp
 	to    string
+	// noFetch keeps a sentence off a text that a failed fetch is part of.
+	noFetch bool
 }{
-	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`},
-	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`},
-	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`},
-	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`},
-	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`},
-	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`},
-	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`},
-	{regexp.MustCompile(`(?s)^.*?(expected [^,]*?(?:'[^']*'[^,]*?)*), found ('[^']*').*$`), `syntax error: $1, found $2`},
+	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`, false},
+	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`, false},
+	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`, false},
+	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`, true},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`, false},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`, false},
+	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`, false},
+	{regexp.MustCompile(`(?s)^.*?(expected [^,]*?(?:'[^']*'[^,]*?)*), found ('[^']*').*$`), `syntax error: $1, found $2`, false},
 }
 
 // cueWords says in words what CUE calls a struct.
@@ -152,7 +157,19 @@ var tokenNames = strings.NewReplacer(
 	"expected label", "expected a field name", "expected operand", "expected a value",
 )
 
+// unknownHost is what Go says of a host name that does not resolve.
+const unknownHost = "no such host"
+
 var (
+	// rateLimited matches a registry's words for a limit on requests, in the
+	// text of its answer only: a file or module name may hold them too.
+	rateLimited = regexp.MustCompile(`[45][0-9]{2} [A-Z][A-Za-z ]*: [^\n]*(?i:too ?many ?requests|rate.?limit)`)
+	// untrusted matches what Go says of a certificate it refuses.
+	untrusted = regexp.MustCompile(`x509: [^\n"]*`)
+	// damagedAnswer matches what CUE says of an answer it cannot read.
+	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF`)
+	// directFetch matches the frame of a fetch of one artifact.
+	directFetch = regexp.MustCompile(`^fetching (module|catalog) `)
 	// quoted matches a quoted word of a decoder's or parser's text.
 	quoted = regexp.MustCompile("'[^']*'|`[^`]*`|\"[^\"]*\"")
 	// decoderQuoted matches a word a YAML or JSON decoder quotes.
