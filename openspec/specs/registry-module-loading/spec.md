@@ -44,14 +44,20 @@ The registry module loader SHALL load the fetched module in memory and SHALL NOT
 - **AND** the module's transitive dependencies still resolve
 
 ### Requirement: The loader injects the fetched module's CUE files under a deterministic synthetic root and leaves load.Config.FS nil
-The registry module loader SHALL inject the fetched module's CUE files (every `.cue` file under the module root, the module's own `cue.mod/module.cue` included, and nothing else) via `load.Config.Overlay` under a deterministic synthetic root, leaving `load.Config.FS` nil so the module's transitive dependencies resolve through the registry and CUE module cache. The staged overlay the loader returns on the module's `Source` SHALL be that same set of files.
+The registry module loader SHALL inject every `.cue` file under the module root (`cue.mod/module.cue` included) and the files their embed attributes name, and nothing else, via `load.Config.Overlay` under a deterministic synthetic root, leaving `load.Config.FS` nil so the transitive dependencies resolve through the registry and CUE module cache. The overlay the loader returns on the module's `Source` SHALL be that same set of files.
 
 #### Scenario: Staged overlay carries the module's CUE files only
 
 - **WHEN** a fetched module's archive contains `.cue` files, a `cue.mod/module.cue`, and non-CUE files such as a license or a readme
 - **THEN** the staged overlay on `Module.Source` holds every `.cue` file and `cue.mod/module.cue`, each keyed under the synthetic root
-- **AND** the non-CUE files are not present in the overlay
+- **AND** the non-CUE files that no embed attribute names are not present in the overlay
 - **AND** a fetch that stages no `.cue` file fails the load with an error wrapping `ErrInvalidPackage` (a defensive branch: a module zip CUE's fetch accepts always carries `cue.mod/module.cue`, so the empty case is exercised at the walker, not through a registry)
+
+#### Scenario: Staged overlay carries the files an embed names
+
+- **WHEN** a `.cue` file of a fetched module embeds a data file of the module's archive
+- **THEN** the staged overlay holds that file, keyed under the synthetic root
+- **AND** the module builds with the embedded data
 
 ### Requirement: The synthetic root is an absolute path that does not exist on disk and the loader refuses the acquire when anything exists at it
 The synthetic root SHALL be an absolute path on every operating system (on Windows it carries the current volume) that does not exist on disk. Because cue/load reads a real directory beneath an overlay root, the loader SHALL refuse the acquire, with an error naming the path and before anything is built, when anything (a directory, a file or a symlink) exists at the synthetic root. The same holds for every artifact kind the loader fetches from a registry, a catalog included.
@@ -200,7 +206,7 @@ For modules that entry point (Requirement: Each artifact kind has one registry a
 - **THEN** it runs the acquisition shape gate and verifies the declared identity against the fetched coordinate
 
 ### Requirement: AcquireModuleFromRegistry returns the module with its staged source attached
-For modules that entry point (Requirement: Each artifact kind has one registry acquisition entry point) SHALL be `Kernel.AcquireModuleFromRegistry(ctx, path, version string) (*module.Module, error)`, which returns a `*module.Module` whose staged source is attached: `Source.Root` the deterministic synthetic root, `Source.Overlay` the module's `.cue` files as bytes (its own `cue.mod/module.cue` included and nothing else).
+For modules that entry point (Requirement: Each artifact kind has one registry acquisition entry point) SHALL be `Kernel.AcquireModuleFromRegistry(ctx, path, version string) (*module.Module, error)`, which returns a `*module.Module` whose staged source is attached: `Source.Root` the deterministic synthetic root, `Source.Overlay` the module's `.cue` files (its own `cue.mod/module.cue` included) and the files their embed attributes name as bytes, and nothing else.
 
 #### Scenario: Acquired module carries reusable staged source
 
