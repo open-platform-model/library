@@ -336,3 +336,104 @@ func TestIsSynthetic(t *testing.T) {
 	assert.False(t, IsSynthetic(t.TempDir()), "a real directory is not a synthetic root")
 	assert.False(t, IsSynthetic(""))
 }
+
+// embedFile is one .cue file of package m with the file attribute that
+// enables embedding.
+func embedFile(body string) string {
+	return "@extern(embed)\n\npackage m\n\n" + body
+}
+
+func relKeys(t *testing.T, root string, overlay map[string][]byte) []string {
+	t.Helper()
+	out := make([]string, 0, len(overlay))
+	for _, key := range sortedKeys(overlay) {
+		rel, err := filepath.Rel(root, key)
+		require.NoError(t, err)
+		out = append(out, filepath.ToSlash(rel))
+	}
+	return out
+}
+
+// artifact-types spec, "Only the named files are carried".
+func TestOverlayFromDir_EmbeddedFiles(t *testing.T) {
+	src := diskSource(t, "", map[string]string{
+		"cue.mod/module.cue": modFile,
+		"module.cue": embedFile(`a: _ @embed(file="data.json")
+nested: {
+	b: _ @embed(glob="parts/*.yaml")
+}
+`),
+		"data.json":     `{"k": 1}`,
+		"parts/a.yaml":  "v: a\n",
+		"parts/b.yaml":  "v: b\n",
+		"parts/.h.yaml": "v: hidden\n",
+		"parts/c.txt":   "not matched",
+		"other.json":    "{}",
+		"big.bin":       "x",
+		".git/config":   "[core]",
+	})
+	overlay, err := OverlayFromDir(src.Root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"cue.mod/module.cue", "data.json", "module.cue", "parts/a.yaml", "parts/b.yaml",
+	}, relKeys(t, src.Root, overlay))
+	assert.Equal(t, `{"k": 1}`, string(overlay[filepath.Join(src.Root, "data.json")]))
+}
+
+// The attribute is read as CUE reads it: spaces inside the file attribute are
+// allowed, and without the file attribute an embed attribute names nothing.
+func TestOverlayFromDir_EmbedFileAttribute(t *testing.T) {
+	src := diskSource(t, "", map[string]string{
+		"cue.mod/module.cue": modFile,
+		"spaced.cue":         "@extern( embed )\n\npackage m\n\na: _ @embed(file=spaced.json)\n",
+		"plain.cue":          "package m\n\nb: _ @embed(file=plain.json)\n",
+		"spaced.json":        "{}",
+		"plain.json":         "{}",
+	})
+	overlay, err := OverlayFromDir(src.Root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"cue.mod/module.cue", "plain.cue", "spaced.cue", "spaced.json"},
+		relKeys(t, src.Root, overlay))
+}
+
+// artifact-types spec, "A package in a subdirectory embeds beside itself", on
+// a walk that starts below the root of its file system.
+func TestOverlayFromFS_EmbeddedFilesInSubdirectory(t *testing.T) {
+	fsys := fstest.MapFS{
+		"mod/cue.mod/module.cue": {Data: []byte(modFile)},
+		"mod/sub/x.cue": {Data: []byte(embedFile(`a: _ @embed(file="d/one.json")
+b: _ @embed(glob="g/*.json")
+`))},
+		"mod/sub/d/one.json": {Data: []byte("{}")},
+		"mod/sub/g/two.json": {Data: []byte("{}")},
+		"mod/d/one.json":     {Data: []byte("{}")},
+		"mod/g/two.json":     {Data: []byte("{}")},
+	}
+	root := VolumeRoot("opm-registry-module")
+	overlay, err := OverlayFromFS(fsys, "mod", root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"cue.mod/module.cue", "sub/d/one.json", "sub/g/two.json", "sub/x.cue"},
+		relKeys(t, root, overlay))
+}
+
+// What an embed attribute gets wrong is for the build to report: the walk
+// carries what it can and fails on nothing.
+func TestOverlayFromDir_EmbedLeftForTheBuild(t *testing.T) {
+	src := diskSource(t, "", map[string]string{
+		"cue.mod/module.cue": modFile,
+		"missing.cue": embedFile(`a: _ @embed(file="absent.json")
+b: _ @embed(glob="absent/*.json")
+c: _ @embed(file="../out.json")
+d: _ @embed(file="adir")
+e: _ @embed()
+f: _ @embed(file="here.json")
+`),
+		"broken.cue": "@extern(embed)\n\npackage m\n\n{{{\n",
+		"adir/x.txt": "x",
+		"here.json":  "{}",
+	})
+	overlay, err := OverlayFromDir(src.Root)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"broken.cue", "cue.mod/module.cue", "here.json", "missing.cue"},
+		relKeys(t, src.Root, overlay))
+}

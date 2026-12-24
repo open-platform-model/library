@@ -397,8 +397,8 @@ func overlayKeys(t *testing.T, src *module.Source) []string {
 // root, and HasSource() true so the module is a SynthesizeInstance input.
 func TestKernel_AcquireModuleFromDir_CarriesOverlaySource(t *testing.T) {
 	root := writeTempModuleRoot(t, "", acquireModuleFixture)
-	// A non-.cue sibling must not enter the overlay: the overlay carries .cue
-	// files only, and an embedded data file is read from disk beneath it.
+	// A non-.cue sibling that no embed attribute names must not enter the
+	// overlay.
 	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("not cue"), 0o644))
 
 	k := kernel.New()
@@ -836,7 +836,7 @@ func TestKernel_AcquireFromDir_PathErrors(t *testing.T) {
 // artifact-types spec, "A module embedding a non-CUE file acquires from a
 // directory": the embed attribute reads the data file beside the package,
 // whether the package is the module root or a subdirectory, and the stamped
-// overlay still carries .cue files only.
+// overlay carries the embedded files beside the .cue files.
 func TestKernel_AcquireModuleFromDir_EmbedsNonCUEFile(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{
@@ -853,7 +853,8 @@ metadata: {
 }
 data: _ @embed(file="data.json")
 `,
-		"data.json": `{"greeting": "hello"}`,
+		"data.json":  `{"greeting": "hello"}`,
+		"other.json": `{}`,
 		"sub/module.cue": `@extern(embed)
 
 package sub
@@ -880,13 +881,13 @@ data: _ @embed(file="d.json")
 	mod, err := k.AcquireModuleFromDir(ctx, root)
 	require.NoError(t, err)
 	assert.Equal(t, "hello", lookupString(t, mod.Package, "data.greeting"))
-	assert.Equal(t, []string{"cue.mod/module.cue", "module.cue", "sub/module.cue"}, overlayKeys(t, mod.Source))
+	assert.Equal(t, []string{"cue.mod/module.cue", "data.json", "module.cue", "sub/d.json", "sub/module.cue"}, overlayKeys(t, mod.Source))
 
 	sub, err := k.AcquireModuleFromDir(ctx, filepath.Join(root, "sub"))
 	require.NoError(t, err)
 	assert.Equal(t, "from sub", lookupString(t, sub.Package, "data.greeting"))
 	assert.Equal(t, "sub", sub.Source.Pkg)
-	assert.Equal(t, []string{"cue.mod/module.cue", "module.cue", "sub/module.cue"}, overlayKeys(t, sub.Source))
+	assert.Equal(t, []string{"cue.mod/module.cue", "data.json", "module.cue", "sub/d.json", "sub/module.cue"}, overlayKeys(t, sub.Source))
 }
 
 // The Source a directory verb describes builds from the .cue bytes it read,
