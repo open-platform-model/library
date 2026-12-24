@@ -122,7 +122,7 @@ func clean(text string) string {
 	if strings.HasPrefix(text, "syntax error: ") {
 		text = tokenNames.Replace(text)
 	}
-	return cutAt(strings.TrimSpace(text), maxMessage)
+	return cutText(strings.TrimSpace(text), maxMessage)
 }
 
 // rewrites turn a whole text into a plain sentence. The first group of a
@@ -136,7 +136,8 @@ var rewrites = []struct {
 	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`, false},
 	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`, false},
 	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`, false},
-	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`, true},
+	{regexp.MustCompile(`(?s)^.*invalid JSON for file.*$`), `not valid JSON`, false},
+	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check the import path, and that its module is in cue.mod/module.cue`, true},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`, false},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`, false},
 	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`, false},
@@ -166,6 +167,18 @@ var (
 	rateLimited = regexp.MustCompile(`[45][0-9]{2} [A-Z][A-Za-z ]*: [^\n]*(?i:too ?many ?requests|rate.?limit)`)
 	// untrusted matches what Go says of a certificate it refuses.
 	untrusted = regexp.MustCompile(`x509: [^\n"]*`)
+	// moduleMajor matches a module with its major version alone.
+	moduleMajor = regexp.MustCompile(`[a-z0-9._-]+\.[a-z0-9._~/-]+@v\d+\b`)
+	// address matches a URL.
+	address = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"]*`)
+	// tlsFailure matches what Go says of a failed handshake.
+	tlsFailure = regexp.MustCompile(`tls: [a-zA-Z ]+`)
+	// plainWords matches a cause that holds no address and no credential.
+	plainWords = regexp.MustCompile(`^[a-zA-Z][a-zA-Z ,'-]{2,60}$`)
+	// localFault matches what stops a fetch on this computer itself.
+	localFault = regexp.MustCompile(`no space left on device|disk quota exceeded|read-only file system|permission denied|input/output error|too many open files`)
+	// hostOrName matches a word that names a host or a module.
+	hostOrName = regexp.MustCompile(`\S*\.\S*`)
 	// damagedAnswer matches what CUE says of an answer it cannot read.
 	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF`)
 	// directFetch matches the frame of a fetch of one artifact.
@@ -191,6 +204,35 @@ func keepToken(q string) string {
 	default:
 		return "(not shown)"
 	}
+}
+
+// isValueText reports whether s is how CUE writes a value: a quoted text, a
+// struct, a list or a number. A bare word is a name or a path and is never cut.
+func isValueText(s string) bool {
+	return s != "" && strings.ContainsRune("\"'{[-0123456789", rune(s[0]))
+}
+
+// cutText shortens a whole message to limit, and never inside a path or the
+// name of a module: the word the limit falls in is kept when it is one.
+func cutText(s string, limit int) string {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s
+	}
+	start, end := limit, limit
+	for start > 0 && r[start-1] != ' ' {
+		start--
+	}
+	for end < len(r) && r[end] != ' ' {
+		end++
+	}
+	if !strings.ContainsAny(string(r[start:end]), "/@") {
+		return cutAt(s, limit)
+	}
+	if end == len(r) {
+		return s
+	}
+	return string(r[:end]) + "…"
 }
 
 // cut shortens a quoted value.
@@ -333,4 +375,57 @@ func distance(a, b string) int {
 		}
 	}
 	return d[len(x)][len(y)]
+}
+
+// fetchSubject names the module a failed fetch was for, when the failure holds
+// no coordinate: the last one the cause names, else the one the wraps around
+// it name, with its version when they give one. It is "" for none.
+func fetchSubject(e *FetchError, whole error) string {
+	var texts []string
+	if e.Err != nil {
+		texts = append(texts, e.Err.Error())
+	}
+	if whole != nil {
+		texts = append(texts, whole.Error())
+	}
+	for _, pattern := range []*regexp.Regexp{moduleVersion, moduleMajor} {
+		for _, text := range texts {
+			// An address can hold a user name and a password.
+			if found := pattern.FindAllString(address.ReplaceAllString(text, ""), -1); len(found) > 0 {
+				return found[len(found)-1]
+			}
+		}
+	}
+	return ""
+}
+
+// causeEnd is what stopped a request that got no answer, in words that hold
+// nothing of the request.
+func causeEnd(cause string) string {
+	// A name of a host or a module can hold one of the phrases.
+	phrases := hostOrName.ReplaceAllString(address.ReplaceAllString(cause, ""), "")
+	for _, c := range []struct{ match, say string }{
+		{"connection refused", "connection refused"},
+		{"connection reset", "connection reset by peer"},
+		{"network is unreachable", "network is unreachable"},
+		{"no route to host", "no route to host"},
+		{"timeout", "timed out"},
+		{"timed out", "timed out"},
+		{"deadline exceeded", "timed out"},
+	} {
+		if strings.Contains(phrases, c.match) {
+			return c.say
+		}
+	}
+	if strings.HasSuffix(cause, "EOF") {
+		return "the connection was closed"
+	}
+	if m := tlsFailure.FindString(cause); m != "" {
+		return cut(m)
+	}
+	// Another cause is kept when its last part is plain words.
+	if i := strings.LastIndex(cause, ": "); i >= 0 && plainWords.MatchString(cause[i+2:]) {
+		return cause[i+2:]
+	}
+	return ""
 }

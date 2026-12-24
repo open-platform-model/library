@@ -73,7 +73,7 @@ func validateSources(schema cue.Value, sources []Source, opts loader.Options, re
 	// different contexts, which is exactly what compiling here avoids.
 	values, err := compileSources(schema.Context(), sources, opts) //nolint:staticcheck // the schema's own context is the one the sources must be built in
 	if err != nil {
-		return markValues(valuesMark{sources: sources}, err)
+		return markValues(valuesMark{schema: schema, sources: sources}, err)
 	}
 	if err := validateCompiled(schema, values, requireConcrete); err != nil {
 		return markValues(valuesMark{schema: schema, users: values, sources: sources}, &oerrors.ConfigValidationError{Err: err})

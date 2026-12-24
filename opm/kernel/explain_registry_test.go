@@ -91,7 +91,8 @@ func TestExplain_RegistryFailures(t *testing.T) {
 		refused = "the registry refused access to " + what
 		absent  = what + " is not in the registry"
 		either  = absent + ", or access to it is refused"
-		silent  = "the registry did not answer for " + what
+		silent  = "the registry did not answer for " + what + " (timed out)"
+		closed  = "the registry did not answer for " + what + " (the connection was closed)"
 		damaged = "the registry sent a damaged answer for " + what + ": try again later"
 	)
 	failed := func(status int) string {
@@ -116,7 +117,7 @@ func TestExplain_RegistryFailures(t *testing.T) {
 		{"429", limited, limited},
 		{"500", failed(500), failed(500)},
 		{"503", failed(503), failed(503)},
-		{"cut connection", silent, silent},
+		{"cut connection", closed, closed},
 		{"silent", silent, silent},
 		{"damaged", damaged, damaged},
 	} {

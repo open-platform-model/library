@@ -151,12 +151,12 @@ The error itself does not change: its text, `errors.Is`, `errors.As` and the `cu
 
 ### When a finding shows a value
 
-A finding quotes a value that the user wrote only when the kernel knows the schema of that field and knows that neither the field nor anything above or below it is a secret. That holds for:
+A finding quotes a value that the user wrote, as a literal at the field, only when the kernel knows the schema of that field and knows that neither the field nor anything above or below it is a secret. That holds for:
 
 - a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
 - an instance name or namespace.
 
-In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
+While a module or catalog is built, the constants of its own code are shown. A field in `debugValues` shows no value, but a value of `debugValues` that the module's own code reads, or unifies into `#config`, is part of that code and can be shown: it is the author's own file. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
 ## Upgrading to 1.3.1
 
@@ -165,6 +165,12 @@ No Go API or classification changes. The sentences that `errors.Explain` gives f
 - A fetch that fails during a load no longer says that a package cannot be found. It says what the registry did: it limits requests, failed, sent a damaged answer, did not answer or refused access.
 - A not-found without an HTTP status reads `is not in the registry, or access to it is refused`: CUE reports a refused version lookup the same way as an absent one.
 - A certificate that is not trusted and a host name that cannot be resolved have sentences of their own.
+- A failed request names the module also when only a wrap of the error held it. `the registry did not answer` ends with what stopped the request (`connection refused`, `timed out`), never with its address.
+- A name that nothing declares reads `this is no value and no known name: put text in quotes, or check the name`, and another expression without a value reads `this expression gives no value`: the finding never repeats what was typed. The text of the error still holds it.
+- A value is quoted only where the source writes it as a literal: not one that a reference or an expression gives to a field.
+- A name written below a secret field is not shown, and a key written twice is not named.
+- While a module is built, a finding shows the module's own constants, and the form of a wrong version or module path.
+- A path or a module name is never cut.
 - Two values files that differ show both values for a plain field that is no secret.
 
 ## Upgrading to 1.3.0

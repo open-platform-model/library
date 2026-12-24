@@ -120,7 +120,7 @@ func TestExplain_PlainSentences(t *testing.T) {
 		`validating module package in /p: expected kind "Module", got "ModuleInstance": wrong OPM artifact kind`: `expected a Module, but this is a ModuleInstance`,
 		`validating module package in /p: expected kind "Module", found no kind field: wrong OPM artifact kind`:  `expected a Module, but this does not say what it is (no "kind" field)`,
 		`RenderInput.RuntimeName must be non-empty`:                                                              `the program that renders passed no usable RuntimeName (a fault of the program, not of your files)`,
-		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check that its module is in cue.mod/module.cue`,
+		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check the import path, and that its module is in cue.mod/module.cue`,
 		`expected label or ':', found 'STRING' extra`:                                                            `syntax error: expected a field name or ':', found a string`,
 		`component "web": trait "t" states no optional posture (its optional field is open)`:                     `component "web": the trait "t" does not say whether it is optional: its catalog has to set "optional"`,
 		`values file "/p/a.yaml": unknown anchor 'hunter2' referenced`:                                           `values file "/p/a.yaml": unknown anchor (not shown) referenced`,
@@ -189,8 +189,8 @@ func TestExplain_ArgumentsOfCueTexts(t *testing.T) {
 // A name of a package or a file is no value.
 func TestExplain_NamesStayInBuiltTexts(t *testing.T) {
 	for text, want := range map[string]string{
-		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check that its module is in cue.mod/module.cue`,
-		`invalid JSON for file "/p/a.json": unexpected end`:                                   `invalid JSON for file "/p/a.json": unexpected end`,
+		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check the import path, and that its module is in cue.mod/module.cue`,
+		`invalid JSON for file "/p/a.json": unexpected end`:                                   `not valid JSON`,
 	} {
 		assert.Equal(t, []string{want}, lines(cueerrors.Newf(token.NoPos, "%s", text)), text)
 	}
@@ -225,4 +225,53 @@ func TestExplain_UnknownHost(t *testing.T) {
 	err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "a/b@v1.0.0", Err: errors.New(
 		`cannot do HTTP request: Get "https://user:hunter2@nohost.invalid/v2/": dial tcp: lookup nohost.invalid on 127.0.0.53:53: no such host`)}
 	assert.Equal(t, []string{"the host name of the registry cannot be resolved, so a/b@v1.0.0 could not be fetched (no such host)"}, lines(err))
+}
+
+// A request that got no answer says what stopped it, and nothing of its
+// address.
+func TestExplain_UnreachableCause(t *testing.T) {
+	const request = `cannot do HTTP request: Get "https://user:hunter2@r.example/v2/a/b/manifests/v1.0.0": `
+	for cause, end := range map[string]string{
+		"dial tcp 10.0.0.1:443: connect: connection refused":      " (connection refused)",
+		"net/http: timeout awaiting response headers":             " (timed out)",
+		"context deadline exceeded":                               " (timed out)",
+		"EOF":                                                     " (the connection was closed)",
+		"remote error: tls: handshake failure":                    " (tls: handshake failure)",
+		"dial udp 127.0.0.53:53: server misbehaving":              " (server misbehaving)",
+		"proxyconnect tcp: dial https://user:hunter2@p.example/x": "",
+	} {
+		err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "a/b@v1.0.0", Err: errors.New(request + cause)}
+		assert.Equal(t, []string{"the registry did not answer for a/b@v1.0.0" + end}, lines(err), cause)
+	}
+}
+
+// A failure without a coordinate is named by what its cause or its wraps hold.
+func TestExplain_FetchSubjectFromTheChain(t *testing.T) {
+	refused := &oerrors.FetchError{Kind: oerrors.FetchUnauthorized, Err: errors.New("401 Unauthorized")}
+	for wrap, want := range map[string]string{
+		"resolving dependency a.example/dep@v1.2.0":     "a.example/dep@v1.2.0",
+		`schema OCILoader: loading "a.example/core@v1"`: "a.example/core@v1",
+		"reading https://u:pw.x@r.example@v9 then":      "a module that the build depends on",
+	} {
+		assert.Equal(t, []string{"the registry refused access to " + want}, lines(fmt.Errorf("%s: %w", wrap, refused)), wrap)
+	}
+}
+
+// A path is kept whole, in a message and in an argument of it.
+func TestExplain_PathsAreNeverCut(t *testing.T) {
+	long := "/srv/releases/" + strings.Repeat("team-a/", 80) + "instance.cue"
+	assert.Equal(t, []string{"cannot read " + long}, lines(errors.New("cannot read "+long)))
+	err := cueerrors.Newf(token.NoPos, "no such file %s", long)
+	assert.Equal(t, []string{"no such file " + long}, lines(err))
+}
+
+// A name in a cause is no cause, and a fault of this computer is not blamed on
+// the registry.
+func TestExplain_CauseIsNotReadFromNames(t *testing.T) {
+	err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "x.example/timeout@v1.0.0", Err: errors.New(
+		`module x.example/timeout@v1.0.0: cannot do HTTP request: Get "http://timeout.example/v2/": dial tcp timeout.example:80: something odd happened`)}
+	assert.Equal(t, []string{"the registry did not answer for x.example/timeout@v1.0.0 (something odd happened)"}, lines(err))
+
+	full := &oerrors.FetchError{Coordinate: "a/b@v1.0.0", Err: errors.New("cannot fetch a/b@v1.0.0: write /c/x: no space left on device")}
+	assert.Equal(t, []string{"a/b@v1.0.0 could not be fetched and stored on this computer (no space left on device)"}, lines(full))
 }

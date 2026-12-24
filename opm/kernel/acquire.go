@@ -485,9 +485,10 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 		// Build the package as authored for the module's #config, so that
 		// the refusal can say what the field takes.
 		mark := valuesMark{sources: sources}
-		if values, cErr := compileSources(cueCtx, sources, opts); cErr == nil {
-			if spec, bErr := loader.LoadDir(cueCtx, authored, opts, loader.InstanceSpec); bErr == nil {
-				mark.schema, mark.users = configOf(spec), values
+		if spec, bErr := loader.LoadDir(cueCtx, authored, opts, loader.InstanceSpec); bErr == nil {
+			mark.schema = configOf(spec)
+			if values, cErr := compileSources(cueCtx, sources, opts); cErr == nil {
+				mark.users = values
 			}
 		}
 		return cue.Value{}, nil, nil, markValues(mark, fmt.Errorf("%s: %w", verb, err))

@@ -39,8 +39,9 @@ type Field struct {
 	// only when Quote is set.
 	Literal string
 
-	// Literals are the plain values that the sources themselves write at the
-	// field. No other value of a message is the user's to be shown.
+	// Literals are the plain values that the sources write as literals at the
+	// field. A value that a reference or an expression gives there can come
+	// from a secret, so no other value of a message is the user's to be shown.
 	Literals []string
 
 	// Quote says that the schema of the field is known, takes one plain value
@@ -51,6 +52,21 @@ type Field struct {
 	// known. A constant of a message is shown only when it stands in it, so a
 	// value the schema takes from another field is not.
 	Schema string
+
+	// Secret says that the field or something above it is a secret.
+	Secret bool
+
+	// BelowSecret says that something above the field is a secret, so a name
+	// the user writes here stands where a secret value belongs.
+	BelowSecret bool
+
+	// Hidden is the number of names at the end of the path that the user wrote
+	// below a secret and the schema does not declare. They stand where a secret
+	// value belongs.
+	Hidden int
+
+	// Set says that a values source holds something at the field.
+	Set bool
 
 	// Fields are the names of the fields the schema declares at the field, in
 	// its order, when it takes a group of fields. Empty for a secret and for
