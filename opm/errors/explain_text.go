@@ -126,6 +126,7 @@ var rewrites = []struct {
 	to    string
 }{
 	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`},
+	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`},
 	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`},
 	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`},

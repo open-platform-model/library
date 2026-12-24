@@ -20,6 +20,11 @@ The findings that `errors.Explain` reads off an error of the kernel, so that eve
 - **WHEN** a value has another type, lies outside a bound, fails a pattern, differs from another source or is missing
 - **THEN** the finding says so with what is wanted, and with the value where it may be quoted
 
+#### Scenario: A wrong value in an instance directory
+
+- **WHEN** a component reads a value that the module's `#config` refuses, and the instance package therefore does not build
+- **THEN** the finding names `values.<field>` and the user's file and line, not the component's workings
+
 #### Scenario: A disjunction is one finding
 
 - **WHEN** a value fails every branch of a disjunction
@@ -51,7 +56,7 @@ An `Explanation` SHALL list at most `MaxFindings` findings, no two with the same
 
 ### Requirement: Findings quote a value only when it is surely no secret
 
-A finding SHALL quote a value of the user only when the kernel knows the schema of its field and knows that neither the field nor anything above or below it is marked as secret: a plain value refused by `ValidateConfigDetailed` or `SynthesizeInstance`, or an instance name or namespace. In every other case it SHALL name the type and not the value.
+A finding SHALL quote a value of the user only when the kernel knows the schema of its field and knows that neither the field nor anything above or below it is marked as secret: a plain value refused against the module's `#config` by `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir`, or an instance name or namespace. In every other case it SHALL name the type and not the value.
 
 #### Scenario: A wrong value for a secret
 
@@ -60,5 +65,5 @@ A finding SHALL quote a value of the user only when the kernel knows the schema 
 
 #### Scenario: A schema that is not known
 
-- **WHEN** an instance directory, a render or a module build is refused
+- **WHEN** a render or a module build is refused
 - **THEN** no finding holds a value of the user

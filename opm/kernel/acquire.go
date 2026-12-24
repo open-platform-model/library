@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -404,13 +405,22 @@ func (k *Kernel) AcquireInstanceFromDir(ctx context.Context, dirPath string, val
 		spec, src, compiled, err = k.loadInstanceWithValues(ctx, cueCtx, dirPath, values)
 	}
 	if err != nil {
+		// A package whose component reads a wrong value does not build, and
+		// the build reports it at the component's own workings. The check of
+		// the values against the module's schema names the field instead.
+		var failed *loader.BuildError
+		if errors.As(err, &failed) {
+			if vErr := checkInstanceValues(failed.Value, values, compiled); vErr != nil {
+				return nil, vErr
+			}
+		}
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 
-	if err := checkInstanceValues(spec, compiled); err != nil {
+	if err := checkInstanceValues(spec, values, compiled); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -419,7 +429,7 @@ func (k *Kernel) AcquireInstanceFromDir(ctx context.Context, dirPath string, val
 
 	inst, err := processInstance(spec)
 	if err != nil {
-		return nil, markValues(valuesMark{schema: configOf(spec), hideValues: true, users: []cue.Value{spec.LookupPath(corepath.Values)}}, fmt.Errorf("Kernel.AcquireInstanceFromDir: %w", err))
+		return nil, markValues(valuesMark{schema: configOf(spec), users: []cue.Value{spec.LookupPath(corepath.Values)}, instance: true}, fmt.Errorf("Kernel.AcquireInstanceFromDir: %w", err))
 	}
 	inst.Source = src
 	return inst, nil
@@ -497,7 +507,7 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 
 	spec, err := loader.LoadDir(cueCtx, src, opts, loader.InstanceSpec)
 	if err != nil {
-		if vErr := attributeValuesError(cueCtx, opts, authored, compiled); vErr != nil {
+		if vErr := attributeValuesError(cueCtx, opts, authored, sources, compiled); vErr != nil {
 			return cue.Value{}, nil, nil, vErr
 		}
 		return cue.Value{}, nil, nil, err
@@ -523,17 +533,17 @@ func (k *Kernel) loadInstanceWithValues(ctx context.Context, cueCtx *cue.Context
 // keeps. Concreteness is not asserted (requireConcrete false): valid but
 // incomplete values pass here and are held to concreteness by the instance
 // processing step afterwards.
-func checkInstanceValues(spec cue.Value, compiled []cue.Value) error {
+func checkInstanceValues(spec cue.Value, sources []Source, compiled []cue.Value) error {
 	configSchema := spec.LookupPath(schema.Module).LookupPath(corepath.Config)
 	if err := validateCompiled(configSchema, compiled, false); err != nil {
-		return markValues(valuesMark{schema: configSchema, hideValues: true, users: compiled}, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
+		return markValues(valuesMark{schema: configSchema, users: compiled, sources: sources}, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
 	}
 	built := spec.LookupPath(corepath.Values)
 	if !configSchema.Exists() || !built.Exists() {
 		return nil
 	}
 	if err := validateValues(configSchema, []cue.Value{built}, false); err != nil {
-		return markValues(valuesMark{schema: configSchema, hideValues: true, users: []cue.Value{built}}, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
+		return markValues(valuesMark{schema: configSchema, users: []cue.Value{built}, sources: sources}, fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(spec), err))
 	}
 	return nil
 }
@@ -549,13 +559,13 @@ func checkInstanceValues(spec cue.Value, compiled []cue.Value) error {
 // rendered overlay file. It returns nil when the failure is not a values
 // problem (the caller then reports the build error itself). opts are the
 // load settings of the operation whose build failed.
-func attributeValuesError(cueCtx *cue.Context, opts loader.Options, authoredSrc *module.Source, compiled []cue.Value) error {
+func attributeValuesError(cueCtx *cue.Context, opts loader.Options, authoredSrc *module.Source, sources []Source, compiled []cue.Value) error {
 	authored, err := loader.LoadDir(cueCtx, authoredSrc, opts, loader.InstanceSpec)
 	if err != nil {
 		return nil
 	}
 	if vErr := valuesConflict(authored, compiled); vErr != nil {
-		return markValues(valuesMark{schema: configOf(authored), hideValues: true, users: append([]cue.Value{authored.LookupPath(corepath.Values)}, compiled...)},
+		return markValues(valuesMark{schema: configOf(authored), users: append([]cue.Value{authored.LookupPath(corepath.Values)}, compiled...), sources: sources},
 			fmt.Errorf("Kernel.AcquireInstanceFromDir: instance %q: %w", bestEffortInstanceName(authored), vErr))
 	}
 	return nil

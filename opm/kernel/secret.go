@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"cuelang.org/go/cue"
 	cueerrors "cuelang.org/go/cue/errors"
@@ -27,8 +28,9 @@ var secretPath = cue.MakePath(cue.Str("$opm"))
 type valuesMark struct {
 	// schema is the #config, the zero value when it is not known.
 	schema cue.Value
-	// hideValues keeps every value of the user out of a finding.
-	hideValues bool
+	// instance is set for a check of the whole instance, whose paths are not
+	// all below the values.
+	instance bool
 	// users are the values of the call, in the context of the error.
 	users []cue.Value
 	// sources are the values sources of the call.
@@ -46,7 +48,7 @@ func markValues(mark valuesMark, err error) error {
 	user := unifyValues(slices.DeleteFunc(slices.Clone(mark.users), func(v cue.Value) bool { return !v.Exists() }))
 	fields := map[string]diaghint.Field{}
 	for _, ce := range cueerrors.Errors(err) {
-		path, internal := diaghint.Path(ce.Path(), true, false)
+		path, internal := diaghint.Path(ce.Path(), !mark.instance, false)
 		if internal || len(path) == 0 || path[0] != diaghint.ValuesRoot {
 			continue
 		}
@@ -55,13 +57,18 @@ func markValues(mark valuesMark, err error) error {
 			continue
 		}
 		rel := path[1:]
-		f := diaghint.Field{Quote: !mark.hideValues && mayQuote(mark.schema, rel)}
-		if s := lookupField(mark.schema, rel); s.Exists() {
-			f.Schema = fmt.Sprint(s)
-		}
+		f := diaghint.Field{Quote: mayQuote(mark.schema, rel)}
+		f.Schema = schemaText(mark.schema, rel)
 		for _, source := range mark.users {
 			if lit := literalOf(lookupField(source, rel)); lit != "" {
 				f.Literals = append(f.Literals, lit)
+			}
+		}
+		// Where the user writes two values for one field, both are the
+		// user's: the values alone, without the schema, report them.
+		for _, conflict := range cueerrors.Errors(lookupField(user, rel).Err()) {
+			if format, args := conflict.Msg(); strings.HasPrefix(format, "conflicting values") && len(args) >= 2 {
+				f.Literals = append(f.Literals, fmt.Sprint(args[0]), fmt.Sprint(args[1]))
 			}
 		}
 		if v := lookupField(user, rel); v.Exists() && v.Err() == nil {
@@ -77,7 +84,7 @@ func markValues(mark valuesMark, err error) error {
 	for _, s := range mark.sources {
 		origins = append(origins, s.Origin)
 	}
-	return &diaghint.Values{Err: err, Fields: fields, Origins: origins}
+	return &diaghint.Values{Err: err, Fields: fields, Bare: !mark.instance, Origins: origins}
 }
 
 // literalOf is a plain value as CUE writes it, "" for anything else.
@@ -124,6 +131,43 @@ func childOf(v cue.Value, name string) cue.Value {
 		return child
 	}
 	return v.LookupPath(cue.MakePath(cue.Str(name).Optional()))
+}
+
+// schemaText is the schema at path as CUE writes it, every branch of a choice
+// that declares the field included. It says which words of a message are the
+// schema's own; it decides nothing about secrets.
+func schemaText(config cue.Value, path []string) string {
+	found := []cue.Value{config}
+	for _, p := range path {
+		var next []cue.Value
+		for _, v := range found {
+			next = append(next, branchChildren(v, diaghint.Unquote(p), 0)...)
+		}
+		found = next
+	}
+	texts := make([]string, 0, len(found))
+	for _, v := range found {
+		if v.Exists() {
+			texts = append(texts, fmt.Sprint(v))
+		}
+	}
+	return strings.Join(texts, " | ")
+}
+
+// branchChildren is the field name of v, or of each branch when v is a choice.
+func branchChildren(v cue.Value, name string, depth int) []cue.Value {
+	if child := childOf(v, name); child.Exists() {
+		return []cue.Value{child}
+	}
+	op, args := v.Expr()
+	if op != cue.OrOp || depth >= secretDepth {
+		return nil
+	}
+	var out []cue.Value
+	for _, a := range args {
+		out = append(out, branchChildren(a, name, depth+1)...)
+	}
+	return out
 }
 
 // mayQuote reports whether a value of the field at path may be shown: every

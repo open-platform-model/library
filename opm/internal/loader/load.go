@@ -80,6 +80,9 @@ type BuildError struct {
 	// Instance is the loaded package instance whose build failed.
 	Instance *build.Instance
 
+	// Value is the built value, which holds the error.
+	Value cue.Value
+
 	// Err is the CUE build error.
 	Err error
 }
@@ -173,7 +176,7 @@ func LoadDir(cueCtx *cue.Context, src *opmmodule.Source, opts Options, spec Arti
 
 	val := cueCtx.BuildInstance(instances[0])
 	if err := val.Err(); err != nil {
-		return cue.Value{}, &BuildError{Label: spec.Label, PkgDir: pkgDir, Instance: instances[0], Err: err}
+		return cue.Value{}, &BuildError{Label: spec.Label, PkgDir: pkgDir, Instance: instances[0], Value: val, Err: err}
 	}
 
 	if err := gate(val, spec); err != nil {

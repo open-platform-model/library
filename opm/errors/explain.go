@@ -136,10 +136,10 @@ func (e Explanation) String() string {
 //
 // A value of the user is quoted only when the kernel knows the schema of its
 // field and knows that neither the field nor anything above or below it is a
-// secret: that is so for a plain value refused by
-// [github.com/open-platform-model/library/opm/kernel.Kernel.ValidateConfigDetailed]
-// or SynthesizeInstance, and for an instance name or namespace. In every other
-// case, an instance directory, a render and a module or catalog build among
+// secret: that is so for a plain value refused against a module's #config by
+// [github.com/open-platform-model/library/opm/kernel.Kernel.ValidateConfigDetailed],
+// SynthesizeInstance or AcquireInstanceFromDir, and for an instance name or
+// namespace. In every other case, a render and a module or catalog build among
 // them, and for every struct or list, a finding names the type and not the
 // value. Constants and bounds of a schema are shown, and so are field names.
 func Explain(err error) (out Explanation) {
@@ -213,7 +213,7 @@ func (x *explainer) walk(err error, ctx explainContext) {
 	for node := err; node != nil; {
 		switch e := node.(type) { //nolint:errorlint // the walk looks at each node itself
 		case *diaghint.Values:
-			ctx.fields, ctx.origins, ctx.sources = e.Fields, e.Origins, true
+			ctx.fields, ctx.origins, ctx.sources = e.Fields, e.Origins, e.Bare
 		case interface{ ArtifactLabel() string }:
 			if label := e.ArtifactLabel(); label == "module" || label == "catalog" {
 				ctx.authored = true

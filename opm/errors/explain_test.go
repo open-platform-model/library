@@ -9,6 +9,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+	cueerrors "cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,4 +177,44 @@ func TestExplain_GeneratedFilesAreNoPositions(t *testing.T) {
 		assert.Empty(t, got[0].Positions, file)
 		assert.Empty(t, got[0].ModulePositions, file)
 	}
+}
+
+// An argument of a CUE text that can be a value is left out, and a verb that
+// expected a number still reads well.
+func TestExplain_ArgumentsOfCueTexts(t *testing.T) {
+	err := cueerrors.Newf(token.NoPos, "cannot use value %s as %s after %d tries", `"hunter2"`, "int", 90210)
+	assert.Equal(t, []string{"cannot use value (not shown) as int after (not shown) tries"}, lines(err))
+}
+
+// A name of a package or a file is no value.
+func TestExplain_NamesStayInBuiltTexts(t *testing.T) {
+	for text, want := range map[string]string{
+		`cannot find package "x.example/a": cannot find module providing package x.example/a`: `cannot find the package "x.example/a": check that its module is in cue.mod/module.cue`,
+		`invalid JSON for file "/p/a.json": unexpected end`:                                   `invalid JSON for file "/p/a.json": unexpected end`,
+	} {
+		assert.Equal(t, []string{want}, lines(cueerrors.Newf(token.NoPos, "%s", text)), text)
+	}
+}
+
+// Without the kernel's word on what the user wrote, no side is the user's.
+func TestExplain_NoSideIsGuessed(t *testing.T) {
+	err := cuecontext.New().CompileString(`a: 5 & "x"`).Validate()
+	got := oerrors.Explain(err).Findings
+	require.Len(t, got, 1)
+	assert.Equal(t, oerrors.FindingConflict, got[0].Kind)
+	assert.NotContains(t, got[0].Message, "got ")
+	assert.NotContains(t, got[0].Message, "want ")
+}
+
+func TestExplain_PlatformContracts(t *testing.T) {
+	err := errors.Join(
+		&oerrors.OverSubscribedContractsError{Contracts: []oerrors.OverSubscribedContract{{Key: "k", Catalogs: []string{"a", "b"}}}},
+		&oerrors.ContractCollisionsError{Contracts: []oerrors.ContractCollision{{Key: "d", Catalogs: []string{"a", "b"}}}},
+		&oerrors.UnresolvedDemandsError{Demands: []oerrors.UnresolvedDemand{{Component: "w", Kind: "trait", FQN: "f", DefinedBy: "c", Unprovided: true}}},
+	)
+	assert.Equal(t, []string{
+		`"k" has more than one provider on the platform (a, b): enable only one`,
+		`"d" is defined by more than one enabled catalog (a, b): enable only one`,
+		`components.w: needs the trait "f" of the catalog "c", and nothing on this platform provides it`,
+	}, lines(err))
 }

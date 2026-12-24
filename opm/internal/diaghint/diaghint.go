@@ -19,6 +19,11 @@ type Values struct {
 	// Fields holds what the kernel knows about a field, by [Key].
 	Fields map[string]Field
 
+	// Bare says that every path of Err is one below the values, as in an error
+	// of the merge of the sources or of the check against the schema. It is
+	// false for a check of the whole instance, whose paths name its parts.
+	Bare bool
+
 	// Origins are the files of the values sources.
 	Origins []string
 }

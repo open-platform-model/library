@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/diaghint"
 	"github.com/open-platform-model/library/opm/kernel"
 	"github.com/open-platform-model/library/opm/module"
 )
@@ -289,7 +290,7 @@ func TestExplain_InstanceDirectoryWithValuesFiles(t *testing.T) {
 	got := oerrors.Explain(err).Findings
 	require.Len(t, got, 1, "%v", err)
 	assert.Equal(t, "values.cms", got[0].Path)
-	assert.NotContains(t, got[0].Message, "three")
+	assert.Equal(t, `got string "three", want int`, got[0].Message)
 	require.NotEmpty(t, got[0].Positions)
 	assert.Equal(t, "/values/bad.cue", got[0].Positions[0].File)
 	for _, p := range got[0].Positions {
@@ -309,4 +310,52 @@ func TestExplain_ModuleDirectoryKeepsTheSchemaPath(t *testing.T) {
 	_, err := k.AcquireModuleFromDir(context.Background(), dir)
 	require.Error(t, err)
 	assert.Equal(t, "#config.a: two different values: an int and a string", oerrors.Explain(err).String())
+}
+
+// A component that lacks a value is named as the component, not as a value.
+func TestExplain_ComponentPathIsNoValue(t *testing.T) {
+	k, mod, modPath := publishSynthModuleAt(t, "explainloose", "0.1.0", `
+#config: {}
+debugValues: {}
+#components: web: {metadata: name: "web", metadata: annotations: loose: string}
+`)
+	_, synthErr := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
+		Module: mod, Name: "x", Namespace: "n", Values: []kernel.Source{mustSource(t, k, "v.cue", "{}")},
+	})
+	dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.1.0", "myrel", "default", "{}", nil)
+	_, dirErr := k.AcquireInstanceFromDir(context.Background(), dir)
+	for _, err := range []error{synthErr, dirErr} {
+		require.Error(t, err)
+		// The whole-instance check carries its own mark.
+		var mark *diaghint.Values
+		require.ErrorAs(t, err, &mark)
+		assert.False(t, mark.Bare)
+		got := oerrors.Explain(err).Findings
+		require.NotEmpty(t, got)
+		for _, f := range got {
+			assert.True(t, strings.HasPrefix(f.Path, "components.web."), "%s", f)
+		}
+	}
+}
+
+// The words a choice of forms accepts for the field that tells them apart are
+// the schema's, and shown.
+func TestExplain_ChoiceNamesTheAcceptedWords(t *testing.T) {
+	k, mod := publishSynthModule(t, "explainkind", "0.1.0", `
+#config: kind?: {type: "a", x: int} | {type: "b", y: string}
+debugValues: {}
+#components: {}
+`)
+	assert.Equal(t,
+		[]string{`values.kind: matches none of the forms this field accepts; one form fails at type: got a string, want one of "a", "b"`},
+		explained(t, k, mod, "x", `{kind: type: "c"}`))
+}
+
+// Validation refuses a stray field below an optional field, as synthesis does.
+func TestExplain_StrayFieldBelowAnOptionalField(t *testing.T) {
+	k, mod := publishSynthModule(t, "explainopt", "0.1.0", "#config: opt?: {x?: int}\ndebugValues: {}\n#components: {}\n")
+	src := mustSource(t, k, "v.cue", `opt: y: 5`)
+	err := k.ValidateConfigDetailed(mod.Package.LookupPath(cue.ParsePath("#config")), []kernel.Source{src})
+	require.Error(t, err)
+	assert.Equal(t, `values.opt.y: the module has no field "y"`, oerrors.Explain(err).String())
 }

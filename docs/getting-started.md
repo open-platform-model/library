@@ -153,16 +153,19 @@ The error itself does not change: its text, `errors.Is`, `errors.As` and the `cu
 
 A finding quotes a value that the user wrote only when the kernel knows the schema of that field and knows that neither the field nor anything above or below it is a secret. That holds for:
 
-- a plain value (a string, a number, a boolean) that `ValidateConfigDetailed` or `SynthesizeInstance` refuses;
+- a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
 - an instance name or namespace.
 
-In every other case the finding names the type and not the value (`got a string, want int`): an instance directory, a render, the build of a module or catalog, a struct or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys.
+In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a struct or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys.
 
 ## Upgrading to 1.3.0
 
-No Go API changes or goes away, and no input that worked before is refused. `errors.Explain` is new. What you may see differently:
+No Go API changes or goes away. `errors.Explain` is new. What you may see differently:
 
 - Some error texts name the in-memory directory of a published module with another spelling (`/opm-registry-module/x.example~modules~app@v0@v0.1.0`). Do not parse such a path.
+- `ValidateConfigDetailed` now refuses a field that the schema does not have below an optional field (`opt: {y: 5}` where `#config` declares `opt?: {x?: int}`). `SynthesizeInstance` and `AcquireInstanceFromDir` refused such values already, so no instance that was accepted is refused now.
+- When an instance package does not build because a value is wrong, `AcquireInstanceFromDir` returns the error of the values check (`instance "web": #module.#config.replicas: ...`) instead of the build error.
+- An object given where the schema takes a plain value is reported as a wrong type only, without "field not allowed" for each of its fields.
 - A frontend that rewrites CUE error texts itself can use `errors.Explain` instead.
 
 ## Upgrading to 1.2.0

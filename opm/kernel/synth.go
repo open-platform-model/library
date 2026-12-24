@@ -227,7 +227,7 @@ func (k *Kernel) SynthesizeInstance(ctx context.Context, in InstanceInput) (*mod
 	// package.
 	inst, err := processInstance(spec)
 	if err != nil {
-		return nil, markValues(valuesMark{schema: configSchema, users: compiled, sources: in.Values},
+		return nil, markValues(valuesMark{schema: configSchema, users: compiled, sources: in.Values, instance: true},
 			fmt.Errorf("Kernel.SynthesizeInstance: %w", err))
 	}
 	// Stamp the staged tree synth built (the module's cloned overlay plus the

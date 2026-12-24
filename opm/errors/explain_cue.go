@@ -188,10 +188,23 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 		}
 	}
 	all.Positions = valueFirst(all.Positions, head.field, head.origins)
+	for _, c := range conflicts {
+		// The schema is known and the user's values give no one value, and the
+		// conflict has no place in a module: the user's own values differ.
+		if head.field.Schema != "" && head.field.Kind == "" && len(c.module) == 0 && len(c.user) > 1 {
+			x.add(c.finding())
+			return
+		}
+	}
 	switch {
 	case len(deeper) > 0:
 		// With one failing field, what it says about its form is certain.
 		if len(paths) == 1 {
+			if msg, ok := refusedByAll(deeper); ok {
+				all.Message = fmt.Sprintf("%s; one form fails at %s: %s",
+					noForm, strings.Join(deeper[0].path[len(head.path):], "."), msg)
+				break
+			}
 			// What one form does not have, another form may: name no
 			// field of the module.
 			one := *deeper[0]
@@ -211,6 +224,18 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 		all.Kind, all.Message = FindingMissing, "missing value"
 	}
 	x.add(all)
+}
+
+// refusedByAll words one field that several forms of a choice refuse, such as
+// the field that tells the forms apart: it names what the forms want.
+func refusedByAll(conflicts []*cueEntry) (string, bool) {
+	if len(conflicts) < 2 || slices.ContainsFunc(conflicts, func(c *cueEntry) bool {
+		return !strings.HasPrefix(c.format, "conflicting values") || len(c.args) < 2
+	}) {
+		return "", false
+	}
+	_, msg, ok := choiceMessage(conflicts[0], nil, conflicts)
+	return msg, ok
 }
 
 // choiceMessage words branches that each refuse the one value at head. ok is
@@ -405,13 +430,20 @@ func (c *cueEntry) conflictMessage() (FindingKind, string) {
 	default:
 		msg = "two different values"
 	}
-	files := map[string]bool{}
+	// Two values sources, or a source and the instance's own file when the
+	// kernel knows that the user's values give no one value.
+	own := c.field.Schema != "" && c.field.Kind == ""
+	files, sources := map[string]bool{}, 0
 	for _, p := range c.user {
-		if slices.Contains(c.origins, p.File) {
+		isSource := slices.Contains(c.origins, p.File)
+		if (isSource || own) && !files[p.File] {
 			files[p.File] = true
+			if isSource {
+				sources++
+			}
 		}
 	}
-	if len(files) > 1 {
+	if len(files) > 1 && sources > 0 {
 		msg += " (one values file adds to another and cannot override it)"
 	}
 	return FindingConflict, msg
@@ -562,6 +594,15 @@ func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 // namingFormats hold names of files, packages and fields, never a value.
 var namingFormats = []string{"package", "import", "duplicate key", "beside \"values\"", "reference", "undefined field"}
 
+// verbs matches a formatting verb, "%%" excluded.
+var verbs = regexp.MustCompile(`%[-+# 0-9.*]*[a-zA-Z]`)
+
+// namesThings reports whether a text built elsewhere quotes the name of a
+// package or a file.
+func namesThings(msg string) bool {
+	return strings.Contains(msg, "cannot find package") || strings.Contains(msg, "cannot find module") || strings.Contains(msg, " for file ")
+}
+
 // entryText is the message of ce with the messages of the errors it wraps,
 // cleaned and cut. An argument that can be a value of the user is left out
 // unless quote is set.
@@ -583,11 +624,18 @@ func entryText(ce cueerrors.Error, quote bool) string {
 	}
 	msg := format
 	if len(args) > 0 {
+		// An argument that was replaced is a string, whatever verb CUE wrote.
+		for i := range args {
+			if s, replaced := shown[i].(string); replaced && s != fmt.Sprint(args[i]) {
+				format = verbs.ReplaceAllString(format, "%v")
+				break
+			}
+		}
 		msg = fmt.Sprintf(format, shown...)
 	}
 	// A text about no field is a parser's or a decoder's, which can quote a
 	// word of the file.
-	if !named && (!quote || len(ce.Path()) == 0) {
+	if !named && !namesThings(msg) && (!quote || len(ce.Path()) == 0) {
 		msg = quoted.ReplaceAllStringFunc(msg, keepToken)
 	}
 	if cause := cueerrors.Unwrap(ce); cause != nil && !strings.Contains(msg, cause.Error()) {
