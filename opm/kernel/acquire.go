@@ -91,10 +91,9 @@ func (k *Kernel) AcquireModuleFromRegistry(ctx context.Context, modPath, version
 // root (the nearest ancestor holding cue.mod/module.cue, the directory
 // itself when it is the root or when no ancestor holds one), Pkg the package
 // directory relative to it, and Overlay every .cue file under Root (the
-// module's own cue.mod/module.cue included) keyed by its absolute path. The
-// package is built from that overlay, so Package and Source.Overlay come
-// from one read of the tree; a non-CUE file the package embeds is read from
-// the directory beneath the overlay.
+// module's own cue.mod/module.cue included) and every file their embed
+// attributes name, keyed by its absolute path. The package is built from that
+// overlay, so Package and Source.Overlay come from one read of the tree.
 //
 // Stamping the overlay is what makes the acquired module a valid
 // [Kernel.SynthesizeInstance] input ([module.Module.HasSource] reports true):
@@ -132,8 +131,8 @@ func (k *Kernel) AcquireModuleFromDir(ctx context.Context, dirPath string) (*mod
 // dirSource resolves dirPath, checks that it is a directory, and describes
 // the package in it as a Source: Root the enclosing module root and Pkg the
 // package directory relative to it ([sourceForDir]). With withOverlay it is
-// overlay mode, every .cue file under Root read once into Overlay; without,
-// it is on-disk mode (Overlay nil). The path check runs before anything else
+// overlay mode, every .cue file under Root, and every file their embed
+// attributes name, read once into Overlay; without, it is on-disk mode (Overlay nil). The path check runs before anything else
 // touches the tree, so a missing directory or a file path fails with the
 // loader's path error ([loader.CheckDir]) rather than as an unreadable tree.
 func dirSource(verb, dirPath string, spec loader.ArtifactSpec, withOverlay bool) (*module.Source, error) {
@@ -240,8 +239,8 @@ func (k *Kernel) AcquireCatalogFromRegistry(ctx context.Context, modPath, versio
 // root (the nearest ancestor holding cue.mod/module.cue, the directory
 // itself when it is the root or when no ancestor holds one), Pkg the package
 // directory relative to it, and Overlay every .cue file under Root (the
-// module's own cue.mod/module.cue included) keyed by its absolute path. As
-// for the module, the package is built from that overlay, so Package and
+// module's own cue.mod/module.cue included) and every file their embed
+// attributes name, keyed by its absolute path. As for the module, the package is built from that overlay, so Package and
 // Source.Overlay come from one read of the tree.
 //
 // Overlay mode is what makes [catalog.Catalog.Requires] answer identically
@@ -361,8 +360,8 @@ func (k *Kernel) AcquirePlatformFromDir(ctx context.Context, dirPath string) (*p
 // schema's own values unification in CUE. Nothing is filled from Go and
 // nothing is written into the caller's directory. The returned Source is
 // then overlay mode: the same Root and Pkg, with Overlay carrying every
-// on-disk .cue file plus the rendered values file, exactly as
-// load.Config.Overlay expects, so [Kernel.Render] imports the layered package
+// on-disk .cue file, every file they embed and the rendered values file,
+// exactly as load.Config.Overlay expects, so [Kernel.Render] imports the layered package
 // by source. A source conflicting with the package's own values or the
 // module's #config fails acquisition with the conflict attributed to the
 // source (its Origin), exactly as layered validation reports it.

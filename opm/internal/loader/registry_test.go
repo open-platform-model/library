@@ -404,3 +404,35 @@ func TestFetchArtifact_CatalogRefusesAnExistingSyntheticRoot(t *testing.T) {
 		return loader.FetchArtifact(context.Background(), cuecontext.New(), catPath+"@v1", "v1.0.0", opts, loader.CatalogSpec)
 	})
 }
+
+// registry-module-loading spec, "Staged overlay carries the files an embed
+// names".
+func TestFetchModule_OverlayCarriesEmbeddedFiles(t *testing.T) {
+	base := registrytest.UniquePath(t, "app")
+	modPath := base + "/hello"
+	mod := registrytest.ModuleFixture{
+		Path: modPath, Version: "0.0.1",
+		File: "@extern(embed)\n\npackage hello\nkind: \"Module\"\nmetadata: {name: \"hello\", modulePath: \"" + modPath +
+			"@v0\", version: \"0.0.1\"}\ndata: _ @embed(file=\"data.json\")\n",
+		Extra: map[string]string{
+			"LICENSE":   "MIT",
+			"data.json": `{"greeting": "hello"}`,
+		},
+	}
+	reg := registrytest.NewModuleRegistry(t, []registrytest.ModuleFixture{mod}, nil)
+
+	val, src, err := loader.FetchModule(
+		context.Background(), cuecontext.New(), modPath+"@v0", "v0.0.1",
+		loader.Options{Env: cueenv.Override(reg, "")})
+	require.NoError(t, err)
+	assert.Equal(t, "hello", lookupString(t, val, "data.greeting"))
+
+	var rels []string
+	for key := range src.Overlay {
+		rel, err := filepath.Rel(src.Root, key)
+		require.NoError(t, err)
+		rels = append(rels, filepath.ToSlash(rel))
+	}
+	sort.Strings(rels)
+	assert.Equal(t, []string{"cue.mod/module.cue", "data.json", "module.cue"}, rels)
+}

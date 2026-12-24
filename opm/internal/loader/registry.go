@@ -48,7 +48,8 @@ func FetchModule(ctx context.Context, cueCtx *cue.Context, modPath, version stri
 // source tree the build used, as the artifact [opmmodule.Source] in overlay
 // mode: the deterministic synthetic Root every overlay key sits under, plus
 // the Overlay carrying the module's .cue files (its own cue.mod/module.cue
-// included, nothing else: the set cue/load reads). A consumer reuses it to
+// included) and the files their embed attributes name, nothing else: the set
+// cue/load reads. A consumer reuses it to
 // build a follow-on package INSIDE the module's own main module — letting the
 // module's already-tidied cue.mod/module.cue drive transitive resolution —
 // without a second registry fetch (Principle V, CUE-native resolution). The
@@ -127,7 +128,7 @@ func FetchArtifact(ctx context.Context, cueCtx *cue.Context, modPath, version st
 		return cue.Value{}, nil, err
 	}
 
-	// Stage the fetched artifact's .cue files in memory under a deterministic
+	// Stage the fetched artifact's .cue and embedded files in memory under a deterministic
 	// synthetic root. A fetch carrying no .cue file is not an artifact. The
 	// root is predictable and cue/load merges a real directory beneath an
 	// overlay root into the load, so anything at the root on disk (which

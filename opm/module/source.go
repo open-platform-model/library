@@ -55,8 +55,9 @@ type Source struct {
 	// CUE package. Empty means the root package (".").
 	Pkg string
 
-	// Overlay maps absolute paths under Root to their file contents as bytes,
-	// cue.mod/module.cue included. Nil selects on-disk mode: the tree is read
+	// Overlay maps absolute paths under Root to their file contents as bytes:
+	// the .cue files, cue.mod/module.cue included, and the files their embed
+	// attributes name, so an entry need not be CUE. Nil selects on-disk mode: the tree is read
 	// from Root on the filesystem.
 	//
 	// Bytes, not cue/load's opaque source interface: every overlay the library
