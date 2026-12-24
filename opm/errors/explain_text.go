@@ -166,6 +166,14 @@ var (
 	rateLimited = regexp.MustCompile(`[45][0-9]{2} [A-Z][A-Za-z ]*: [^\n]*(?i:too ?many ?requests|rate.?limit)`)
 	// untrusted matches what Go says of a certificate it refuses.
 	untrusted = regexp.MustCompile(`x509: [^\n"]*`)
+	// moduleMajor matches a module with its major version alone.
+	moduleMajor = regexp.MustCompile(`[a-z0-9._-]+\.[a-z0-9._~/-]+@v\d+\b`)
+	// address matches a URL.
+	address = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"]*`)
+	// tlsFailure matches what Go says of a failed handshake.
+	tlsFailure = regexp.MustCompile(`tls: [a-zA-Z ]+`)
+	// plainWords matches a cause that holds no address and no credential.
+	plainWords = regexp.MustCompile(`^[a-zA-Z][a-zA-Z ,'-]{2,60}$`)
 	// damagedAnswer matches what CUE says of an answer it cannot read.
 	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF`)
 	// directFetch matches the frame of a fetch of one artifact.
@@ -333,4 +341,55 @@ func distance(a, b string) int {
 		}
 	}
 	return d[len(x)][len(y)]
+}
+
+// fetchSubject names the module a failed fetch was for, when the failure holds
+// no coordinate: the last one the cause names, else the one the wraps around
+// it name, with its version when they give one. It is "" for none.
+func fetchSubject(e *FetchError, whole error) string {
+	var texts []string
+	if e.Err != nil {
+		texts = append(texts, e.Err.Error())
+	}
+	if whole != nil {
+		texts = append(texts, whole.Error())
+	}
+	for _, pattern := range []*regexp.Regexp{moduleVersion, moduleMajor} {
+		for _, text := range texts {
+			// An address can hold a user name and a password.
+			if found := pattern.FindAllString(address.ReplaceAllString(text, ""), -1); len(found) > 0 {
+				return found[len(found)-1]
+			}
+		}
+	}
+	return ""
+}
+
+// causeEnd is what stopped a request that got no answer, in words that hold
+// nothing of the request.
+func causeEnd(cause string) string {
+	for _, c := range []struct{ match, say string }{
+		{"connection refused", "connection refused"},
+		{"connection reset", "connection reset by peer"},
+		{"network is unreachable", "network is unreachable"},
+		{"no route to host", "no route to host"},
+		{"timeout", "timed out"},
+		{"timed out", "timed out"},
+		{"deadline exceeded", "timed out"},
+	} {
+		if strings.Contains(cause, c.match) {
+			return c.say
+		}
+	}
+	if strings.HasSuffix(cause, "EOF") {
+		return "the connection was closed"
+	}
+	if m := tlsFailure.FindString(cause); m != "" {
+		return cut(m)
+	}
+	// Another cause is kept when its last part is plain words.
+	if i := strings.LastIndex(cause, ": "); i >= 0 && plainWords.MatchString(cause[i+2:]) {
+		return cause[i+2:]
+	}
+	return ""
 }

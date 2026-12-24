@@ -165,6 +165,7 @@ No Go API or classification changes. The sentences that `errors.Explain` gives f
 - A fetch that fails during a load no longer says that a package cannot be found. It says what the registry did: it limits requests, failed, sent a damaged answer, did not answer or refused access.
 - A not-found without an HTTP status reads `is not in the registry, or access to it is refused`: CUE reports a refused version lookup the same way as an absent one.
 - A certificate that is not trusted and a host name that cannot be resolved have sentences of their own.
+- A failed request names the module also when only a wrap of the error held it. `the registry did not answer` ends with what stopped the request (`connection refused`, `timed out`), never with its address.
 - Two values files that differ show both values for a plain field that is no secret.
 
 ## Upgrading to 1.3.0

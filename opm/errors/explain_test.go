@@ -226,3 +226,33 @@ func TestExplain_UnknownHost(t *testing.T) {
 		`cannot do HTTP request: Get "https://user:hunter2@nohost.invalid/v2/": dial tcp: lookup nohost.invalid on 127.0.0.53:53: no such host`)}
 	assert.Equal(t, []string{"the host name of the registry cannot be resolved, so a/b@v1.0.0 could not be fetched (no such host)"}, lines(err))
 }
+
+// A request that got no answer says what stopped it, and nothing of its
+// address.
+func TestExplain_UnreachableCause(t *testing.T) {
+	const request = `cannot do HTTP request: Get "https://user:hunter2@r.example/v2/a/b/manifests/v1.0.0": `
+	for cause, end := range map[string]string{
+		"dial tcp 10.0.0.1:443: connect: connection refused":      " (connection refused)",
+		"net/http: timeout awaiting response headers":             " (timed out)",
+		"context deadline exceeded":                               " (timed out)",
+		"EOF":                                                     " (the connection was closed)",
+		"remote error: tls: handshake failure":                    " (tls: handshake failure)",
+		"dial udp 127.0.0.53:53: server misbehaving":              " (server misbehaving)",
+		"proxyconnect tcp: dial https://user:hunter2@p.example/x": "",
+	} {
+		err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "a/b@v1.0.0", Err: errors.New(request + cause)}
+		assert.Equal(t, []string{"the registry did not answer for a/b@v1.0.0" + end}, lines(err), cause)
+	}
+}
+
+// A failure without a coordinate is named by what its cause or its wraps hold.
+func TestExplain_FetchSubjectFromTheChain(t *testing.T) {
+	refused := &oerrors.FetchError{Kind: oerrors.FetchUnauthorized, Err: errors.New("401 Unauthorized")}
+	for wrap, want := range map[string]string{
+		"resolving dependency a.example/dep@v1.2.0":     "a.example/dep@v1.2.0",
+		`schema OCILoader: loading "a.example/core@v1"`: "a.example/core@v1",
+		"reading https://u:pw.x@r.example@v9 then":      "a module that the build depends on",
+	} {
+		assert.Equal(t, []string{"the registry refused access to " + want}, lines(fmt.Errorf("%s: %w", wrap, refused)), wrap)
+	}
+}

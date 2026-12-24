@@ -221,7 +221,7 @@ func (x *explainer) walk(err error, ctx explainContext) {
 				ctx.authored = true
 			}
 		}
-		if x.typed(node, ctx) {
+		if x.typed(node, err, ctx) {
 			return
 		}
 		if _, ok := node.(cueerrors.Error); ok { //nolint:errorlint // as above
@@ -283,14 +283,14 @@ const unmatchedMessage = "nothing on this platform can render it"
 
 // typed adds the findings of one typed error of this package and reports
 // whether node is one.
-func (x *explainer) typed(node error, ctx explainContext) bool {
+func (x *explainer) typed(node, whole error, ctx explainContext) bool {
 	platform := func(path, format string, args ...any) {
 		x.add(Finding{Kind: FindingPlatform, Path: path, Message: fmt.Sprintf(format, args...)})
 	}
 	var target *FetchError
 	switch e := node.(type) { //nolint:errorlint // the walk looks at each node itself
 	case *FetchError:
-		x.fetch(e)
+		x.fetch(e, whole)
 	case *UnresolvedDemandsError:
 		for _, d := range e.Demands {
 			platform(componentPath(d.Component), "%s", demandMessage(d))
@@ -339,7 +339,7 @@ func (x *explainer) typed(node error, ctx explainContext) bool {
 		// Its CUE error says which import; keep it, but keep looking for a
 		// registry answer under it.
 		if errors.As(e.Err, &target) {
-			x.fetch(target)
+			x.fetch(target, whole)
 			return true
 		}
 		return false
@@ -352,15 +352,13 @@ func (x *explainer) typed(node error, ctx explainContext) bool {
 // fetch adds the finding of a failed registry request. When the request was
 // made to resolve an import, the module and the place of the import are read
 // from the error of CUE.
-func (x *explainer) fetch(e *FetchError) {
+func (x *explainer) fetch(e *FetchError, whole error) {
 	f := Finding{Kind: FindingRegistry}
 	what := e.Coordinate
+	if what == "" {
+		what = fetchSubject(e, whole)
+	}
 	if e.Err != nil {
-		if what == "" {
-			if found := moduleVersion.FindAllString(e.Err.Error(), -1); len(found) > 0 {
-				what = found[len(found)-1]
-			}
-		}
 		for _, ce := range cueerrors.Errors(e.Err) {
 			if p := ce.Position(); p.IsValid() {
 				if pos, ok := userPosition(p.Filename(), p.Line(), p.Column()); ok {
@@ -406,7 +404,11 @@ func fetchMessage(e *FetchError, what string) string {
 		if strings.Contains(cause, unknownHost) {
 			return fmt.Sprintf("the host name of the registry cannot be resolved, so %s could not be fetched (%s)", what, unknownHost)
 		}
-		return "the registry did not answer for " + what
+		msg := "the registry did not answer for " + what
+		if end := causeEnd(cause); end != "" {
+			msg += " (" + end + ")"
+		}
+		return msg
 	case damagedAnswer.MatchString(cause):
 		return damagedMessage(what)
 	}

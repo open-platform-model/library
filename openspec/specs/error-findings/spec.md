@@ -55,6 +55,8 @@ The findings that `errors.Explain` reads off an error of the kernel, so that eve
 - **WHEN** a fetch fails, by itself, for a dependency or for an import of a values file
 - **THEN** one finding names the module and version and says that the registry limits requests, failed, sent a damaged answer, did not answer or refused access, that its certificate is not trusted or its host name cannot be resolved, or that the module is not in the registry
 - **AND** no failure reads as a package that cannot be found
+- **AND** a failure that carries no coordinate is named by the module that its cause or a wrap around it holds
+- **AND** a request that got no answer says what stopped it, and nothing of its address
 - **AND** a not-found that carries no status reads `is not in the registry, or access to it is refused`, because a refused lookup reads the same
 
 ### Requirement: Findings are bounded
