@@ -57,7 +57,7 @@ func NewRegistry(mapping string) *Registry {
 // environment) and a modregistry client over it. It is the constructor a
 // Registry uses unless a test replaces it.
 func NewClient(env []string) (*modregistry.Client, error) {
-	resolver, err := modconfig.NewResolver(&modconfig.Config{Env: env})
+	resolver, err := modconfig.NewResolver(&modconfig.Config{Env: env, Transport: Transport()})
 	if err != nil {
 		return nil, err
 	}

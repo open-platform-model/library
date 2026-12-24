@@ -13,6 +13,7 @@ import (
 	"cuelang.org/go/mod/modconfig"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/cueenv"
 	opmmodule "github.com/open-platform-model/library/opm/module"
 )
 
@@ -33,6 +34,16 @@ type Options struct {
 	// cache of that operation's own. Nil lets cue/load (or [FetchArtifact])
 	// build one for the call from Env, as before the kernel shared a client.
 	Registry modconfig.Registry
+}
+
+// LoadRegistry is the registry of one cue/load build: the caller's, else one
+// built from Env when the build first needs it
+// ([cueenv.LazyModuleRegistry]).
+func (o Options) LoadRegistry() modconfig.Registry {
+	if o.Registry != nil {
+		return o.Registry
+	}
+	return cueenv.LazyModuleRegistry(o.Env)
 }
 
 // CheckDir reports whether dir exists and is a directory, in the words every
@@ -119,10 +130,7 @@ func LoadDir(cueCtx *cue.Context, src *opmmodule.Source, opts Options, spec Arti
 	}
 	rel := strings.TrimPrefix(src.Pkg, "./")
 
-	cfg := &load.Config{Env: opts.Env}
-	if opts.Registry != nil {
-		cfg.Registry = opts.Registry
-	}
+	cfg := &load.Config{Env: opts.Env, Registry: opts.LoadRegistry()}
 	// pkgDir is the package directory in both modes, so a build or gate error
 	// names the package that failed. root is the directory the load is
 	// reported against: the package directory on disk, the module root in

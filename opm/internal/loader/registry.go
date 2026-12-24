@@ -9,6 +9,7 @@ import (
 	"cuelang.org/go/mod/module"
 
 	oerrors "github.com/open-platform-model/library/opm/errors"
+	"github.com/open-platform-model/library/opm/internal/cueenv"
 	"github.com/open-platform-model/library/opm/internal/modversion"
 	"github.com/open-platform-model/library/opm/internal/sourcetree"
 	opmmodule "github.com/open-platform-model/library/opm/module"
@@ -105,7 +106,7 @@ func FetchArtifact(ctx context.Context, cueCtx *cue.Context, modPath, version st
 
 	reg := opts.Registry
 	if reg == nil {
-		built, err := modconfig.NewRegistry(&modconfig.Config{Env: opts.Env})
+		built, err := cueenv.ModuleRegistry(modconfig.Config{Env: opts.Env})
 		if err != nil {
 			return cue.Value{}, nil, fmt.Errorf("building module registry resolver: %w", err)
 		}

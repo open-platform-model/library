@@ -208,9 +208,7 @@ func Build(cueCtx *cue.Context, staged *Staged, opts loader.Options) (cue.Value,
 		Dir:        staged.Dir,
 		ModuleRoot: staged.Dir,
 		Env:        opts.Env,
-	}
-	if opts.Registry != nil {
-		cfg.Registry = opts.Registry
+		Registry:   opts.LoadRegistry(),
 	}
 	if len(staged.Overlay) > 0 {
 		cfg.Overlay = make(map[string]load.Source, len(staged.Overlay))
