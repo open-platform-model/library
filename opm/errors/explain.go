@@ -140,7 +140,7 @@ func (e Explanation) String() string {
 // [github.com/open-platform-model/library/opm/kernel.Kernel.ValidateConfigDetailed],
 // SynthesizeInstance or AcquireInstanceFromDir, and for an instance name or
 // namespace. In every other case, a render and a module or catalog build among
-// them, and for every struct or list, a finding names the type and not the
+// them, and for every group of fields or list, a finding names the type and not the
 // value. Constants and bounds of a schema are shown, and so are field names.
 func Explain(err error) (out Explanation) {
 	if err == nil {

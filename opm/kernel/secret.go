@@ -59,6 +59,7 @@ func markValues(mark valuesMark, err error) error {
 		rel := path[1:]
 		f := diaghint.Field{Quote: mayQuote(mark.schema, rel)}
 		f.Schema = schemaText(mark.schema, rel)
+		f.Fields = fieldNames(mark.schema, rel)
 		for _, source := range mark.users {
 			if lit := literalOf(lookupField(source, rel)); lit != "" {
 				f.Literals = append(f.Literals, lit)
@@ -168,6 +169,33 @@ func branchChildren(v cue.Value, name string, depth int) []cue.Value {
 		out = append(out, branchChildren(a, name, depth+1)...)
 	}
 	return out
+}
+
+// fieldNames names the fields the schema declares at path, in its order. It
+// gives none when the path is not known, or when the field or anything above
+// it is a secret.
+func fieldNames(config cue.Value, path []string) []string {
+	v := config
+	for i := 0; ; i++ {
+		if !v.Exists() || isSecret(v, 0) {
+			return nil
+		}
+		if i == len(path) {
+			break
+		}
+		v = childOf(v, diaghint.Unquote(path[i]))
+	}
+	iter, err := v.Fields(cue.Optional(true))
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for iter.Next() {
+		if sel := iter.Selector(); sel.IsString() && !strings.HasPrefix(sel.Unquoted(), "$") {
+			names = append(names, sel.Unquoted())
+		}
+	}
+	return names
 }
 
 // mayQuote reports whether a value of the field at path may be shown: every

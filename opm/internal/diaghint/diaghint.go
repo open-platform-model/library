@@ -52,6 +52,11 @@ type Field struct {
 	// value the schema takes from another field is not.
 	Schema string
 
+	// Fields are the names of the fields the schema declares at the field, in
+	// its order, when it takes a group of fields. Empty for a secret and for
+	// anything below one.
+	Fields []string
+
 	// File, Line and Column are the place of the user's value.
 	File         string
 	Line, Column int

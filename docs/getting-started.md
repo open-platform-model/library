@@ -156,7 +156,7 @@ A finding quotes a value that the user wrote only when the kernel knows the sche
 - a plain value (a string, a number, a boolean) that `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir` refuses against the module's `#config`;
 - an instance name or namespace.
 
-In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a struct or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys.
+In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
 ## Upgrading to 1.3.0
 

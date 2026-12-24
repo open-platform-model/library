@@ -60,10 +60,10 @@ func TestExplain_EverydayMistakes(t *testing.T) {
 		{"misspelt field", `replcas: 3`, `replcas: 3`, "values.replcas", `the module has no field "replcas", did you mean "replicas"?`},
 		{"out of bounds", `replicas: 50`, `replicas: 50`, "values.replicas", `50 is out of bounds, want <=10`},
 		{"not one of", `mode: "live"`, `mode: live`, "values.mode", `got string "live", want one of "dev", "prod"`},
-		{"image as a string", `image: "nginx:1.28"`, `image: "nginx:1.28"`, "values.image", `got a string, want a struct`},
+		{"image as a string", `image: "nginx:1.28"`, `image: "nginx:1.28"`, "values.image", `got a string, want a group of fields: repository, tag, pullPolicy`},
 		{"tag as a number", `image: tag: 1.28`, `image: {tag: 1.28}`, "values.image.tag", `got float 1.28, want string`},
-		{"struct as a string", `storage: "10Gi"`, `storage: 10Gi`, "values.storage", `got a string, want a struct`},
-		{"secret as a string", `password: "HUNTER2"`, `password: HUNTER2`, "values.password", `got a string, want a struct`},
+		{"group as a string", `storage: "10Gi"`, `storage: 10Gi`, "values.storage", `got a string, want a group of fields: size`},
+		{"secret as a string", `password: "HUNTER2"`, `password: HUNTER2`, "values.password", `got a string, want a group of fields`},
 	} {
 		base := []string{host}
 		if tc.path != "values.plain" {

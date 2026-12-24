@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/open-platform-model/library/opm/internal/diaghint"
 )
 
 const (
@@ -108,6 +110,7 @@ func clean(text string) string {
 		}
 		return "a generated file"
 	})
+	text = cueWords.Replace(text)
 	for _, r := range rewrites {
 		if m := r.match.FindStringSubmatchIndex(text); m != nil {
 			text = string(r.match.ExpandString(nil, r.to, text, m))
@@ -134,6 +137,13 @@ var rewrites = []struct {
 	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`},
 	{regexp.MustCompile(`(?s)^.*?(expected [^,]*?(?:'[^']*'[^,]*?)*), found ('[^']*').*$`), `syntax error: $1, found $2`},
 }
+
+// cueWords says in words what CUE calls a struct.
+var cueWords = strings.NewReplacer(
+	"in struct literal", "between { and }",
+	"a struct", group,
+	"type struct", "type group of fields",
+)
 
 // tokenNames says in words what a parser calls its tokens.
 var tokenNames = strings.NewReplacer(
@@ -216,9 +226,28 @@ func isCompound(s string) bool {
 	return strings.HasPrefix(s, "{") || strings.HasPrefix(s, "[")
 }
 
-// withArticle is "a string", "an int", "null".
+// group is what a message calls a CUE struct.
+const group = "a group of fields"
+
+// maxNamed bounds the fields a message names.
+const maxNamed = 4
+
+// named adds the fields of the schema to a message that wants a group of them.
+func named(msg string, f diaghint.Field) string {
+	if !strings.HasSuffix(msg, "want "+group) || len(f.Fields) == 0 {
+		return msg
+	}
+	if len(f.Fields) > maxNamed {
+		return msg + ": " + strings.Join(f.Fields[:maxNamed], ", ") + " and more"
+	}
+	return msg + ": " + strings.Join(f.Fields, ", ")
+}
+
+// withArticle is "a string", "an int", "null", "a group of fields".
 func withArticle(kind string) string {
 	switch kind {
+	case "struct":
+		return group
 	case "null":
 		return kind
 	case "int":

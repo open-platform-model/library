@@ -81,9 +81,9 @@ func TestExplain_ValuesRefusals(t *testing.T) {
 		"pattern":           {`{"name":"AB",` + ok + `}`, []string{`values.name: "AB" does not match the pattern "^[a-z]+$"`}},
 		"one of":            {`{"mode":"z",` + ok + `}`, []string{`values.mode: got string "z", want one of "a", "b", "c"`}},
 		"plain type":        {`{"image":{"tag":5},"req":"x"}`, []string{`values.image.tag: got int 5, want string`}},
-		"struct wanted":     {`{"image":"nginx","req":"x"}`, []string{`values.image: got a string, want a struct`}},
+		"group wanted":      {`{"image":"nginx","req":"x"}`, []string{`values.image: got a string, want a group of fields: tag, repo`}},
 		"missing":           {`{"image":{}}`, []string{`values.image.tag: missing value, want string`, `values.req: missing value: this field is required`, `values.s: missing value`}},
-		"secret wrong type": {`{"password":"hunter2",` + ok + `}`, []string{`values.password: got a string, want a struct`}},
+		"secret wrong type": {`{"password":"hunter2",` + ok + `}`, []string{`values.password: got a string, want a group of fields`}},
 		"secret inner":      {`{"password":{"value":12345},` + ok + `}`, []string{`values.password: matches none of the forms this field accepts; one form fails at value: got an int, want string`}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -188,7 +188,7 @@ func TestExplain_ValidateConfigDetailed(t *testing.T) {
 	got := oerrors.Explain(fmt.Errorf("values do not satisfy #config: %w", err))
 	assert.ElementsMatch(t, []string{
 		`values.cms: got string "three", want int`,
-		`values.password: got a string, want a struct`,
+		`values.password: got a string, want a group of fields`,
 	}, strings.Split(got.String(), "\n"))
 }
 
@@ -230,14 +230,14 @@ debugValues: {}
 `)
 	for values, want := range map[string]string{
 		`mode: {m: 1}`:                 `values.mode: matches none of the forms this field accepts; one form fails at m: the field "m" is not allowed here`,
-		`fixed: {a: 1}`:                `values.fixed: got a struct, want "auto"`,
+		`fixed: {a: 1}`:                `values.fixed: got a group of fields, want "auto"`,
 		`range: 50`:                    `values.range: 50 is out of bounds, want <=10 or >=100`,
 		`portOrAuto: -1`:               `values.portOrAuto: -1 is not accepted, want "auto" or >0`,
-		`port: {a: 1}`:                 `values.port: got a struct, want int or string`,
+		`port: {a: 1}`:                 `values.port: got a group of fields, want int or string`,
 		`port: true`:                   `values.port: got bool true, want int or string`,
 		`nul: 5`:                       `values.nul: got int 5, want null or string`,
 		`lit: 5`:                       `values.lit: got int 5, want one of "a", null`,
-		`list: {a: 1}`:                 `values.list: got a struct, want a list`,
+		`list: {a: 1}`:                 `values.list: got a group of fields, want a list`,
 		`kind: {type: "a", x: "s"}`:    `values.kind: matches none of the forms this field accepts`,
 		`img: {tag: "a", digest: "b"}`: `values.img: matches none of the forms this field accepts`,
 		`deep: a: b: c: 3`:             `values.deep.a: matches none of the forms this field accepts`,
@@ -358,4 +358,26 @@ func TestExplain_StrayFieldBelowAnOptionalField(t *testing.T) {
 	err := k.ValidateConfigDetailed(mod.Package.LookupPath(cue.ParsePath("#config")), []kernel.Source{src})
 	require.Error(t, err)
 	assert.Equal(t, `values.opt.y: the module has no field "y"`, oerrors.Explain(err).String())
+}
+
+// A group of fields is named by up to four of the schema's fields, and by none
+// at or below a secret.
+func TestExplain_GroupOfFields(t *testing.T) {
+	k, mod := publishSynthModule(t, "explaingroup", "0.1.0", `
+#config: {
+	five?: {a?: int, b?: int, c?: int, d?: int, e?: int}
+	name?: string
+	sec?: {$opm: "secret", $secretName: "a", $dataKey: "b", inner: {x: int}}
+}
+debugValues: {}
+#components: {}
+`)
+	for values, want := range map[string]string{
+		`five: 1`:       `values.five: got an int, want a group of fields: a, b, c, d and more`,
+		`name: {a: 1}`:  `values.name: got a group of fields, want string`,
+		`sec: "x"`:      `values.sec: got a string, want a group of fields`,
+		`sec: inner: 5`: `values.sec.inner: got an int, want a group of fields`,
+	} {
+		assert.Equal(t, []string{want}, explained(t, k, mod, "x", "{"+values+"}"), values)
+	}
 }

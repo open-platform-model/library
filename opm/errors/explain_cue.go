@@ -215,7 +215,7 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 		}
 	case len(here) > 0 && len(constraints)+len(conflicts) == len(here):
 		if kind, msg, ok := choiceMessage(head, constraints, conflicts); ok {
-			all.Kind, all.Message = kind, msg
+			all.Kind, all.Message = kind, named(msg, head.field)
 		}
 	case len(here) == 1:
 		f := here[0].finding()
@@ -374,17 +374,20 @@ func (c *cueEntry) finding() Finding {
 	default:
 		f.Message = c.msg
 	}
+	f.Message = named(f.Message, c.field)
 	return f
 }
 
 var formKey = regexp.MustCompile(`(?:^|[{,]\s*)([A-Za-z][\w-]*)[!]?:`)
 
-// missingMessage words a value that nothing sets. For a choice of structs it
+// missingMessage words a value that nothing sets. For a choice of groups it
 // names the fields of each form, which are words of the schema.
 func missingMessage(path, want string) string {
 	switch {
 	case path == diaghint.ValuesRoot:
 		return "no values were given"
+	case want == "struct":
+		return "missing value, want " + group
 	case isKind(want) && want != "_":
 		return "missing value, want " + want
 	}

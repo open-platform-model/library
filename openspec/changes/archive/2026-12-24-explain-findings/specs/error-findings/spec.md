@@ -19,6 +19,11 @@
 - **WHEN** a component reads a value that the module's `#config` refuses, and the instance package therefore does not build
 - **THEN** the finding names `values.<field>` and the user's file and line, not the component's workings
 
+#### Scenario: A plain value where a group of fields is wanted
+
+- **WHEN** a string is given for `image`, whose schema declares `repository`, `tag` and `digest`
+- **THEN** the finding reads `values.image: got a string, want a group of fields: repository, tag, digest`, with at most four names and none for a secret
+
 #### Scenario: A disjunction is one finding
 
 - **WHEN** a value fails every branch of a disjunction
