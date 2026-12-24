@@ -78,12 +78,12 @@ func TestExplain_ValuesRefusals(t *testing.T) {
 		"over the bound":    {`{"replicas":1000,` + ok + `}`, []string{`values.replicas: 1000 is out of bounds, want <=200`}},
 		"under the bound":   {`{"replicas":-1,` + ok + `}`, []string{`values.replicas: -1 is out of bounds, want >=0`}},
 		"pattern":           {`{"name":"AB",` + ok + `}`, []string{`values.name: "AB" does not match the pattern "^[a-z]+$"`}},
-		"one of":            {`{"mode":"z",` + ok + `}`, []string{`values.mode: got "z", want one of "a", "b", "c"`}},
+		"one of":            {`{"mode":"z",` + ok + `}`, []string{`values.mode: got string "z", want one of "a", "b", "c"`}},
 		"plain type":        {`{"image":{"tag":5},"req":"x"}`, []string{`values.image.tag: got int 5, want string`}},
-		"struct wanted":     {`{"image":"nginx","req":"x"}`, []string{`values.image: got string "nginx", want a struct`}},
+		"struct wanted":     {`{"image":"nginx","req":"x"}`, []string{`values.image: got a string, want a struct`}},
 		"missing":           {`{"image":{}}`, []string{`values.image.tag: missing value, want string`, `values.req: missing value: this field is required`, `values.s: missing value`}},
-		"secret wrong type": {`{"password":"hunter2",` + ok + `}`, []string{`values.password: wrong value for a secret field (the value is not shown)`}},
-		"secret inner":      {`{"password":{"value":12345},` + ok + `}`, []string{`values.password.value: wrong value for a secret field (the value is not shown)`}},
+		"secret wrong type": {`{"password":"hunter2",` + ok + `}`, []string{`values.password: got a string, want a struct`}},
+		"secret inner":      {`{"password":{"value":12345},` + ok + `}`, []string{`values.password: matches none of the forms this field accepts; one form fails at value: got an int, want string`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := explained(t, k, mod, "x", tc.values)
@@ -140,7 +140,7 @@ func TestExplain_ValuesRefusals(t *testing.T) {
 		require.Len(t, got, 1)
 		assert.Equal(t, "values.replicas", got[0].Path)
 		assert.Equal(t, oerrors.FindingConflict, got[0].Kind)
-		assert.Equal(t, "two different values: 1 and 3 (one values file adds to another and cannot override it)", got[0].Message)
+		assert.Equal(t, "two different values of type int (one values file adds to another and cannot override it)", got[0].Message)
 		assert.ElementsMatch(t, []string{"a.cue:1:20", "b.cue:1:19"}, []string{got[0].Positions[0].String(), got[0].Positions[1].String()})
 	})
 }
@@ -187,7 +187,7 @@ func TestExplain_ValidateConfigDetailed(t *testing.T) {
 	got := oerrors.Explain(fmt.Errorf("values do not satisfy #config: %w", err))
 	assert.ElementsMatch(t, []string{
 		`values.cms: got string "three", want int`,
-		`values.password: wrong value for a secret field (the value is not shown)`,
+		`values.password: got a string, want a struct`,
 	}, strings.Split(got.String(), "\n"))
 }
 
@@ -203,4 +203,110 @@ func TestExplain_InstanceDirectory(t *testing.T) {
 	assert.Equal(t, `values.mesage: the module has no field "mesage", did you mean "message"?`, got[0].String())
 	require.Len(t, got[0].Positions, 1)
 	assert.Equal(t, filepath.Join(dir, "instance.cue"), got[0].Positions[0].File)
+}
+
+// A sentence about sides or forms is given only when it is certain.
+func TestExplain_NeverFalse(t *testing.T) {
+	k, mod := publishSynthModule(t, "certain", "0.1.0", `
+#config: {
+	mode?: "auto" | {n: int}
+	fixed: "auto" | *"auto"
+	range?: (int & >=1 & <=10) | (int & >=100 & <=200)
+	portOrAuto?: (int & >0) | "auto"
+	port?: int | string
+	nul?: null | string
+	lit?: "a" | null
+	list?: [...string]
+	kind?: {type: "a", x: int} | {type: "b", y: string}
+	img?: {tag: string} | {digest: string}
+	deep?: {a: 1|2|{b: 1|2|{c: 1|2}}}
+	mk?: {[=~"^[a-z]+$"]: int}
+	opt?: {name: string}
+	either?: {tag: string} | {digest: string, algo: string}
+}
+debugValues: {}
+#components: foo: {metadata: name: "foo"}
+`)
+	for values, want := range map[string]string{
+		`mode: {m: 1}`:                 `values.mode: matches none of the forms this field accepts; one form fails at m: the field "m" is not allowed here`,
+		`fixed: {a: 1}`:                `values.fixed: got a struct, want "auto"`,
+		`range: 50`:                    `values.range: 50 is out of bounds, want <=10 or >=100`,
+		`portOrAuto: -1`:               `values.portOrAuto: -1 is not accepted, want "auto" or >0`,
+		`port: {a: 1}`:                 `values.port: got a struct, want int or string`,
+		`port: true`:                   `values.port: got bool true, want int or string`,
+		`nul: 5`:                       `values.nul: got int 5, want null or string`,
+		`lit: 5`:                       `values.lit: got int 5, want one of "a", null`,
+		`list: {a: 1}`:                 `values.list: got a struct, want a list`,
+		`kind: {type: "a", x: "s"}`:    `values.kind: matches none of the forms this field accepts`,
+		`img: {tag: "a", digest: "b"}`: `values.img: matches none of the forms this field accepts`,
+		`deep: a: b: c: 3`:             `values.deep.a: matches none of the forms this field accepts`,
+		`mk: {A1: 1}`:                  `values.mk.A1: the field "A1" is not allowed here`,
+		`opt: {nam: "x"}`:              `values.opt.nam: the module has no field "nam", did you mean "name"?`,
+		`either: {digets: "x"}`:        `values.either.digets: the module has no field "digets", did you mean "digest"?`,
+	} {
+		t.Run(values, func(t *testing.T) {
+			got := explained(t, k, mod, "x", "{"+values+"}")
+			if strings.HasPrefix(values, "opt:") {
+				assert.Contains(t, got, want)
+				return
+			}
+			assert.Equal(t, []string{want}, got)
+		})
+	}
+}
+
+// A decoder's message stays when a values file cannot be read.
+func TestExplain_BrokenValuesFileKeepsTheReason(t *testing.T) {
+	k := newSynthKernel(t)
+	path := filepath.Join(t.TempDir(), "a.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("a: [1\n"), 0o600))
+	_, err := k.LoadSourceFromFile(path)
+	require.Error(t, err)
+	assert.Contains(t, oerrors.Explain(err).String(), "did not find expected ',' or ']'")
+}
+
+// A dependency that the registry lacks is named, with the line that asks for it.
+func TestExplain_MissingDependencyIsNamed(t *testing.T) {
+	k, _, modPath := publishSynthModuleAt(t, "explaindep", "0.1.0", explainBody)
+	dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.9.0", "myrel", "default", "{}", nil)
+	_, err := k.AcquireInstanceFromDir(context.Background(), dir)
+	require.Error(t, err)
+	got := oerrors.Explain(err).Findings
+	require.Len(t, got, 1)
+	assert.Equal(t, modPath+"@v0.9.0 is not in the registry", got[0].Message)
+	require.NotEmpty(t, got[0].Positions)
+	assert.Equal(t, filepath.Join(dir, "instance.cue"), got[0].Positions[0].File)
+}
+
+// An instance directory shows types and no value, at the user's own field, and
+// the file the kernel renders beside it is no position.
+func TestExplain_InstanceDirectoryWithValuesFiles(t *testing.T) {
+	k, _, modPath := publishSynthModuleAt(t, "explaindirs", "0.1.0", explainBody)
+	dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.1.0",
+		"myrel", "default", `{image: tag: "a", req: "x"}`, nil)
+	_, err := k.AcquireInstanceFromDir(context.Background(), dir, mustSource(t, k, "/values/bad.cue", `cms: "three"`))
+	require.Error(t, err)
+	got := oerrors.Explain(err).Findings
+	require.Len(t, got, 1, "%v", err)
+	assert.Equal(t, "values.cms", got[0].Path)
+	assert.NotContains(t, got[0].Message, "three")
+	require.NotEmpty(t, got[0].Positions)
+	assert.Equal(t, "/values/bad.cue", got[0].Positions[0].File)
+	for _, p := range got[0].Positions {
+		assert.NotContains(t, p.File, "opm-values.cue")
+		assert.NotContains(t, p.File, "opm-synth-instance")
+	}
+	assert.NotEmpty(t, got[0].ModulePositions)
+}
+
+// The schema of a module that does not build is the author's: its path stays,
+// and no value is shown.
+func TestExplain_ModuleDirectoryKeepsTheSchemaPath(t *testing.T) {
+	k := newSynthKernel(t)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "cue.mod", "module.cue"), "module: \"example.com/e@v0\"\nlanguage: version: \"v0.17.0\"\n")
+	writeFile(t, filepath.Join(dir, "module.cue"), "package e\n#config: a: int & \"secretive\"\nkind: \"Module\"\n")
+	_, err := k.AcquireModuleFromDir(context.Background(), dir)
+	require.Error(t, err)
+	assert.Equal(t, "#config.a: two different values: an int and a string", oerrors.Explain(err).String())
 }

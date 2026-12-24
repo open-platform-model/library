@@ -1,35 +1,91 @@
 package kernel
 
 import (
+	"fmt"
 	"slices"
+	"strconv"
 
 	"cuelang.org/go/cue"
+	cueerrors "cuelang.org/go/cue/errors"
 
 	"github.com/open-platform-model/library/opm/internal/corepath"
 	"github.com/open-platform-model/library/opm/internal/diaghint"
 	"github.com/open-platform-model/library/opm/schema"
 )
 
-// secretDepth bounds the walk of a #config for secret fields, so a
-// self-referencing schema ends.
+// secretDepth bounds the walk of a schema, so a self-referencing one ends.
 const secretDepth = 12
+
+// markedFields bounds the fields a mark describes. An explanation lists far
+// fewer findings, and a field that is not described shows types only.
+const markedFields = 200
 
 // secretPath is the field that marks a schema as a secret.
 var secretPath = cue.MakePath(cue.Str("$opm"))
 
-// markSecrets returns err, marked with the secret fields of configSchema when
-// it has any, so that [oerrors.Explain] prints no value of one. A nil err and
-// a schema with no secret field leave err as it is.
-func markSecrets(configSchema cue.Value, err error) error {
-	if err == nil || !configSchema.Exists() {
-		return err
+// valuesMark is what [markValues] records about an error.
+type valuesMark struct {
+	// schema is the #config, the zero value when it is not known.
+	schema cue.Value
+	// hideValues keeps every value of the user out of a finding.
+	hideValues bool
+	// users are the values of the call, in the context of the error.
+	users []cue.Value
+	// sources are the values sources of the call.
+	sources []Source
+}
+
+// markValues returns err, marked with what the kernel knows about the values
+// behind it, so that [oerrors.Explain] can say what the user wrote and quote it
+// only where the schema shows that it is no secret. A nil err stays nil.
+func markValues(mark valuesMark, err error) error {
+	if err == nil {
+		return nil
 	}
-	var paths [][]string
-	findSecrets(configSchema, nil, &paths)
-	if len(paths) == 0 {
-		return err
+	// An absent value adds nothing.
+	user := unifyValues(slices.DeleteFunc(slices.Clone(mark.users), func(v cue.Value) bool { return !v.Exists() }))
+	fields := map[string]diaghint.Field{}
+	for _, ce := range cueerrors.Errors(err) {
+		path, internal := diaghint.Path(ce.Path(), true, false)
+		if internal || len(path) == 0 || path[0] != diaghint.ValuesRoot {
+			continue
+		}
+		key := diaghint.Key(path)
+		if _, done := fields[key]; done || len(fields) >= markedFields {
+			continue
+		}
+		rel := path[1:]
+		f := diaghint.Field{Quote: !mark.hideValues && mayQuote(mark.schema, rel)}
+		if s := lookupField(mark.schema, rel); s.Exists() {
+			f.Schema = fmt.Sprint(s)
+		}
+		for _, source := range mark.users {
+			if lit := literalOf(lookupField(source, rel)); lit != "" {
+				f.Literals = append(f.Literals, lit)
+			}
+		}
+		if v := lookupField(user, rel); v.Exists() && v.Err() == nil {
+			f.Kind = v.IncompleteKind().String()
+			f.Literal = literalOf(v)
+			if pos := v.Pos(); pos.IsValid() {
+				f.File, f.Line, f.Column = pos.Filename(), pos.Line(), pos.Column()
+			}
+		}
+		fields[key] = f
 	}
-	return &diaghint.Secret{Err: err, Paths: paths}
+	origins := make([]string, 0, len(mark.sources))
+	for _, s := range mark.sources {
+		origins = append(origins, s.Origin)
+	}
+	return &diaghint.Values{Err: err, Fields: fields, Origins: origins}
+}
+
+// literalOf is a plain value as CUE writes it, "" for anything else.
+func literalOf(v cue.Value) string {
+	if !v.Exists() || v.Err() != nil || v.IncompleteKind()&(cue.StructKind|cue.ListKind) != 0 || !v.IsConcrete() {
+		return ""
+	}
+	return fmt.Sprint(v)
 }
 
 // configOf is the #config of the module an instance spec is built on.
@@ -37,45 +93,72 @@ func configOf(spec cue.Value) cue.Value {
 	return spec.LookupPath(schema.Module).LookupPath(corepath.Config)
 }
 
-// isSecret reports whether v, or one branch of the disjunction v is, carries
-// the secret mark.
+// lookupField is the value or schema at the path of names below v, the zero
+// value when it cannot be told. A name below a list is an index; a name that a
+// struct does not declare is looked up through its patterns.
+func lookupField(v cue.Value, path []string) cue.Value {
+	for _, p := range path {
+		v = childOf(v, diaghint.Unquote(p))
+		if !v.Exists() {
+			break
+		}
+	}
+	return v
+}
+
+func childOf(v cue.Value, name string) cue.Value {
+	if !v.Exists() {
+		return cue.Value{}
+	}
+	if v.IncompleteKind() == cue.ListKind {
+		n, err := strconv.Atoi(name)
+		if err != nil {
+			return cue.Value{}
+		}
+		if elem := v.LookupPath(cue.MakePath(cue.Index(n))); elem.Exists() {
+			return elem
+		}
+		return v.LookupPath(cue.MakePath(cue.AnyIndex))
+	}
+	if child := v.LookupPath(cue.MakePath(cue.Str(name))); child.Exists() {
+		return child
+	}
+	return v.LookupPath(cue.MakePath(cue.Str(name).Optional()))
+}
+
+// mayQuote reports whether a value of the field at path may be shown: every
+// step is known in the schema and is no secret, and the field takes a plain
+// value, so that nothing secret stands below it. Every doubt is a no.
+func mayQuote(config cue.Value, path []string) bool {
+	v := config
+	for i := 0; ; i++ {
+		if !v.Exists() || isSecret(v, 0) {
+			return false
+		}
+		if i == len(path) {
+			break
+		}
+		v = childOf(v, diaghint.Unquote(path[i]))
+	}
+	kind := v.IncompleteKind()
+	return kind != cue.BottomKind && kind&(cue.StructKind|cue.ListKind) == 0
+}
+
+// isSecret reports whether v, or one part of the expression v is, carries the
+// secret mark. A reference, such as core.#Secret, is followed.
 func isSecret(v cue.Value, depth int) bool {
 	if s, err := v.LookupPath(secretPath).String(); err == nil && s == "secret" {
 		return true
 	}
+	if depth >= secretDepth {
+		return true
+	}
 	op, args := v.Expr()
-	if (op == cue.OrOp || op == cue.AndOp) && depth < secretDepth {
-		return slices.ContainsFunc(args, func(a cue.Value) bool { return isSecret(a, depth+1) })
+	if op != cue.OrOp && op != cue.AndOp {
+		op, args = cue.Dereference(v).Expr()
 	}
-	return false
-}
-
-// findSecrets appends to paths every secret field at or below v.
-func findSecrets(v cue.Value, path []string, paths *[][]string) {
-	if isSecret(v, 0) {
-		*paths = append(*paths, slices.Clone(path))
-		return
+	if op != cue.OrOp && op != cue.AndOp {
+		return false
 	}
-	if len(path) >= secretDepth {
-		return
-	}
-	if op, args := v.Expr(); op == cue.OrOp {
-		for _, a := range args {
-			findSecrets(a, path, paths)
-		}
-		return
-	}
-	if iter, err := v.Fields(cue.Optional(true)); err == nil {
-		for iter.Next() {
-			// A selector of an optional field prints with "?", so take the name.
-			if sel := iter.Selector(); sel.IsString() {
-				findSecrets(iter.Value(), append(slices.Clone(path), sel.Unquoted()), paths)
-			}
-		}
-	}
-	for _, sel := range []cue.Selector{cue.AnyString, cue.AnyIndex} {
-		if elem := v.LookupPath(cue.MakePath(sel)); elem.Exists() {
-			findSecrets(elem, append(slices.Clone(path), "*"), paths)
-		}
-	}
+	return slices.ContainsFunc(args, func(a cue.Value) bool { return isSecret(a, depth+1) })
 }

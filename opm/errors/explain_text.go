@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -13,6 +14,7 @@ const (
 	maxModulePositions = 2
 	maxValue           = 60
 	maxMessage         = 400
+	maxRead            = 8192
 )
 
 // appendPositions appends the positions not yet listed, up to limit.
@@ -28,7 +30,8 @@ func appendPositions(list []Position, limit int, more ...Position) []Position {
 // userPosition reads a CUE position. ok is false for a file the kernel
 // generated, which the user cannot open.
 func userPosition(file string, line, column int) (Position, bool) {
-	if base := filepath.Base(file); base == "opm-values.cue" {
+	// The files the kernel renders into a user's own directory.
+	if filepath.Base(file) == "opm-values.cue" || strings.Contains(filepath.ToSlash(file), "/opm-synth-instance/") {
 		return Position{}, false
 	}
 	module, rel, ok := moduleFile(file)
@@ -87,16 +90,79 @@ var (
 	lineLead   = regexp.MustCompile(`^line \d+: `)
 )
 
-// clean removes internal names and staging paths from a text and cuts it.
+// clean removes internal names and staging paths from a text, words the texts
+// that only a builder of the kernel would understand, and cuts it.
 func clean(text string) string {
+	// Only the start of a text is shown, so a long one is cut before the work.
+	if len(text) > maxRead {
+		text = strings.ToValidUTF8(text[:maxRead], "")
+	}
 	text = internalLead.ReplaceAllString(text, "")
+	// A decoder's text about a values file can quote a word of it.
+	if strings.HasPrefix(text, "values file ") {
+		text = decoderQuoted.ReplaceAllStringFunc(text, keepToken)
+	}
 	text = stagedPath.ReplaceAllStringFunc(text, func(p string) string {
 		if pos, ok := userPosition(p, 0, 0); ok && pos.Module != "" {
 			return strings.TrimSpace(pos.Module + " " + pos.File)
 		}
 		return "a generated file"
 	})
+	for _, r := range rewrites {
+		if m := r.match.FindStringSubmatchIndex(text); m != nil {
+			text = string(r.match.ExpandString(nil, r.to, text, m))
+		}
+	}
+	if strings.HasPrefix(text, "syntax error: ") {
+		text = tokenNames.Replace(text)
+	}
 	return cutAt(strings.TrimSpace(text), maxMessage)
+}
+
+// rewrites turn a whole text into a plain sentence. The first group of a
+// match that a sentence names is taken over.
+var rewrites = []struct {
+	match *regexp.Regexp
+	to    string
+}{
+	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`},
+	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`},
+	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check that its module is in cue.mod/module.cue`},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`},
+	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", (found no kind field|kind is not a concrete string).*$`), `expected a $1, but this does not say what it is (no "kind" field)`},
+	{regexp.MustCompile(`(?s)^.*RenderInput\.(\w+).*$`), `the program that renders passed no usable $1 (a fault of the program, not of your files)`},
+	{regexp.MustCompile(`(?s)^.*?(expected [^,]*?(?:'[^']*'[^,]*?)*), found ('[^']*').*$`), `syntax error: $1, found $2`},
+}
+
+// tokenNames says in words what a parser calls its tokens.
+var tokenNames = strings.NewReplacer(
+	"'EOF'", "the end of the file", "'STRING'", "a string", "'IDENT'", "a name",
+	"'INT'", "a number", "'FLOAT'", "a number",
+	"expected label", "expected a field name", "expected operand", "expected a value",
+)
+
+var (
+	// quoted matches a quoted word of a decoder's or parser's text.
+	quoted = regexp.MustCompile("'[^']*'|`[^`]*`|\"[^\"]*\"")
+	// decoderQuoted matches a word a YAML or JSON decoder quotes.
+	decoderQuoted = regexp.MustCompile("'[^']*'|`[^`]*`")
+	// moduleVersion matches a module with its version.
+	moduleVersion = regexp.MustCompile(`[a-z0-9._-]+\.[a-z0-9._~/-]+@v\d+\.\d+\.\d+[\w.+-]*`)
+)
+
+// keepToken keeps a quoted name of a token or a punctuation mark, which can
+// hold no value of the user, and hides every other quoted word.
+func keepToken(q string) string {
+	switch inner := q[1 : len(q)-1]; {
+	case inner == "EOF" || inner == "STRING" || inner == "IDENT" || inner == "INT" || inner == "FLOAT":
+		return q
+	case len([]rune(inner)) <= 1:
+		return q
+	case len(inner) <= 2 && !strings.ContainsFunc(inner, unicode.IsLetter) && !strings.ContainsFunc(inner, unicode.IsDigit):
+		return q
+	default:
+		return "(not shown)"
+	}
 }
 
 // cut shortens a quoted value.
@@ -149,7 +215,26 @@ func isCompound(s string) bool {
 	return strings.HasPrefix(s, "{") || strings.HasPrefix(s, "[")
 }
 
-func article(kind string) string { return "a " + kind }
+// withArticle is "a string", "an int", "null".
+func withArticle(kind string) string {
+	switch kind {
+	case "null":
+		return kind
+	case "int":
+		return "an " + kind
+	default:
+		return "a " + kind
+	}
+}
+
+// orList joins the accepted forms of a choice.
+func orList(items []string) string {
+	if len(items) < 2 {
+		return list(items, "")
+	}
+	head := list(items[:len(items)-1], ", ")
+	return head + " or " + cut(items[len(items)-1])
+}
 
 func list(items []string, last string) string {
 	short := make([]string, 0, len(items))

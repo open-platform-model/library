@@ -147,7 +147,16 @@ values.cms: got string "three", want int
 values.replicas: 1000 is out of bounds, want <=200
 ```
 
-The error itself does not change: its text, `errors.Is`, `errors.As` and the `cue/errors` helpers work as before. A position of a values source that is not a file (a JSON form of a Kubernetes object, for example) counts in the bytes you passed, so show it only when the user can see those bytes. A value of a field that the module marks as secret is not quoted in a finding. The text of the error can still quote it, so do not show that text beside the findings.
+The error itself does not change: its text, `errors.Is`, `errors.As` and the `cue/errors` helpers work as before. A position of a values source that is not a file (a JSON form of a Kubernetes object, for example) counts in the bytes you passed, so show it only when the user can see those bytes. The text of the error can quote any value, secret ones included, so do not show it beside the findings.
+
+### When a finding shows a value
+
+A finding quotes a value that the user wrote only when the kernel knows the schema of that field and knows that neither the field nor anything above or below it is a secret. That holds for:
+
+- a plain value (a string, a number, a boolean) that `ValidateConfigDetailed` or `SynthesizeInstance` refuses;
+- an instance name or namespace.
+
+In every other case the finding names the type and not the value (`got a string, want int`): an instance directory, a render, the build of a module or catalog, a struct or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and so are the names of fields and keys.
 
 ## Upgrading to 1.3.0
 

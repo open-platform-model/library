@@ -131,23 +131,50 @@ func (e Explanation) String() string {
 // typed errors of this package and the CUE errors in err's chain, through any
 // number of wraps and joins, and never names a Go function or a staging
 // directory. An error it knows nothing about gives one finding with its text.
-// A nil err gives no finding. No value of a field that the module's schema
-// marks as secret is quoted. err itself is not changed.
-func Explain(err error) Explanation {
+// Every other err gives at least one finding with a message. err itself is not
+// changed.
+//
+// A value of the user is quoted only when the kernel knows the schema of its
+// field and knows that neither the field nor anything above or below it is a
+// secret: that is so for a plain value refused by
+// [github.com/open-platform-model/library/opm/kernel.Kernel.ValidateConfigDetailed]
+// or SynthesizeInstance, and for an instance name or namespace. In every other
+// case, an instance directory, a render and a module or catalog build among
+// them, and for every struct or list, a finding names the type and not the
+// value. Constants and bounds of a schema are shown, and so are field names.
+func Explain(err error) (out Explanation) {
+	if err == nil {
+		return Explanation{}
+	}
+	// A typed nil, or an error of this package built without its cause,
+	// panics when it is read.
+	defer func() {
+		if recover() != nil {
+			out = Explanation{Findings: []Finding{{Kind: FindingOther, Message: emptyError}}}
+		}
+	}()
 	x := &explainer{seen: map[string]int{}}
 	x.walk(err, explainContext{})
 	x.dropRepeatedUnmatched()
-	out := Explanation{Findings: x.findings}
+	if len(x.findings) == 0 {
+		x.add(Finding{Message: clean(err.Error())})
+	}
+	out = Explanation{Findings: x.findings}
 	if n := len(out.Findings) - MaxFindings; n > 0 {
 		out.Findings, out.More = out.Findings[:MaxFindings], n
 	}
 	return out
 }
 
+const emptyError = "an error that has no text"
+
 // explainContext is what the wraps around a node of the chain say about it.
 type explainContext struct {
-	// secrets are the secret fields below `values`.
-	secrets [][]string
+	// fields and origins are what the kernel knows about the values.
+	fields  map[string]diaghint.Field
+	origins []string
+	// sources is set below a mark of the kernel for an error of the values.
+	sources bool
 	// authored is set below the build of a module or catalog, where a
 	// #config path is the author's schema and not the user's values.
 	authored bool
@@ -163,6 +190,9 @@ type explainer struct {
 }
 
 func (x *explainer) add(f Finding) {
+	if f.Message == "" {
+		f.Message = emptyError
+	}
 	if f.Kind == "" {
 		f.Kind = FindingOther
 	}
@@ -182,8 +212,8 @@ func (x *explainer) add(f Finding) {
 func (x *explainer) walk(err error, ctx explainContext) {
 	for node := err; node != nil; {
 		switch e := node.(type) { //nolint:errorlint // the walk looks at each node itself
-		case *diaghint.Secret:
-			ctx.secrets = append(ctx.secrets, e.Paths...)
+		case *diaghint.Values:
+			ctx.fields, ctx.origins, ctx.sources = e.Fields, e.Origins, true
 		case interface{ ArtifactLabel() string }:
 			if label := e.ArtifactLabel(); label == "module" || label == "catalog" {
 				ctx.authored = true
@@ -282,7 +312,11 @@ func (x *explainer) typed(node error, ctx explainContext) bool {
 		head.Cause = nil
 		platform("", "%s", clean(head.Error()))
 	case *PlatformCoreTooOldError:
-		platform("", "%s", e.Error())
+		require := e.Require
+		if require == "" {
+			require = e.Since
+		}
+		platform("", "the platform is built on an opmodel.dev/core that is too old: use v%s or later in the cue.mod/module.cue of the platform", require)
 	case *ModuleCoreMissingError:
 		listed := ""
 		if len(e.Listed) > 0 {
@@ -305,27 +339,65 @@ func (x *explainer) typed(node error, ctx explainContext) bool {
 	return true
 }
 
+// fetch adds the finding of a failed registry request. When the request was
+// made to resolve an import, the module and the place of the import are read
+// from the error of CUE.
 func (x *explainer) fetch(e *FetchError) {
+	f := Finding{Kind: FindingRegistry}
 	what := e.Coordinate
+	if e.Err != nil {
+		if what == "" {
+			if found := moduleVersion.FindAllString(e.Err.Error(), -1); len(found) > 0 {
+				what = found[len(found)-1]
+			}
+		}
+		for _, ce := range cueerrors.Errors(e.Err) {
+			if p := ce.Position(); p.IsValid() {
+				if pos, ok := userPosition(p.Filename(), p.Line(), p.Column()); ok {
+					f.addPosition(pos)
+				}
+			}
+		}
+	}
 	if what == "" {
-		what = "a module"
+		what = "a module that the build depends on"
 	}
-	var msg string
-	switch e.Kind {
-	case FetchNotFound:
-		msg = what + " is not in the registry"
-	case FetchUnauthorized:
-		msg = "the registry refused access to " + what
-	case FetchUnreachable:
-		msg = "the registry did not answer for " + what
+	switch {
+	case e.Kind == FetchNotFound:
+		f.Message = what + " is not in the registry"
+	case e.Kind == FetchUnauthorized:
+		f.Message = "the registry refused access to " + what
+	case e.Status >= 500:
+		f.Message = fmt.Sprintf("the registry failed to serve %s (status %d): try again later", what, e.Status)
+	case e.Kind == FetchUnreachable:
+		f.Message = "the registry did not answer for " + what
 	default:
-		msg = clean(e.Error())
+		f.Message = "getting " + what + " from the registry failed"
+		if e.Err != nil {
+			f.Message += ": " + clean(e.Err.Error())
+		}
 	}
-	x.add(Finding{Kind: FindingRegistry, Message: msg})
+	x.add(f)
+}
+
+func (f *Finding) addPosition(p Position) {
+	if p.Module != "" {
+		f.ModulePositions = appendPositions(f.ModulePositions, maxModulePositions, p)
+		return
+	}
+	f.Positions = appendPositions(f.Positions, maxPositions, p)
 }
 
 func demandMessage(d UnresolvedDemand) string {
 	msg := fmt.Sprintf("needs the %s %q", d.Kind, d.FQN)
+	if len(d.Disqualified) > 0 {
+		refused := d.Disqualified[0]
+		msg += fmt.Sprintf(", and %q does not accept it", refused.Transformer)
+		if len(refused.Conflicts) > 0 {
+			msg += ": they differ at " + strings.Join(refused.Conflicts, ", ")
+		}
+		return msg
+	}
 	switch {
 	case len(d.Alternatives) > 0:
 		return msg + ", and the platform has it only as " + strings.Join(d.Alternatives, ", ")
@@ -343,7 +415,10 @@ func demandMessage(d UnresolvedDemand) string {
 // transform adds one finding for each problem of a transformer's output.
 func (x *explainer) transform(e *TransformError, ctx explainContext) {
 	inner := &explainer{seen: map[string]int{}}
-	inner.walk(e.Cause, explainContext{secrets: ctx.secrets, authored: true, output: true})
+	inner.walk(e.Cause, explainContext{authored: true, output: true})
+	if len(inner.findings) == 0 {
+		inner.add(Finding{Message: "the output of the transformer is not usable"})
+	}
 	for _, f := range inner.findings {
 		path := f.Path
 		if path != "" {

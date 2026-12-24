@@ -12,12 +12,12 @@
 #### Scenario: Common refusals are simple sentences
 
 - **WHEN** a value has another type, lies outside a bound, fails a pattern, differs from another source or is missing
-- **THEN** the finding says so with the value and what is wanted
+- **THEN** the finding says so with what is wanted, and with the value where it may be quoted
 
 #### Scenario: A disjunction is one finding
 
 - **WHEN** a value fails every branch of a disjunction
-- **THEN** one finding reports the field
+- **THEN** one finding reports the field, and it names a side, a form or a known field only when that is certain
 
 #### Scenario: Positions inside a module
 
@@ -34,16 +34,25 @@
 - **WHEN** a fetch fails
 - **THEN** one finding says that the module is not there, that access is refused or that the registry did not answer
 
-### Requirement: Findings are bounded and hide secrets
+### Requirement: Findings are bounded
 
-An `Explanation` SHALL list at most `MaxFindings` findings, no two with the same path and message, and SHALL count the rest. A quoted value SHALL be shortened. For an error of `ValidateConfigDetailed`, `SynthesizeInstance` or `AcquireInstanceFromDir`, no finding SHALL quote a value at or under a field that the module's `#config` marks as secret.
+An `Explanation` SHALL list at most `MaxFindings` findings, no two with the same path and message, and SHALL count the rest. A quoted value SHALL be shortened.
 
 #### Scenario: More findings than the limit
 
 - **WHEN** values hold more unknown fields than `MaxFindings`
 - **THEN** the explanation lists `MaxFindings` of them and counts the others
 
+### Requirement: Findings quote a value only when it is surely no secret
+
+A finding SHALL quote a value of the user only when the kernel knows the schema of its field and knows that neither the field nor anything above or below it is marked as secret: a plain value refused by `ValidateConfigDetailed` or `SynthesizeInstance`, or an instance name or namespace. In every other case it SHALL name the type and not the value.
+
 #### Scenario: A wrong value for a secret
 
-- **WHEN** a value of the wrong type is given for a secret field
+- **WHEN** a value of the wrong type is given for a secret field, for its parent or for a field that takes its value from a secret
 - **THEN** the finding names the field and does not hold the value
+
+#### Scenario: A schema that is not known
+
+- **WHEN** an instance directory, a render or a module build is refused
+- **THEN** no finding holds a value of the user

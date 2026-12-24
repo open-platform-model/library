@@ -1,8 +1,10 @@
 package errors_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -78,5 +80,99 @@ func TestExplain_TransformError(t *testing.T) {
 	cause := built.LookupPath(cue.MakePath(cue.Str("rendered"), cue.Str("web :: t"), cue.Str("output"))).Validate()
 	require.Error(t, cause)
 	err := fmt.Errorf("executing transforms: %w", errors.Join(&oerrors.TransformError{Component: "web", Transformer: "t", Cause: cause}))
-	assert.Equal(t, []string{`components.web: "t" cannot render it: output.metadata.namespace: two different values: "b" and "a"`}, lines(err))
+	assert.Equal(t, []string{`components.web: "t" cannot render it: output.metadata.namespace: two different values of type string`}, lines(err))
+}
+
+type emptyMulti struct{}
+
+func (*emptyMulti) Error() string   { return "" }
+func (*emptyMulti) Unwrap() []error { return nil }
+
+// Every error gives a finding that says something, whatever it is made of.
+func TestExplain_NeverEmpty(t *testing.T) {
+	var nilFetch *oerrors.FetchError
+	var nilTransform *oerrors.TransformError
+	for name, err := range map[string]error{
+		"typed nil fetch":     nilFetch,
+		"typed nil transform": nilTransform,
+		"no cause":            &oerrors.ConfigValidationError{},
+		"empty text":          errors.New(""),
+		"empty join":          &emptyMulti{},
+		"wrapped empty join":  fmt.Errorf("doing: %w", &emptyMulti{}),
+		"transform no cause":  &oerrors.TransformError{Component: "web", Transformer: "t"},
+		"no demands":          &oerrors.UnresolvedDemandsError{},
+		"fetch no cause":      &oerrors.FetchError{Coordinate: "a/b@v1"},
+		"context":             fmt.Errorf("Kernel.Render: %w", context.Canceled),
+	} {
+		got := oerrors.Explain(err).Findings
+		require.NotEmpty(t, got, name)
+		for _, f := range got {
+			assert.NotEmpty(t, f.Message, name)
+		}
+	}
+}
+
+// Texts that only a builder of the kernel would understand are worded anew.
+func TestExplain_PlainSentences(t *testing.T) {
+	for text, want := range map[string]string{
+		`validating module package in /p: expected kind "Module", got "ModuleInstance": wrong OPM artifact kind`: `expected a Module, but this is a ModuleInstance`,
+		`validating module package in /p: expected kind "Module", found no kind field: wrong OPM artifact kind`:  `expected a Module, but this does not say what it is (no "kind" field)`,
+		`RenderInput.RuntimeName must be non-empty`:                                                              `the program that renders passed no usable RuntimeName (a fault of the program, not of your files)`,
+		`import failed: import failed: x.cue:3:8: cannot find package "a.example/m@v1": no such thing`:           `cannot find the package "a.example/m@v1": check that its module is in cue.mod/module.cue`,
+		`expected label or ':', found 'STRING' extra`:                                                            `syntax error: expected a field name or ':', found a string`,
+		`component "web": trait "t" states no optional posture (its optional field is open)`:                     `component "web": the trait "t" does not say whether it is optional: its catalog has to set "optional"`,
+		`values file "/p/a.yaml": unknown anchor 'hunter2' referenced`:                                           `values file "/p/a.yaml": unknown anchor (not shown) referenced`,
+	} {
+		assert.Equal(t, []string{want}, lines(errors.New(text)), text)
+	}
+	assert.Equal(t,
+		[]string{`the platform is built on an opmodel.dev/core that is too old: use v1.2.0 or later in the cue.mod/module.cue of the platform`},
+		lines(&oerrors.PlatformCoreTooOldError{Field: "providedBy", Since: "1.2.0"}))
+	assert.Equal(t,
+		[]string{`the registry failed to serve a/b@v1.0.0 (status 503): try again later`},
+		lines(&oerrors.FetchError{Kind: oerrors.FetchUnreachable, Status: 503, Coordinate: "a/b@v1.0.0"}))
+	assert.Less(t, len([]rune(lines(errors.New(strings.Repeat("x", 100000)))[0])), 420)
+}
+
+// A refused demand names the transformer that refused it, or the catalog.
+func TestExplain_DemandMessages(t *testing.T) {
+	err := &oerrors.UnresolvedDemandsError{Demands: []oerrors.UnresolvedDemand{
+		{Component: "a", Kind: "resource", FQN: "f", Disqualified: []oerrors.UnifyRefusal{{Transformer: "t", Conflicts: []string{"p"}}}},
+		{Component: "b", Kind: "resource", FQN: "f", DefinedBy: "c"},
+	}}
+	assert.Equal(t, []string{
+		`components.a: needs the resource "f", and "t" does not accept it: they differ at p`,
+		`components.b: needs the resource "f" of the catalog "c", and nothing on this platform renders it`,
+	}, lines(err))
+}
+
+// The same problem stated twice is one finding, and a path into the kernel's
+// own workings is replaced by the words around it.
+func TestExplain_RepeatsAndInternalPaths(t *testing.T) {
+	bad := func(src string) error { return cuecontext.New().CompileString(src).Validate() }
+	one := bad(`a: 1 & 2`)
+	assert.Len(t, lines(errors.Join(one, one)), 1)
+	assert.Equal(t, []string{"the render failed"}, lines(fmt.Errorf("the render failed: %w", bad(`match: web: 1 & 2`))))
+	assert.Equal(t, []string{`components.web: two different values of type int`}, lines(bad(`#components: web: _x: 1 & 2`)))
+}
+
+// The output of a transformer is a choice of shapes that the user did not
+// make, so only its deepest field is named.
+func TestExplain_TransformOutputChoice(t *testing.T) {
+	built := cuecontext.New().CompileString("#O: {n: \"a\", ...} | [..._]\noutput: #O & {n: \"b\"}")
+	err := &oerrors.TransformError{Component: "web", Transformer: "t", Cause: built.LookupPath(cue.ParsePath("output")).Validate()}
+	got := lines(err)
+	require.Len(t, got, 1)
+	assert.Contains(t, got[0], "output.n: two different values")
+}
+
+// A file the kernel renders into a directory is none the user can open.
+func TestExplain_GeneratedFilesAreNoPositions(t *testing.T) {
+	for _, file := range []string{"/u/mod/opm-synth-instance/values.cue", "/u/inst/opm-values.cue", "/opm-render/instance/a.cue"} {
+		err := cuecontext.New().CompileString("a: 1 & 2", cue.Filename(file)).Validate()
+		got := oerrors.Explain(err).Findings
+		require.Len(t, got, 1, file)
+		assert.Empty(t, got[0].Positions, file)
+		assert.Empty(t, got[0].ModulePositions, file)
+	}
 }

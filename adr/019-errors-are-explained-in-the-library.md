@@ -20,4 +20,4 @@ Leaving each frontend to do this was not chosen: the reading of CUE's messages i
 
 **Negative:** `Explain` matches the message formats of CUE, so a CUE upgrade can turn a finding back into CUE's own words. Its tests run on real errors to show that.
 
-**Trade-off:** The error text still holds what it held, secret values included. Only the findings leave them out.
+**Trade-off:** A finding quotes a value only where the schema of its field is known and shows no secret, so many findings name a type and not the value. The error text still holds what it held, secret values included.

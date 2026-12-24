@@ -73,10 +73,10 @@ func validateSources(schema cue.Value, sources []Source, opts loader.Options, re
 	// different contexts, which is exactly what compiling here avoids.
 	values, err := compileSources(schema.Context(), sources, opts) //nolint:staticcheck // the schema's own context is the one the sources must be built in
 	if err != nil {
-		return err
+		return markValues(valuesMark{sources: sources}, err)
 	}
 	if err := validateCompiled(schema, values, requireConcrete); err != nil {
-		return markSecrets(schema, &oerrors.ConfigValidationError{Err: err})
+		return markValues(valuesMark{schema: schema, users: values, sources: sources}, &oerrors.ConfigValidationError{Err: err})
 	}
 	return nil
 }
@@ -147,9 +147,15 @@ func walkDisallowed(schema, val cue.Value, pathPrefix []cue.Selector, acc cueerr
 			continue
 		}
 
+		// A struct where the schema takes no struct is a wrong type, which
+		// CUE reports; its fields are not the mistake.
 		if child.IncompleteKind() == cue.StructKind {
 			childSchema := schema.LookupPath(cue.MakePath(sel))
-			if !childSchema.Exists() {
+			if !childSchema.Exists() && sel.IsString() {
+				// An optional field of the schema, or a key a pattern takes.
+				childSchema = schema.LookupPath(cue.MakePath(sel.Optional()))
+			}
+			if !childSchema.Exists() || childSchema.IncompleteKind()&cue.StructKind == 0 {
 				continue
 			}
 			acc = walkDisallowed(childSchema, child, fieldPath, acc)

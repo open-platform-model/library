@@ -5,7 +5,7 @@ The kernel returns CUE errors and typed causes. The path, the arguments and the 
 ## Decisions
 
 - One function over the error chain, so every error of every verb is covered and no verb changes its signature.
-- The values of a schema with secret fields are marked by a wrap that adds no text. A wrap was chosen over a change of the CUE errors, which stay as CUE made them.
+- A value is quoted only when the schema of its field is known and shows no secret. The kernel records that in a wrap that adds no text, so an error without it shows types. A wrap was chosen over a change of the CUE errors, which stay as CUE made them.
 - A disjunction is one finding. When the value fails a constraint of one branch, the other branches are defaults and are left out.
 - At most 20 findings, and a quoted value of at most 60 characters.
 - The root of a registry module in memory spells `/` as `~`, which no module path holds.
