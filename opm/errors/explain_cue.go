@@ -207,8 +207,7 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 	switch {
 	case len(deeper) > 0:
 		// With one failing field, what it says about its form is certain.
-		// Below a secret, a field that is not allowed is the user's own word.
-		if len(paths) == 1 && (!head.field.Secret || deeper[0].format != "field not allowed") {
+		if len(paths) == 1 {
 			if msg, ok := refusedByAll(deeper); ok {
 				all.Message = fmt.Sprintf("%s; one form fails at %s: %s",
 					noForm, strings.Join(deeper[0].path[len(head.path):], "."), msg)
@@ -251,7 +250,7 @@ func commonSide(conflicts []*cueEntry) diaghint.Field {
 	if len(common) != 1 {
 		return diaghint.Field{}
 	}
-	return diaghint.Field{Kind: scalarKind(common[0]), Literal: common[0]}
+	return diaghint.Field{Kind: scalarKind(common[0]), Literal: common[0], Literals: common}
 }
 
 // refusedByAll words one field that several forms of a choice refuse, such as
@@ -369,6 +368,7 @@ func userSide(c *cueEntry, got diaghint.Field) (int, bool) {
 // describe is the user's value in words: the kind, and the value when it may
 // be shown.
 func describe(f diaghint.Field, quote bool) string {
+	quote = quote && slices.Contains(f.Literals, f.Literal)
 	switch {
 	case f.Kind == "null":
 		return "null"
@@ -383,10 +383,20 @@ func describe(f diaghint.Field, quote bool) string {
 func (c *cueEntry) finding() Finding {
 	f := Finding{Path: strings.Join(c.path, "."), Positions: valueFirst(c.user, c.field, c.origins), ModulePositions: c.module}
 	switch {
+	// The merge of a YAML or JSON file knows no schema, so a key that stands
+	// below a secret cannot be told from another one.
+	case strings.Contains(c.format, "duplicate key"):
+		f.Message = "the same key is written twice here"
 	case c.typed && !safeFormat(c.format):
-		f.Message = notAValue
-	case c.format == "field not allowed" && len(c.path) > 0 && c.field.BelowSecret:
-		f.Path = strings.Join(c.path[:len(c.path)-1], ".")
+		switch {
+		case strings.HasPrefix(c.format, "reference "):
+			f.Message = notAValue
+		case strings.HasPrefix(c.format, "unreferenced "):
+			f.Message = "nothing uses this name: remove it, or use it"
+		default:
+			f.Message = "this expression gives no value"
+		}
+	case c.format == "field not allowed" && c.field.Hidden > 0:
 		f.Kind, f.Message = FindingUnknownField, "holds a field that is not allowed here"
 	case c.format == "field not allowed" && len(c.path) > 0:
 		name := diaghint.Unquote(c.path[len(c.path)-1])
@@ -509,6 +519,8 @@ func (c *cueEntry) constraintMessage() (FindingKind, string) {
 		return FindingOutOfBounds, fmt.Sprintf("%s is too short, at least %s characters", subject, n)
 	}
 	switch {
+	case bound == "matchN" || strings.HasPrefix(bound, "matchN("):
+		return FindingOutOfBounds, subject + " does not meet the rules of this field"
 	case strings.HasPrefix(bound, "=~"):
 		return FindingPattern, patternMessage(subject, bound[2:])
 	case strings.HasPrefix(bound, "!~"):
@@ -610,7 +622,7 @@ func valueFirst(positions []Position, f diaghint.Field, origins []string) []Posi
 	return out
 }
 
-const notAValue = "this is not a value; put text in quotes"
+const notAValue = "this is no value and no known name: put text in quotes, or check the name"
 
 // safeFormat reports whether a CUE message of this format repeats no word of
 // what was typed, once entryText has sorted its arguments: the formats this
@@ -622,7 +634,7 @@ func safeFormat(format string) bool {
 	return slices.ContainsFunc([]string{
 		"incomplete value", "incompatible list lengths", "conflicting values", "invalid value",
 		"expected", "missing", "string literal", "illegal", "package", "import", "duplicate key",
-		"beside \"values\"", "the top level", "line %d",
+		"beside \"values\"", "the top level", "line %d", "invalid JSON",
 	}, func(s string) bool { return strings.Contains(format, s) })
 }
 
@@ -637,11 +649,15 @@ func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 	if p := ce.Path(); len(p) > 0 {
 		root = p[0]
 	}
-	if known && field.Kind == "" && len(field.Literals) == 0 && strings.HasPrefix(format, "conflicting values") &&
+	if known && !field.Set && strings.HasPrefix(format, "conflicting values") &&
 		(root == "#config" || root == "#module") && !inSources(ce, ctx.origins) {
 		c.path = append([]string{"#config"}, c.path[1:]...)
 	}
 	c.field = field
+	// A name the user wrote below a secret is not part of the path.
+	if field.Hidden > 0 && field.Hidden < len(c.path) {
+		c.path = c.path[:len(c.path)-field.Hidden]
+	}
 	for _, a := range args {
 		c.args = append(c.args, fmt.Sprint(a))
 	}
@@ -668,6 +684,10 @@ func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 	c.open = ctx.authored && !ctx.output && first != "" && first != "debugValues"
 	c.typed = !ctx.output && (first == diaghint.ValuesRoot || first == "debugValues" ||
 		!ctx.authored && len(c.user) > 0)
+	// A mistake that stands in a schema is the author's, and keeps its names.
+	if first != "debugValues" && inSchema(ce, root, ctx.origins) {
+		c.typed = false
+	}
 	c.msg = entryText(ce, c.quote() || (len(c.path) == 0 && !strings.Contains(format, "value")))
 	// A line a message names is the line its position shows.
 	if len(c.user) > 0 {
@@ -681,6 +701,23 @@ func inSources(ce cueerrors.Error, origins []string) bool {
 	return slices.ContainsFunc(cueerrors.Positions(ce), func(p token.Pos) bool {
 		return p.IsValid() && slices.Contains(origins, p.Filename())
 	})
+}
+
+// inSchema reports whether the first place of ce is in a module's schema: a
+// file of a published module, or a definition outside the values sources.
+func inSchema(ce cueerrors.Error, root string, origins []string) bool {
+	p := ce.Position()
+	if !p.IsValid() {
+		all := cueerrors.Positions(ce)
+		if len(all) == 0 {
+			return false
+		}
+		p = all[0]
+	}
+	if at, ok := userPosition(p.Filename(), p.Line(), p.Column()); ok && at.Module != "" {
+		return true
+	}
+	return (strings.HasPrefix(root, "#") || root == "unifiedModule") && !slices.Contains(origins, p.Filename())
 }
 
 // namingFormats hold names of files, packages and fields, never a value.

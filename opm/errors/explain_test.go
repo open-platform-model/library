@@ -264,3 +264,14 @@ func TestExplain_PathsAreNeverCut(t *testing.T) {
 	err := cueerrors.Newf(token.NoPos, "no such file %s", long)
 	assert.Equal(t, []string{"no such file " + long}, lines(err))
 }
+
+// A name in a cause is no cause, and a fault of this computer is not blamed on
+// the registry.
+func TestExplain_CauseIsNotReadFromNames(t *testing.T) {
+	err := &oerrors.FetchError{Kind: oerrors.FetchUnreachable, Coordinate: "x.example/timeout@v1.0.0", Err: errors.New(
+		`module x.example/timeout@v1.0.0: cannot do HTTP request: Get "http://timeout.example/v2/": dial tcp timeout.example:80: something odd happened`)}
+	assert.Equal(t, []string{"the registry did not answer for x.example/timeout@v1.0.0 (something odd happened)"}, lines(err))
+
+	full := &oerrors.FetchError{Coordinate: "a/b@v1.0.0", Err: errors.New("cannot fetch a/b@v1.0.0: write /c/x: no space left on device")}
+	assert.Equal(t, []string{"a/b@v1.0.0 could not be fetched and stored on this computer (no space left on device)"}, lines(full))
+}

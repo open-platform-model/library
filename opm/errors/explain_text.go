@@ -175,6 +175,10 @@ var (
 	tlsFailure = regexp.MustCompile(`tls: [a-zA-Z ]+`)
 	// plainWords matches a cause that holds no address and no credential.
 	plainWords = regexp.MustCompile(`^[a-zA-Z][a-zA-Z ,'-]{2,60}$`)
+	// localFault matches what stops a fetch on this computer itself.
+	localFault = regexp.MustCompile(`no space left on device|disk quota exceeded|read-only file system|permission denied|input/output error|too many open files`)
+	// hostOrName matches a word that names a host or a module.
+	hostOrName = regexp.MustCompile(`\S*\.\S*`)
 	// damagedAnswer matches what CUE says of an answer it cannot read.
 	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF`)
 	// directFetch matches the frame of a fetch of one artifact.
@@ -398,6 +402,8 @@ func fetchSubject(e *FetchError, whole error) string {
 // causeEnd is what stopped a request that got no answer, in words that hold
 // nothing of the request.
 func causeEnd(cause string) string {
+	// A name of a host or a module can hold one of the phrases.
+	phrases := hostOrName.ReplaceAllString(address.ReplaceAllString(cause, ""), "")
 	for _, c := range []struct{ match, say string }{
 		{"connection refused", "connection refused"},
 		{"connection reset", "connection reset by peer"},
@@ -407,7 +413,7 @@ func causeEnd(cause string) string {
 		{"timed out", "timed out"},
 		{"deadline exceeded", "timed out"},
 	} {
-		if strings.Contains(cause, c.match) {
+		if strings.Contains(phrases, c.match) {
 			return c.say
 		}
 	}

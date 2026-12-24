@@ -471,3 +471,91 @@ func TestExplain_IdentityForms(t *testing.T) {
 		assert.Equal(t, want, oerrors.Explain(err).String(), "%v", err)
 	}
 }
+
+// Each sentence about an expression that gives no value, and a JSON file with a
+// syntax error. None repeats what was typed.
+func TestExplain_TypedWords(t *testing.T) {
+	k, mod := publishSynthModule(t, "explaintyped", "0.1.0", "#config: {port: int, size?: string}\ndebugValues: {}\n#components: {}\n")
+	const noValue = "this is no value and no known name: put text in quotes, or check the name"
+	for values, want := range map[string]string{
+		`port: ture`:                          "values.port: " + noValue,
+		`let prod = {tga: 1}, port: prod.tag`: "values.port: this expression gives no value",
+		`size: strings.ToLower("A")`:          "values.size: " + noValue,
+		`port: 1 / 0`:                         "values.port: this expression gives no value",
+		`port: 1, let p = "x"`:                "nothing uses this name: remove it, or use it",
+	} {
+		src, err := k.LoadSourceFromBytes("spec.values", []byte(values))
+		require.NoError(t, err, values)
+		_, err = k.SynthesizeInstance(context.Background(), kernel.InstanceInput{Module: mod, Name: "x", Namespace: "n", Values: []kernel.Source{src}})
+		require.Error(t, err, values)
+		assert.Contains(t, strings.Split(oerrors.Explain(err).String(), "\n"), want, "%s: %v", values, err)
+	}
+
+	path := filepath.Join(t.TempDir(), "a.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"port": 1,}`), 0o600))
+	_, err := k.LoadSourceFromFile(path)
+	require.Error(t, err)
+	assert.Equal(t, "not valid JSON", oerrors.Explain(err).String())
+}
+
+// A mistake that stands in the schema keeps its name.
+func TestExplain_SchemaNamesAreKept(t *testing.T) {
+	k := newSynthKernel(t)
+	for _, tc := range []struct{ src, values, want string }{
+		{`#config: replicas: itn & >=1`, `replicas: 1`, `reference "itn" not found`},
+		{"res: {}\n#config: a: res.#Imag", `a: 1`, `#Imag`},
+		{"m: {}\n#config: password?: m.#Secrt", `password: 1`, `#Secrt`},
+	} {
+		dir := secretModuleDir(t, "")
+		writeFile(t, filepath.Join(dir, "module.cue"), "package loc\n\nkind: \"Module\"\nmetadata: {name: \"loc\", modulePath: \"example.com/modules/loc@v0\", version: \"0.1.0\"}\n"+tc.src+"\n")
+		// The build of the module refuses some; the others are met when a
+		// value is checked against the #config.
+		mod, err := k.AcquireModuleFromDir(context.Background(), dir)
+		if err == nil {
+			err = k.ValidateConfigDetailed(mod.Package.LookupPath(cue.ParsePath("#config")), []kernel.Source{mustSource(t, k, "v.cue", tc.values)})
+		}
+		require.Error(t, err, tc.src)
+		assert.Contains(t, oerrors.Explain(err).String(), tc.want, "%s: %v", tc.src, err)
+	}
+}
+
+// A name written below a secret field is not shown; a wrong key at the top of
+// the values is.
+func TestExplain_NamesBelowASecret(t *testing.T) {
+	k, mod := publishSynthModule(t, "explainbelow", "0.1.0", secretsBody)
+	config := mod.Package.LookupPath(cue.ParsePath("#config"))
+	for name, content := range map[string]string{
+		"a.cue":     `password: "HUNTER2": 1`,
+		"two.cue":   "password: HUNTER2: 1\npassword: HUNTER2: 2",
+		"a.yaml":    "password:\n  HUNTER2: 1\n",
+		"dup.yaml":  "password:\n  HUNTER2: 1\n  HUNTER2: 2\n",
+		"a.json":    `{"password": {"HUNTER2": 1}}`,
+		"dup.json":  `{"password": {"HUNTER2": 1, "HUNTER2": 2}}`,
+		"deep.yaml": "password:\n  HUNTER2:\n    x: 1\n",
+	} {
+		path := filepath.Join(t.TempDir(), name)
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		src, err := k.LoadSourceFromFile(path)
+		errs := []error{err}
+		if err == nil {
+			_, synthErr := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{Module: mod, Name: "x", Namespace: "n", Values: []kernel.Source{src}})
+			errs = []error{synthErr, k.ValidateConfigDetailed(config, []kernel.Source{src})}
+		}
+		for _, err := range errs {
+			require.Error(t, err, name)
+			assert.NotContains(t, oerrors.Explain(err).String(), "HUNTER2", "%s: %v", name, err)
+		}
+	}
+	got := explained(t, k, mod, "x", `{"password": {"value": "a"}, "hunter": 1}`)
+	assert.Contains(t, got, `values.hunter: the module has no field "hunter"`)
+}
+
+// A value that fails a bound gives no finding about the schema beside it, and
+// a rule made with matchN is not said as a bound.
+func TestExplain_BoundAndRuleFindings(t *testing.T) {
+	k, mod := publishSynthModule(t, "explainrules", "0.1.0", "#config: {port?: int, one?: matchN(1, [string, int])}\ndebugValues: {}\n#components: {}\n")
+	assert.Equal(t, []string{"values.port: the value is out of bounds, want >6"}, explained(t, k, mod, "x", `{port: 5 & >6}`))
+	for _, line := range explained(t, k, mod, "x", `{one: true}`) {
+		assert.NotContains(t, line, "matchN")
+	}
+}

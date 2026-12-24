@@ -2,12 +2,15 @@ package kernel
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/ast"
 	cueerrors "cuelang.org/go/cue/errors"
+	"cuelang.org/go/cue/token"
 
 	"github.com/open-platform-model/library/opm/internal/corepath"
 	"github.com/open-platform-model/library/opm/internal/diaghint"
@@ -60,19 +63,13 @@ func markValues(mark valuesMark, err error) error {
 		f := diaghint.Field{Quote: mayQuote(mark.schema, rel)}
 		f.Schema = schemaText(mark.schema, rel)
 		f.Fields = fieldNames(mark.schema, rel)
+		f.Hidden = hiddenNames(mark.schema, rel)
 		f.Secret = underSecret(mark.schema, rel)
 		f.BelowSecret = len(rel) > 0 && underSecret(mark.schema, rel[:len(rel)-1])
 		for _, source := range mark.users {
-			if lit := literalOf(lookupField(source, rel)); lit != "" {
-				f.Literals = append(f.Literals, lit)
-			}
-		}
-		// Where the user writes two values for one field, both are the
-		// user's: the values alone, without the schema, report them.
-		for _, conflict := range cueerrors.Errors(lookupField(user, rel).Err()) {
-			if format, args := conflict.Msg(); strings.HasPrefix(format, "conflicting values") && len(args) >= 2 {
-				f.Literals = append(f.Literals, fmt.Sprint(args[0]), fmt.Sprint(args[1]))
-			}
+			at := lookupField(source, rel)
+			f.Set = f.Set || at.Exists() || at.Source() != nil
+			f.Literals = append(f.Literals, writtenLiterals(at, 0)...)
 		}
 		if v := lookupField(user, rel); v.Exists() && v.Err() == nil {
 			f.Kind = v.IncompleteKind().String()
@@ -96,6 +93,67 @@ func literalOf(v cue.Value) string {
 		return ""
 	}
 	return fmt.Sprint(v)
+}
+
+// writtenLiterals are the plain values that v is written as, one for each
+// declaration that is a literal. A reference, an interpolation and any other
+// expression give none, and neither does a file the kernel rendered, whose
+// literals are the results of such expressions.
+func writtenLiterals(v cue.Value, depth int) []string {
+	if written(v.Source()) && !rendered(v.Pos().Filename()) {
+		if lit := literalOf(v); lit != "" {
+			return []string{lit}
+		}
+	}
+	// Two declarations of one field are one expression of both.
+	op, args := v.Expr()
+	if op != cue.AndOp || len(args) < 2 || depth >= secretDepth {
+		return nil
+	}
+	var out []string
+	for _, a := range args {
+		out = append(out, writtenLiterals(a, depth+1)...)
+	}
+	return out
+}
+
+// written reports whether node is a literal, or a field or a list element that
+// is one.
+func written(node ast.Node) bool {
+	switch n := node.(type) {
+	case *ast.Field:
+		return written(n.Value)
+	case *ast.BasicLit:
+		return true
+	case *ast.UnaryExpr:
+		return (n.Op == token.SUB || n.Op == token.ADD) && written(n.X)
+	default:
+		return false
+	}
+}
+
+// rendered reports whether file is one the kernel writes from the values.
+func rendered(file string) bool {
+	return filepath.Base(file) == valuesFileName || strings.Contains(filepath.ToSlash(file), "/opm-synth-instance/")
+}
+
+// hiddenNames counts the names at the end of path from the first one that
+// stands below a secret and is no field of the secret's schema.
+func hiddenNames(config cue.Value, path []string) int {
+	found := []cue.Value{config}
+	secret := false
+	for i, p := range path {
+		var next []cue.Value
+		for _, v := range found {
+			secret = secret || isSecret(v, 0)
+			next = append(next, branchChildren(v, diaghint.Unquote(p), 0)...)
+		}
+		if secret && len(next) == 0 {
+			return len(path) - i
+		}
+		found = next
+	}
+	return 0
 }
 
 // configOf is the #config of the module an instance spec is built on.
@@ -163,7 +221,11 @@ func branchChildren(v cue.Value, name string, depth int) []cue.Value {
 		return []cue.Value{child}
 	}
 	op, args := v.Expr()
-	if op != cue.OrOp || depth >= secretDepth {
+	if op != cue.OrOp && op != cue.AndOp {
+		// A reference, such as core.#Secret.
+		op, args = cue.Dereference(v).Expr()
+	}
+	if op != cue.OrOp && op != cue.AndOp || depth >= secretDepth {
 		return nil
 	}
 	var out []cue.Value

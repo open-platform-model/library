@@ -409,6 +409,8 @@ func fetchMessage(e *FetchError, what string) string {
 			msg += " (" + end + ")"
 		}
 		return msg
+	case e.Status == 0 && localFault.FindString(cause) != "":
+		return what + " could not be fetched and stored on this computer (" + localFault.FindString(cause) + ")"
 	case damagedAnswer.MatchString(cause):
 		return damagedMessage(what)
 	}

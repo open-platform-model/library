@@ -37,6 +37,7 @@ const secretsBody = `
 	confirm?: token
 	other?: != token
 	copy?: password.value
+	count?: int
 	like?: =~token
 }
 debugValues: {}
@@ -64,7 +65,11 @@ var secretValues = []string{
 	`password: value: M`, `password: value: "M`, `password: value: [M]`, `password: {M: "x"}`, `password: value: {M: 1}`,
 	`password: value: "a-\(M)"`, `password: value: M.x`, `password: value: x.M`, `password: value: M()`,
 	`password: value: strings.ToUpper(M)`, `password: value: len(M)`, `password: value: M M`, `password: value: #M`,
-	`password: value: _M`, `bare: value: M + 1`, `password: M`, `db: {user: "x", password: {M: "x"}}`, `byname: a: {M: "x"}`,
+	`password: value: _M`, `bare: value: M + 1`,
+	// A plain field that the user fills from the secret.
+	`password: value: "M", count: password.value`, `password: value: "M", count: "\(password.value)"`,
+	`password: value: "M", token: password.value & "x"`, `password: value: "M", let P = password.value, count: P`,
+	`password: value: "M", count: password.value + ""`, `password: value: "M", count: [password.value][0]`, `password: M`, `db: {user: "x", password: {M: "x"}}`, `byname: a: {M: "x"}`,
 }
 
 // secretFiles are pairs of sources that differ in a secret.

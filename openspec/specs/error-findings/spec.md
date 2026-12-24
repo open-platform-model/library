@@ -84,12 +84,12 @@ A finding SHALL quote a value of the user only when the kernel knows the schema 
 
 ### Requirement: Findings repeat no word typed where a value belongs
 
-A finding SHALL NOT repeat a name, a call, a selector or other raw text of something the user typed where a value belongs, in a values source, an instance package or `debugValues`, and SHALL NOT show the name of a field below a secret. While a module or catalog is built, constants of its own code and schema SHALL be shown, outside `debugValues`. A file path or the name of a module SHALL NOT be cut.
+A finding SHALL NOT repeat raw text of something the user typed where a value belongs, nor the name of a field below a secret, and SHALL quote a value only where a source writes it as a literal. While a module or catalog is built, its own constants SHALL be shown. A file path or the name of a module SHALL NOT be cut.
 
 #### Scenario: Text without quotes
 
 - **WHEN** a value is typed without its quotes
-- **THEN** the finding says that this is not a value and to put text in quotes, and does not hold the text
+- **THEN** the finding says that this is no value and no known name, to put text in quotes or check the name, and does not hold the text
 
 #### Scenario: A module's own choice
 
@@ -100,3 +100,13 @@ A finding SHALL NOT repeat a name, a call, a selector or other raw text of somet
 
 - **WHEN** a module's version or module path has the wrong form
 - **THEN** the finding says the form that is wanted
+
+#### Scenario: A field filled from a secret
+
+- **WHEN** a plain field takes a secret by a reference or an interpolation and is refused
+- **THEN** no finding holds the secret
+
+#### Scenario: A mistake in a schema
+
+- **WHEN** the first place of an unresolved name is in a module's schema
+- **THEN** the finding names it
