@@ -79,7 +79,8 @@ Never merge `main` into `v1`.
 | `Catalog`        | `#Catalog`                     | `*catalog.Catalog`   |
 
 `Catalog` is the fourth, admitted by ADR-009 on stated terms: the kernel acquires, reads and derives, and
-every verdict about what it reads stays with the caller. A catalog is never rendered. ADR-009 also states
+every verdict about what it reads stays with the caller, except the verdict on a transformer registration,
+which `opm/registration` holds for every frontend (ADR-018). A catalog is never rendered. ADR-009 also states
 the four-part test a fifth kind must pass. `debugValues` is a field on `Module`, and whether a frontend
 layers it into the values stack is helper-layer policy.
 
@@ -113,6 +114,7 @@ opm/kernel/        PUBLIC ENTRY POINT: Kernel, acquire / synthesize / validate v
 opm/module/        *module.Module, *module.Instance and module.Source
 opm/platform/      *platform.Platform, Render's sole platform input
 opm/catalog/       *catalog.Catalog: the acquired #Catalog (ADR-009)
+opm/registration/  the verdict on a transformer registration and what a lost contract strands (ADR-018)
 opm/schema/        core schema loader (OCILoader, Cache) and the CUE paths a consumer reads
 opm/errors/        verdict rows, gate causes and fetch / resolution classification
 opm/helper/        opt-in convenience for frontends; nothing outside it may import it

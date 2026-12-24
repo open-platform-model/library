@@ -17,7 +17,7 @@ A program that embeds the Kernel and owns presentation, I/O policy and cluster a
 _Avoid_: Consumer app, client, runtime
 
 **Kernel tier**:
-The `opm/` packages every frontend must honour: `kernel`, `module`, `platform`, `catalog`, `schema` and `errors`.
+The `opm/` packages every frontend must honour: `kernel`, `module`, `platform`, `catalog`, `registration`, `schema` and `errors`.
 _Avoid_: Core, public API layer
 
 **Kubernetes tier**:
@@ -65,6 +65,16 @@ _Avoid_: Files, checkout, bundle
 **Values source**:
 One values input, CUE source bytes plus an origin, that the Kernel validates and layers (`kernel.Source`). It is not a staged tree.
 _Avoid_: Values file, config input
+
+### Registration
+
+**Claim**:
+A transformer registration as the rules read it (`registration.Claim`): a provider module's statement that a Catalog at one version implements named Provider-fulfilled contracts. A frontend stores it and records its verdict.
+_Avoid_: Request, subscription, Registry entry
+
+**Stranded instance**:
+A Module Instance that demands a contract the Platform would lose. It keeps running and cannot be rendered again.
+_Avoid_: Broken instance, orphan
 
 ### Rendering
 
