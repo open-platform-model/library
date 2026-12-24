@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/open-platform-model/library/compare/v1.2.0...v1.3.0) (2026-12-24)
+
+
+### Features
+
+* **errors:** explain kernel errors in the user's words ([#312](https://github.com/open-platform-model/library/issues/312)) ([4512516](https://github.com/open-platform-model/library/commit/4512516451e4caaa7a7820e4d4460a86095eaf07))
+
 ## [1.2.0](https://github.com/open-platform-model/library/compare/v1.1.0...v1.2.0) (2026-12-24)
 
 
