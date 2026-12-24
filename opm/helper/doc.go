@@ -17,7 +17,7 @@
 // rule in .golangci.yml enforces it on every PR, and another keeps opm/k8s/
 // off this tier too.
 //
-// One subpackage:
+// Two subpackages:
 //
 //   - platformmodule — platform CUE module generation from catalog
 //     coordinates (enhancement 0019): Generate renders cue.mod/module.cue and
@@ -27,6 +27,9 @@
 //     registry, Files.WriteTo places the files in a caller-owned directory.
 //     The result is what (*Kernel).AcquirePlatformFromDir accepts. A
 //     frontend MAY write its platform module by hand instead.
+//   - registryhttp — the HTTP transport of the library's own registry
+//     clients, for a registry client that a frontend builds itself (a
+//     publish, a tag listing), so that a silent registry fails there too.
 //
 // Earlier subpackages were folded into the kernel once it depended on them,
 // which had made the opt-in tier mandatory:

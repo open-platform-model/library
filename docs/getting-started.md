@@ -39,6 +39,8 @@ Operators in air-gapped environments set `CUE_REGISTRY` to an internal mirror, o
 
 Since 1.2.0 the library stops waiting for a registry that accepts the connection and never answers: after one minute without a response header the operation fails, names the registry host and classifies as unreachable. A large download over a slow link is not affected, because the transfer of a response has no limit. If your registry needs more than one minute before it answers, set a longer `ResponseHeaderTimeout` on `http.DefaultTransport` before you use the kernel.
 
+A registry client that your program builds itself, for example to publish, gets the same limits from `registryhttp.Transport()` in `opm/helper/registryhttp`.
+
 ## Construct a kernel
 
 ```go

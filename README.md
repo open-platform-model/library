@@ -112,6 +112,7 @@ The boundary is enforced by `task lint`, not just documented: a `depguard` rule 
 Today this layer holds exactly one subpackage:
 
 - `opm/helper/platformmodule` — Platform module generation from catalog coordinates: `Roots` + `Closure` derive the tidied dependency list from published module files (through a caller-configured `ModFileSource`), `Generate` renders `cue.mod/module.cue` and `platform.cue` deterministically, `Files.WriteTo` writes them into a caller-owned directory for `Kernel.AcquirePlatformFromDir`. The core pin defaults to `schema.DefaultSchemaVersion()`.
+- `opm/helper/registryhttp` — The HTTP transport of the library's own registry clients, for a registry client that a frontend builds itself: it limits the wait for a registry that does not answer, and not the transfer.
 
 Layered values validation lives on the kernel itself — see `Kernel.ValidateConfigDetailed` and the `Source` type in `opm/kernel`. The design is the retired library proposal `legacy:001`, kept in git history.
 
