@@ -11,6 +11,7 @@ opm/
   module/                     Module and instance types + value-validation accessors; the module source (staged tree, byte overlay) and its one writer
   platform/                   The platform: a CUE module importing its catalogs; Render's sole platform input
   catalog/                    The acquired #Catalog (ADR-009): metadata, package, source, plus the on-demand derivations of the contracts its transformers provide and of its committed cue.mod deps. Reads and derives; never renders, never judges
+  registration/               The verdict on a transformer registration, from plain values, the acquired catalog and the built platform, and which instances a lost contract strands (ADR-018). No Kubernetes type, no cluster or registry I/O
   schema/                     OPM core schema loader and cache + the CUE paths a consumer reads and the core-release constants; each decoded metadata type is declared with its artifact (module, platform, catalog)
   helper/                     OPT-IN convenience for frontends (a frontend MAY skip this entire tree; a depguard rule in .golangci.yml forbids every package outside it from importing it)
     platformmodule/           Platform CUE module from catalog coordinates (enhancement 0019): pure file generation, a once-at-generation tidy through a caller-configured modfile source, and a writer; the core pin defaults to the schema package default
