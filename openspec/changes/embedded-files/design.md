@@ -4,7 +4,7 @@
 
 ## Decision
 
-The walker reads each `.cue` file that holds `@extern(`, parses it, and asks CUE which files its embed attributes name (`embed.EmbeddedPaths` and `(*Embed).FindAll` of `cuelang.org/go/cue/inject/embed`). It adds those files to the overlay under the same rebased keys.
+The walker reads each `.cue` file that holds `@extern`, parses it, and asks CUE which files its embed attributes name (`embed.EmbeddedPaths` and `(*Embed).FindAll` of `cuelang.org/go/cue/inject/embed`). It adds those files to the overlay under the same rebased keys.
 
 - The rules for a path or a glob (relative to the referring file, no parent reference, dot files only when the pattern names them) stay CUE's. The library does not read attributes itself.
 - A parse error, an invalid attribute, a missing file and an empty glob are not reported by the walker. The build reports them with CUE's message and position.

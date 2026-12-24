@@ -92,7 +92,8 @@ func (e *BuildError) Unwrap() error {
 //     directory (Root joined with Pkg), which must exist and be a directory
 //     ([CheckDir]), and the files are read from the filesystem.
 //   - Overlay != nil  → in-memory package: the overlay supplies the .cue files
-//     under Root (its cue.mod/module.cue included) and Root doubles as the
+//     under Root (its cue.mod/module.cue included) and the files their embed
+//     attributes name, and Root doubles as the
 //     module root, so the staged cue.mod/module.cue drives transitive
 //     dependency resolution; the package is built as "./<Pkg>". A file the
 //     overlay does not carry is read from the host filesystem beneath it. This

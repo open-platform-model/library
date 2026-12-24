@@ -11,17 +11,18 @@
 // tree to module.Source.WriteTo. Writing an overlay out is that method's job,
 // not this package's.
 //
-// Both walkers apply one filter: a regular file is included iff its name ends
-// in ".cue", the module's own cue.mod/module.cue included. That keeps an
-// on-disk walk from swallowing .git or vendored trees. Directory names are
-// not filtered, so a vendored cue.mod/pkg/**/*.cue is included as cue/load
-// would read it. Non-CUE files a package reads through the embed attribute
-// (embedded data) are not carried in the overlay: when Root is the real
-// directory, cue/load reads them through the host filesystem beneath the
-// overlay.
+// Both overlay walkers apply one filter: a file is included iff its name ends
+// in ".cue" (the module's own cue.mod/module.cue included) or an embed
+// attribute of such a file names it, by file or by glob. That keeps an
+// on-disk walk from swallowing .git, vendored trees or big files beside the
+// module. Directory names are not filtered, so a vendored cue.mod/pkg/**/*.cue
+// is included as cue/load would read it. The embedded files have to travel
+// with the overlay because a build may serve it under a root where nothing
+// exists on disk.
 package sourcetree
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -30,6 +31,7 @@ import (
 	"sort"
 	"strings"
 
+	"cuelang.org/go/cue/inject/embed"
 	"cuelang.org/go/cue/parser"
 
 	"github.com/open-platform-model/library/opm/internal/modversion"
@@ -108,11 +110,11 @@ func packageFiles(src *module.Source, pkgDir string) ([]string, error) {
 }
 
 // OverlayFromDir reads every .cue file under root (the module's own
-// cue.mod/module.cue included) into an overlay map keyed by the file's path
-// under root; pass an absolute root so the keys are the absolute paths
-// cue/load expects. It is [OverlayFromFS] over the directory, keyed under
-// root itself, so the overlay mirrors the on-disk tree rather than
-// re-deciding what cue/load includes. A symlinked .cue file is read through
+// cue.mod/module.cue included), and every file their embed attributes name,
+// into an overlay map keyed by the file's path under root; pass an absolute
+// root so the keys are the absolute paths cue/load expects. It is
+// [OverlayFromFS] over the directory, keyed under root itself, so the overlay
+// mirrors the on-disk tree rather than re-deciding what cue/load includes. A symlinked .cue file is read through
 // the link under its own key; a symlinked directory is not descended into.
 func OverlayFromDir(root string) (map[string][]byte, error) {
 	overlay, err := OverlayFromFS(os.DirFS(root), ".", root)
@@ -123,10 +125,11 @@ func OverlayFromDir(root string) (map[string][]byte, error) {
 }
 
 // OverlayFromFS reads every .cue file under dir of fsys (an io/fs tree with
-// slash paths; dir "" or "." is the tree's root) into an overlay map
-// keyed under keyRoot, an absolute path that need not exist on disk: each
-// file's path relative to dir is rebased under it. A fetched module's
-// [module.SourceLoc] is the expected input, with [SyntheticRoot] as keyRoot.
+// slash paths; dir "" or "." is the tree's root), and every file their embed
+// attributes name, into an overlay map keyed under keyRoot, an absolute path
+// that need not exist on disk: each file's path relative to dir is rebased
+// under it. A fetched module's [module.SourceLoc] is the expected input, with
+// [SyntheticRoot] as keyRoot.
 // An empty result is not an error here; the caller decides what an empty
 // module means.
 func OverlayFromFS(fsys fs.FS, dir, keyRoot string) (map[string][]byte, error) {
@@ -134,6 +137,13 @@ func OverlayFromFS(fsys fs.FS, dir, keyRoot string) (map[string][]byte, error) {
 		dir = "."
 	}
 	overlay := map[string][]byte{}
+	add := func(p string, data []byte) {
+		rel := p
+		if dir != "." {
+			rel = strings.TrimPrefix(strings.TrimPrefix(p, dir), "/")
+		}
+		overlay[filepath.Join(keyRoot, filepath.FromSlash(rel))] = data
+	}
 	err := fs.WalkDir(fsys, dir, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -145,17 +155,53 @@ func OverlayFromFS(fsys fs.FS, dir, keyRoot string) (map[string][]byte, error) {
 		if err != nil {
 			return fmt.Errorf("reading %s: %w", p, err)
 		}
-		rel := p
-		if dir != "." {
-			rel = strings.TrimPrefix(strings.TrimPrefix(p, dir), "/")
+		add(p, data)
+		for _, name := range embeddedFiles(fsys, p, data) {
+			content, err := fs.ReadFile(fsys, name)
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", name, err)
+			}
+			add(name, content)
 		}
-		overlay[filepath.Join(keyRoot, filepath.FromSlash(rel))] = data
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return overlay, nil
+}
+
+// embeddedFiles returns the regular files of fsys that the embed attributes of
+// the CUE file at p, whose bytes are data, name; p and the results are paths
+// of fsys. CUE's embed package decides what an attribute names. A file that
+// does not parse, an invalid attribute, and a file or glob that matches nothing
+// are left out without an error: the build reads the same attribute and
+// reports it with CUE's message and position.
+func embeddedFiles(fsys fs.FS, p string, data []byte) []string {
+	// Every embed needs the @extern(embed) file attribute, so a file without
+	// any @extern is not parsed.
+	if !bytes.Contains(data, []byte("@extern")) {
+		return nil
+	}
+	file, err := parser.ParseFile(p, data, parser.ParseComments)
+	if err != nil {
+		return nil
+	}
+	// The valid attributes come back beside the errors of the invalid ones.
+	embeds, _ := embed.EmbeddedPaths(p, file)
+	var names []string
+	for _, e := range embeds {
+		found, err := e.FindAll(fsys)
+		if err != nil {
+			continue
+		}
+		for _, name := range found {
+			if info, err := fs.Stat(fsys, name); err == nil && info.Mode().IsRegular() {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 // VolumeRoot returns the absolute path of the directory name directly

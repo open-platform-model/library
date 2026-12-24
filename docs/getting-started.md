@@ -65,7 +65,7 @@ log.Printf("resolved schema: %s", k.SchemaCache().ResolvedVersion())
 
 ## Acquire a module
 
-Two verbs return a typed, source-carrying `*module.Module`: `AcquireModuleFromDir` reads a CUE package directory, `AcquireModuleFromRegistry` fetches a published module by `path@version`. Both run the same shape gate and stamp `Module.Source` as an in-memory overlay of the module's `.cue` files, which is what makes the result a valid `SynthesizeInstance` input. Read `Module.Package` when only the raw `cue.Value` is wanted; there is no separate load-then-construct tier, and no verb takes a registry argument — `kernel.WithRegistry` is the one mapping.
+Two verbs return a typed, source-carrying `*module.Module`: `AcquireModuleFromDir` reads a CUE package directory, `AcquireModuleFromRegistry` fetches a published module by `path@version`. Both run the same shape gate and stamp `Module.Source` as an in-memory overlay of the module's `.cue` files and the files they embed, which is what makes the result a valid `SynthesizeInstance` input. Read `Module.Package` when only the raw `cue.Value` is wanted; there is no separate load-then-construct tier, and no verb takes a registry argument — `kernel.WithRegistry` is the one mapping.
 
 ```go
 mod, err := k.AcquireModuleFromDir(ctx, "./module/")
@@ -83,6 +83,21 @@ if err != nil {
 A module acquired from a subdirectory of its CUE module is fine to read, but not to synthesize from: the synthesized instance imports the module by its module path, which resolves to the root package, so `SynthesizeInstance` refuses it.
 
 Need the acquired module's tree on disk (scaffolding from a published template)? `mod.Source.WriteTo(dest)` writes every file under `dest` at its module-relative path and returns the paths it wrote, sorted — no second fetch, no walk of your own.
+
+### Embed a data file
+
+A module can keep data in a file beside its CUE and read it with the CUE `embed` attribute. The file that uses the attribute also declares `@extern(embed)` above its package clause.
+
+```cue
+@extern(embed)
+
+package web_app
+
+_settings: _ @embed(file="data/settings.json")
+_parts:    _ @embed(glob="parts/*.yaml")
+```
+
+A path is relative to the directory of the CUE file, stays inside the module, and cannot point to a parent directory. `Source.Overlay` carries the files that the attributes name beside the `.cue` files, so the module renders from a directory and from the registry. It carries no other file. A file or a glob that matches nothing fails the build with the CUE error. Instance and catalog packages follow the same rules.
 
 ## Validate user values (layered)
 
