@@ -50,7 +50,7 @@ A single `Kernel` SHALL be safe for concurrent use across its own method calls: 
 
 ### Requirement: No Utility Methods on Kernel
 
-The Kernel SHALL expose only the pipeline it runs (acquire, validate, synthesize, render) and SHALL NOT expose a finalization, constraint-stripping, raw-load or other value-utility method.
+The Kernel SHALL expose only the pipeline it runs (acquire, validate, synthesize, render) and the reading of its values sources (`LoadSourceFromFile`, `LoadSourceFromBytes`, `SourceJSON`, `IgnoredSourceFields`), none of which returns a `cue.Value`. It SHALL NOT expose a finalization, constraint-stripping, raw-load or other value-utility method.
 
 #### Scenario: No finalization method on the Kernel
 
@@ -321,16 +321,16 @@ No standalone `validate.Config` / `validate.ConfigPartial` / `module.ParseModule
 - **THEN** no free function and no method with that name exists
 
 ### Requirement: LoadSourceFromFile reads and parses a file
-The `*Kernel.LoadSourceFromFile(path string)` method SHALL read the file at `path`, parse it for syntax, and return a `Source` whose `Data` is the file's bytes and whose `Origin` is the file's absolute path; `Source` carries no other label. The method SHALL NOT evaluate CUE.
+The `*Kernel.LoadSourceFromFile(path string)` method SHALL read the file at `path`, check it by its format, and return a `Source` whose `Data` is the file's bytes and whose `Origin` is the file's absolute path; `Source` carries no other label. The method SHALL NOT evaluate CUE.
 
 #### Scenario: Syntax errors fail at load, schema errors at use
 
-- **WHEN** a caller invokes `k.LoadSourceFromFile(path)` on a file that does not parse as CUE
+- **WHEN** a caller invokes `k.LoadSourceFromFile(path)` on a file that does not parse in its format
 - **THEN** the call returns an error positioned at the file's path and no `Source`
 - **AND** a file that parses but violates a module's `#config` loads fine and fails, positioned at the file's path, in the operation that applies it
 
 ### Requirement: A compiled file source unwraps a top-level values field
-The source is that of requirement "LoadSourceFromFile reads and parses a file". When a kernel operation compiles that source, it SHALL load it through cue/load at the file's directory (so imports resolve as they do for any CUE file), evaluate it in that operation's own context, and:
+For a source of requirement "LoadSourceFromFile reads and parses a file", a kernel operation SHALL load a CUE file through cue/load at the file's directory, so its imports resolve, and SHALL read a JSON or YAML file as data. It SHALL build either in its own context, and:
 - If the evaluated value contains a top-level `values:` field whose `Exists()` is true and `Err()` is nil, the compiled source SHALL be that field.
 - Otherwise the compiled source SHALL be the whole evaluated value.
 

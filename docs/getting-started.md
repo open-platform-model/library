@@ -101,7 +101,7 @@ A path is relative to the directory of the CUE file, stays inside the module, an
 
 ## Validate user values (layered)
 
-Layered validation compiles every values source in the schema's own context, unifies them in stack order, then validates the merged value against the module's `#config` schema. A `kernel.Source` is CUE source bytes plus their origin, bound to no context; the loader helpers check syntax and evaluate nothing, and the kernel compiles each source with `cue.Filename(Origin)` where it is used, so error positions report the originating file (or a stable identifier for non-file sources). You need no `cue.Context` of your own.
+Layered validation compiles every values source in the schema's own context, unifies them in stack order, then validates the merged value against the module's `#config` schema. A `kernel.Source` is a values payload plus its origin, bound to no context; the loader helpers check the payload and evaluate no CUE, and the kernel compiles each source with `cue.Filename(Origin)` where it is used, so error positions report the originating file (or a stable identifier for non-file sources). You need no `cue.Context` of your own.
 
 ```go
 defaults, _ := k.LoadSourceFromBytes("embedded", []byte(`replicas: 1`))
@@ -122,6 +122,19 @@ if vErr != nil {
 ```
 
 `ValidateConfigDetailed` is the whole validation surface: a single value is a one-element `[]kernel.Source`, and there is no partial-mode entry. For what it returns, and where to read the merged values, see the godoc of `Kernel.ValidateConfigDetailed`. Compose it with the `ConfigSchema()` accessors on `*module.Module` / `*module.Instance` — see the `opm/kernel` package documentation.
+
+### Values files in JSON and YAML
+
+`LoadSourceFromFile` reads `.cue`, `.json`, `.yaml` and `.yml` files. A JSON or YAML file is plain data: it has no imports, references or constraints. It is limited compared with CUE, and a source in any format unifies with the others: a YAML file cannot override a value that another file or the instance package states. The godoc of `Kernel.LoadSourceFromFile` lists what is refused.
+
+A frontend that merges values itself reads each file with `Kernel.SourceJSON`. A frontend that accepts CUE files asks `Kernel.IgnoredSourceFields` for the fields beside `values` that nothing applies, and warns.
+
+## Upgrading to 1.2.0
+
+No Go API changes or goes away. Check the values files that your program passes to the kernel:
+
+- A JSON, YAML or `.txt` file was accepted and not applied on the instance path. JSON and YAML files are now applied, so the result of a build can change. A `.txt` file, a file with another extension and a file with no extension are now refused.
+- A JSON file with a field beside `values` is now refused. A CUE file with such a field works as before.
 
 ## Acquire an instance
 

@@ -5,8 +5,9 @@ package kernel
 // [Kernel.AcquireInstanceFromDir] and [InstanceInput.Values] on
 // [Kernel.SynthesizeInstance].
 //
-// A Source pairs a values payload, as CUE source bytes, with its stable
-// origin. It carries no [cue.Value]: a value is bound to the context that
+// A Source pairs a values payload with its stable origin. The payload is CUE
+// source, or a JSON or YAML document when Origin names a file with such an
+// extension ([Kernel.LoadSourceFromFile] states the rules). It carries no [cue.Value]: a value is bound to the context that
 // built it, and every kernel operation builds in a context of its own, so the
 // kernel compiles Data with [cue.Filename](Origin) in the context of the
 // operation that uses it, where the source meets the schema it is checked
@@ -30,7 +31,8 @@ type Source struct {
 	// never through a mutated process environment.
 	Origin string
 
-	// Data is the values payload as CUE source. It is compiled where it is
-	// used, never ahead of use; an empty payload is "no values supplied".
+	// Data is the values payload: CUE source, or the content of a JSON or
+	// YAML file when Origin names one. It is compiled where it is used, never
+	// ahead of use; an empty payload is "no values supplied".
 	Data []byte
 }
