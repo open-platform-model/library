@@ -158,6 +158,12 @@ A finding quotes a value that the user wrote, as a literal at the field, only wh
 
 While a module or catalog is built, the constants of its own code are shown. A field in `debugValues` shows no value, but a value of `debugValues` that the module's own code reads, or unifies into `#config`, is part of that code and can be shown: it is the author's own file. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
+## Upgrading to 1.5.0
+
+No Go API changes or goes away. A frontend that targets Kubernetes should check:
+
+- New: `opm/k8s/disks` refuses a new version whose StatefulSet would mount a claim that does not exist while the claim with the data does, as between a mounted claim and a claim template. Call `disks.Moves` before the first write of an apply, in a dry run and in a diff, write nothing when it returns a move, and show `disks.Message`. Read the claims as the package documentation says, those of `disks.ClaimNames` included. No setting such as a forced apply or a data policy switches the rule off. The frontend needs the rights to list and get PersistentVolumeClaims and to get StatefulSets.
+
 ## Upgrading to 1.4.0
 
 No Go API changes or goes away. A frontend that targets Kubernetes should check:

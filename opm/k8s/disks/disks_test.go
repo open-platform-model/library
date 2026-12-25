@@ -1,0 +1,494 @@
+package disks_test
+
+import (
+	"strings"
+	"testing"
+
+	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/encoding/yaml"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/open-platform-model/library/opm/k8s/disks"
+)
+
+// The shapes below are those the opm catalogs 4 and 5 render for one stateful
+// component "db" of an instance "shop", and what Kubernetes makes of them.
+
+const (
+	catalog4Set = `
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: shop-db
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: db
+    component.opmodel.dev/name: db
+    module-instance.opmodel.dev/name: shop
+spec:
+  replicas: 1
+  serviceName: shop-db
+  template:
+    spec:
+      containers:
+      - name: pg
+        image: postgres:17-alpine
+        volumeMounts:
+        - {name: data, mountPath: /data}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: shop-db-data}
+`
+	catalog4Claim = `
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shop-db-data
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: db
+    module-instance.opmodel.dev/name: shop
+    volume.opmodel.dev/name: data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+`
+	catalog5Set = `
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: shop-db
+  namespace: shop
+  labels:
+    app.kubernetes.io/name: db
+    component.opmodel.dev/name: db
+    module-instance.opmodel.dev/name: shop
+spec:
+  replicas: 1
+  serviceName: shop-db
+  template:
+    spec:
+      containers:
+      - name: pg
+        image: postgres:17-alpine
+        volumeMounts:
+        - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      labels:
+        app.kubernetes.io/name: db
+        module-instance.opmodel.dev/name: shop
+        volume.opmodel.dev/name: data
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 1Gi}}
+`
+)
+
+func obj(t *testing.T, doc string, edit ...func(*unstructured.Unstructured)) *unstructured.Unstructured {
+	t.Helper()
+	f, err := yaml.Extract("object.yaml", doc)
+	require.NoError(t, err)
+	data, err := cuecontext.New().BuildFile(f).MarshalJSON()
+	require.NoError(t, err)
+	u := &unstructured.Unstructured{}
+	require.NoError(t, u.UnmarshalJSON(data))
+	for _, e := range edit {
+		e(u)
+	}
+	return u
+}
+
+// claim is a live claim of the instance, as catalog 5 labels it, under name.
+func claim(t *testing.T, name string, edit ...func(*unstructured.Unstructured)) *unstructured.Unstructured {
+	t.Helper()
+	c := obj(t, catalog4Claim, edit...)
+	c.SetName(name)
+	return c
+}
+
+func unlabel(keys ...string) func(*unstructured.Unstructured) {
+	return func(u *unstructured.Unstructured) {
+		l := u.GetLabels()
+		for _, k := range keys {
+			delete(l, k)
+		}
+		u.SetLabels(l)
+	}
+}
+
+func label(key, value string) func(*unstructured.Unstructured) {
+	return func(u *unstructured.Unstructured) {
+		l := u.GetLabels()
+		l[key] = value
+		u.SetLabels(l)
+	}
+}
+
+func deleting(u *unstructured.Unstructured) {
+	u.Object["metadata"].(map[string]any)["deletionTimestamp"] = "2026-12-25T10:00:00Z"
+}
+
+// podVolume replaces the pod volumes of a StatefulSet with one claim volume.
+func podVolume(name, claimName string) func(*unstructured.Unstructured) {
+	return func(u *unstructured.Unstructured) {
+		_ = unstructured.SetNestedSlice(u.Object, []any{map[string]any{
+			"name": name, "persistentVolumeClaim": map[string]any{"claimName": claimName},
+		}}, "spec", "template", "spec", "volumes")
+	}
+}
+
+// move is what a case expects of one volume.
+type move struct {
+	today, new string
+	source     disks.Source
+	missing    string
+}
+
+func TestMoves(t *testing.T) {
+	render4 := func() []*unstructured.Unstructured {
+		return []*unstructured.Unstructured{obj(t, catalog4Set), obj(t, catalog4Claim)}
+	}
+	render5 := func() []*unstructured.Unstructured {
+		return []*unstructured.Unstructured{obj(t, catalog5Set)}
+	}
+	live4 := []*unstructured.Unstructured{obj(t, catalog4Set)}
+	live5 := []*unstructured.Unstructured{obj(t, catalog5Set)}
+	old, first := claim(t, "shop-db-data"), claim(t, "data-shop-db-0")
+	key := func(name string) types.NamespacedName { return types.NamespacedName{Namespace: "shop", Name: name} }
+	const right = "get persistentvolumeclaims in namespace shop"
+
+	toTemplate := []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet}}
+	toNamed := []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet}}
+
+	tests := []struct {
+		name string
+		in   disks.Input
+		want []move
+	}{
+		// Both directions, with the StatefulSet running.
+		{
+			name: "4 to 5 with a running app",
+			in:   disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old}},
+			want: toTemplate,
+		},
+		{
+			name: "5 to 4 with a running app",
+			in:   disks.Input{Rendered: render4(), StatefulSets: live5, Claims: []*unstructured.Unstructured{first}},
+			want: toNamed,
+		},
+		{
+			name: "4 to 5 with two copies on one disk",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, func(u *unstructured.Unstructured) {
+					_ = unstructured.SetNestedField(u.Object, int64(2), "spec", "replicas")
+				})},
+				StatefulSets: live4, Claims: []*unstructured.Unstructured{old},
+			},
+			want: toTemplate,
+		},
+		{
+			name: "4 to 5 with no copy running",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, func(u *unstructured.Unstructured) {
+					_ = unstructured.SetNestedField(u.Object, int64(0), "spec", "replicas")
+				})},
+				StatefulSets: live4, Claims: []*unstructured.Unstructured{old},
+			},
+			want: toTemplate,
+		},
+		{
+			name: "a persistentClaimRef of the old version gives way to an own disk",
+			in: disks.Input{
+				Rendered:     render5(),
+				StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))},
+				Claims:       []*unstructured.Unstructured{claim(t, "by-hand", unlabel("module-instance.opmodel.dev/name", "volume.opmodel.dev/name"))},
+			},
+			want: []move{{today: "by-hand", new: "data-shop-db-0", source: disks.FromStatefulSet}},
+		},
+		{
+			name: "catalog 4 named the pod volume apart from its claim",
+			in: disks.Input{
+				Rendered:     render5(),
+				StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("storage", "shop-db-data"))},
+				Claims:       []*unstructured.Unstructured{old},
+			},
+			want: toTemplate,
+		},
+		{
+			name: "the start ordinal names the first copy",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog4Set), obj(t, catalog4Claim)},
+				StatefulSets: []*unstructured.Unstructured{obj(t, catalog5Set, func(u *unstructured.Unstructured) {
+					_ = unstructured.SetNestedField(u.Object, int64(3), "spec", "ordinals", "start")
+				})},
+				Claims: []*unstructured.Unstructured{claim(t, "data-shop-db-3")},
+			},
+			want: []move{{today: "data-shop-db-3", new: "shop-db-data", source: disks.FromStatefulSet}},
+		},
+
+		// With no StatefulSet, the claims say where the data is.
+		{
+			name: "4 to 5 after the StatefulSet was deleted",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{old}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels}},
+		},
+		{
+			name: "5 to 4 after the StatefulSet was deleted",
+			in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{
+				claim(t, "data-shop-db-1"), first,
+			}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "a claim of the first copy with no labels",
+			in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{
+				claim(t, "data-shop-db-0", unlabel("module-instance.opmodel.dev/name", "volume.opmodel.dev/name", "app.kubernetes.io/name")),
+			}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "a catalog 4 claim with no volume label",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-db-data", unlabel("volume.opmodel.dev/name")),
+			}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromCatalog4Name}},
+		},
+		{
+			name: "a claim under another name with the labels of the volume",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{claim(t, "z"), claim(t, "restored")}},
+			want: []move{{today: "restored", new: "data-shop-db-0", source: disks.FromLabels}},
+		},
+		{
+			name: "a claim that is being deleted still holds the data",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{claim(t, "shop-db-data", deleting)}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels}},
+		},
+		{
+			name: "a new claim that is being deleted comes back empty",
+			in: disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{
+				old, claim(t, "data-shop-db-0", deleting),
+			}},
+			want: toTemplate,
+		},
+
+		// Do not refuse: no live claim at all.
+		{name: "a first install of catalog 5", in: disks.Input{Rendered: render5()}},
+		{name: "a first install of catalog 4", in: disks.Input{Rendered: render4()}},
+		{name: "a running app whose claim is gone", in: disks.Input{Rendered: render5(), StatefulSets: live4}},
+		{name: "templates that made no claim yet", in: disks.Input{Rendered: render4(), StatefulSets: live5}},
+
+		// Do not refuse: nothing changes.
+		{name: "4 to 4", in: disks.Input{Rendered: render4(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old}}},
+		{name: "4 to 4 without the StatefulSet", in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old}}},
+		{name: "5 to 5", in: disks.Input{Rendered: render5(), StatefulSets: live5, Claims: []*unstructured.Unstructured{first}}},
+		{
+			name: "5 to 5 without the StatefulSet",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{first, claim(t, "data-shop-db-1")}},
+		},
+
+		// Do not refuse: a volume that is new in the app.
+		{
+			name: "a second volume is added",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, func(u *unstructured.Unstructured) {
+					templates, _, _ := unstructured.NestedSlice(u.Object, "spec", "volumeClaimTemplates")
+					templates = append(templates, map[string]any{"metadata": map[string]any{"name": "logs"}})
+					_ = unstructured.SetNestedSlice(u.Object, templates, "spec", "volumeClaimTemplates")
+				})},
+				StatefulSets: live5, Claims: []*unstructured.Unstructured{first},
+			},
+		},
+		{
+			name: "a new component beside the claims of another",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-web-data", label("app.kubernetes.io/name", "web")),
+			}},
+		},
+		{
+			name: "a claim of another instance with the catalog 4 name",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-db-data", label("module-instance.opmodel.dev/name", "other")),
+			}},
+		},
+		{
+			name: "only the disk of another copy is left",
+			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{claim(t, "data-shop-db-1")}},
+		},
+
+		// Do not refuse: the new claim exists.
+		{
+			name: "4 to 5 after the disk was moved",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{first}},
+		},
+		{
+			name: "4 to 5 with both claims",
+			in:   disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old, first}},
+		},
+		{
+			name: "5 to 4 after the disk was moved back",
+			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old, claim(t, "data-shop-db-1")}},
+		},
+		{
+			name: "a size changes",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, func(u *unstructured.Unstructured) {
+					templates, _, _ := unstructured.NestedSlice(u.Object, "spec", "volumeClaimTemplates")
+					templates[0].(map[string]any)["spec"] = map[string]any{"resources": map[string]any{"requests": map[string]any{"storage": "2Gi"}}}
+					_ = unstructured.SetNestedSlice(u.Object, templates, "spec", "volumeClaimTemplates")
+				})},
+				StatefulSets: live5, Claims: []*unstructured.Unstructured{first},
+			},
+		},
+
+		// Do not refuse: a claim the module names and does not render.
+		{
+			name: "a persistentClaimRef in place of an own disk",
+			in: disks.Input{
+				Rendered:     []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))},
+				StatefulSets: live5, Claims: []*unstructured.Unstructured{first},
+			},
+		},
+		{
+			name: "a persistentClaimRef of a claim that does not exist, with no StatefulSet",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))},
+				Claims:   []*unstructured.Unstructured{first},
+			},
+		},
+
+		// A claim the frontend may not read.
+		{
+			name: "forbidden claims with a StatefulSet that shows 4 to 5",
+			in: disks.Input{Rendered: render5(), StatefulSets: live4, Unreadable: map[types.NamespacedName]string{
+				key("shop-db-data"): right, key("data-shop-db-0"): right,
+			}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right}},
+		},
+		{
+			name: "forbidden claims with a StatefulSet that shows 5 to 4",
+			in: disks.Input{Rendered: render4(), StatefulSets: live5, Unreadable: map[types.NamespacedName]string{
+				key("shop-db-data"): right, key("data-shop-db-0"): right,
+			}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet, missing: right}},
+		},
+		{
+			name: "only the new claim is forbidden",
+			in: disks.Input{
+				Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old},
+				Unreadable: map[types.NamespacedName]string{key("data-shop-db-0"): right},
+			},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right}},
+		},
+		{
+			name: "forbidden with no right named",
+			in: disks.Input{Rendered: render5(), StatefulSets: live4, Unreadable: map[types.NamespacedName]string{
+				key("shop-db-data"): "",
+			}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right}},
+		},
+		{
+			name: "forbidden claims with a StatefulSet that shows no change",
+			in: disks.Input{Rendered: render5(), StatefulSets: live5, Unreadable: map[types.NamespacedName]string{
+				key("data-shop-db-0"): right,
+			}},
+		},
+		{
+			name: "forbidden claims with no StatefulSet",
+			in: disks.Input{
+				Rendered: render5(), Claims: []*unstructured.Unstructured{old},
+				Unreadable: map[types.NamespacedName]string{key("data-shop-db-0"): right},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []move
+			for _, m := range disks.Moves(tt.in) {
+				assert.Equal(t, [4]string{"shop", "shop-db", "shop", "db"},
+					[4]string{m.Namespace, m.StatefulSet, m.Instance, m.Component})
+				assert.Equal(t, "data", m.Volume)
+				got = append(got, move{today: m.Today, new: m.New, source: m.Source, missing: m.MissingRight})
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// TestMovesReadsAnyNumberType covers a frontend whose decoder gives float64 or
+// int, and objects that are no StatefulSet at all.
+func TestMovesReadsAnyNumberType(t *testing.T) {
+	for _, start := range []any{int64(2), float64(2), 2} {
+		live := obj(t, catalog5Set)
+		live.Object["spec"].(map[string]any)["ordinals"] = map[string]any{"start": start}
+		moves := disks.Moves(disks.Input{
+			Rendered:     []*unstructured.Unstructured{nil, obj(t, catalog4Set), obj(t, catalog4Claim)},
+			StatefulSets: []*unstructured.Unstructured{nil, live},
+			Claims:       []*unstructured.Unstructured{nil, claim(t, "data-shop-db-2")},
+		})
+		require.Len(t, moves, 1)
+		assert.Equal(t, "data-shop-db-2", moves[0].Today)
+	}
+}
+
+func TestClaimNames(t *testing.T) {
+	names := func(rendered, live []*unstructured.Unstructured) []string {
+		var out []string
+		for _, n := range disks.ClaimNames(rendered, live) {
+			out = append(out, n.String())
+		}
+		return out
+	}
+	render4 := []*unstructured.Unstructured{obj(t, catalog4Set), obj(t, catalog4Claim)}
+	render5 := []*unstructured.Unstructured{obj(t, catalog5Set)}
+
+	assert.Equal(t, []string{"shop/data-shop-db-0", "shop/shop-db-data"}, names(render5, nil))
+	assert.Equal(t, []string{"shop/data-shop-db-0", "shop/shop-db-data"}, names(render4, nil))
+	assert.Equal(t, []string{"shop/by-hand", "shop/data-shop-db-0"},
+		names(render5, []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))}))
+	assert.Equal(t, []string{"shop/shop-db-data"},
+		names(render4, []*unstructured.Unstructured{obj(t, catalog4Set)}))
+	// A claim the module names and does not render is not read.
+	assert.Empty(t, names([]*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))}, nil))
+}
+
+func TestMessage(t *testing.T) {
+	assert.Empty(t, disks.Message(nil))
+
+	running := disks.Moves(disks.Input{
+		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
+		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set)},
+		Claims:       []*unstructured.Unstructured{claim(t, "shop-db-data")},
+	})
+	assert.Equal(t, `refused: the new version would start on an empty disk while the data stays on another claim. Nothing was changed.
+app shop, volume data of StatefulSet shop/shop-db: the data is on claim shop-db-data (the running StatefulSet uses it), and the new version would start claim data-shop-db-0 empty.
+To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5".
+Only when the data is not needed, stop the app and delete the old claim. The data goes with it:
+kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n shop`, disks.Message(running))
+
+	stopped := disks.Moves(disks.Input{
+		Rendered: []*unstructured.Unstructured{obj(t, catalog5Set)},
+		Claims:   []*unstructured.Unstructured{claim(t, "shop-db-data")},
+	})
+	msg := disks.Message(stopped)
+	assert.NotContains(t, msg, "delete statefulset")
+	assert.True(t, strings.HasSuffix(msg, "delete the old claim. The data goes with it:\nkubectl delete pvc shop-db-data -n shop"), msg)
+
+	unread := disks.Moves(disks.Input{
+		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
+		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set)},
+		Unreadable:   map[types.NamespacedName]string{{Namespace: "shop", Name: "shop-db-data"}: "get persistentvolumeclaims in namespace shop"},
+	})
+	assert.Contains(t, disks.Message(unread), "the missing right: get persistentvolumeclaims in namespace shop.")
+
+	two := append([]disks.Move{}, running[0], running[0])
+	two[1].Volume, two[1].Today, two[1].New = "logs", "shop-db-logs", "logs-shop-db-0"
+	msg = disks.Message(two)
+	assert.Contains(t, msg, "volume logs of StatefulSet shop/shop-db")
+	assert.True(t, strings.HasSuffix(msg,
+		"kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data shop-db-logs -n shop"), msg)
+}
