@@ -56,7 +56,9 @@ type Move struct {
 
 // Input is what [Moves] judges. The fields are read and never changed.
 type Input struct {
-	// Rendered are the objects of the new version.
+	// Rendered are the objects of the new version, each namespaced one with
+	// its namespace, as it is applied: live objects are matched by namespace
+	// and name, so an object without one matches nothing and is not refused.
 	Rendered []*unstructured.Unstructured
 	// StatefulSets are the live StatefulSets the frontend found for the
 	// rendered ones, matched by namespace and name.
