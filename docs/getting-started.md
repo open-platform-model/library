@@ -158,6 +158,15 @@ A finding quotes a value that the user wrote, as a literal at the field, only wh
 
 While a module or catalog is built, the constants of its own code are shown. A field in `debugValues` shows no value, but a value of `debugValues` that the module's own code reads, or unifies into `#config`, is part of that code and can be shown: it is the author's own file. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
+## Upgrading to 1.4.0
+
+No Go API changes or goes away. A frontend that targets Kubernetes should check:
+
+- `object.Export` now holds a whole number as `int64`. Before, it held every number as `float64` and rounded one above 9007199254740992. A type assertion on `float64` for a whole number fails now: read numbers with the `unstructured` helpers, such as `NestedInt64`. The JSON bytes and the render digest do not change.
+- `object.Export` now fails on a whole number outside the range of `int64`. Before, it rounded the number. Change the module or the value, for example to text.
+- `object.Decode` reads other JSON, such as values, the same way. Use it instead of `encoding/json` where a number is stored or sent on.
+- New: `opm/k8s/fieldowner` judges the replica hand-over and the stale Secret keys, and `health.EvaluateMissing` judges a recorded Job that is gone. Call `RemovedSecretKeys` on the live Secret before the apply and remove the keys it returns: the first apply that renders `data` drops the record they are found by.
+
 ## Upgrading to 1.3.1
 
 No Go API or classification changes. The sentences that `errors.Explain` gives for a failed registry request changed:
