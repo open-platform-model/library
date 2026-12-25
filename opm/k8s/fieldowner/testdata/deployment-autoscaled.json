@@ -1,0 +1,96 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "creationTimestamp": "2026-12-25T11:50:04Z",
+    "generation": 2,
+    "managedFields": [
+      {
+        "apiVersion": "apps/v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:spec": {
+            "f:selector": {},
+            "f:template": {
+              "f:metadata": {
+                "f:labels": {
+                  "f:a": {}
+                }
+              },
+              "f:spec": {
+                "f:containers": {
+                  "k:{\"name\":\"c\"}": {
+                    ".": {},
+                    "f:image": {},
+                    "f:name": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "manager": "opm-cli",
+        "operation": "Apply",
+        "time": "2026-12-25T11:50:04Z"
+      },
+      {
+        "apiVersion": "apps/v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:spec": {
+            "f:replicas": {}
+          }
+        },
+        "manager": "kube-controller-manager",
+        "operation": "Update",
+        "subresource": "scale"
+      }
+    ],
+    "name": "d",
+    "namespace": "default",
+    "resourceVersion": "219",
+    "uid": "6c4c78e5-fea5-4fbb-887a-c038dc6bea50"
+  },
+  "spec": {
+    "progressDeadlineSeconds": 600,
+    "replicas": 7,
+    "revisionHistoryLimit": 10,
+    "selector": {
+      "matchLabels": {
+        "a": "b"
+      }
+    },
+    "strategy": {
+      "rollingUpdate": {
+        "maxSurge": "25%",
+        "maxUnavailable": "25%"
+      },
+      "type": "RollingUpdate"
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "a": "b"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "image": "x",
+            "imagePullPolicy": "Always",
+            "name": "c",
+            "resources": {},
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File"
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "restartPolicy": "Always",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "terminationGracePeriodSeconds": 30
+      }
+    }
+  },
+  "status": {}
+}

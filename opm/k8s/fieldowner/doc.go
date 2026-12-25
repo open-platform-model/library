@@ -1,0 +1,22 @@
+// Package fieldowner judges what a server-side apply cannot do on its own,
+// from the field managers the live object records. It is part of the
+// Kubernetes tier beside the kernel.
+//
+// [HandOverReplicas] answers for a Deployment or a StatefulSet that no longer
+// renders spec.replicas, because an autoscaler takes over: an apply that drops
+// a field which only its own manager holds resets the field to its default,
+// one replica, before the autoscaler acts. [RemovedSecretKeys] answers for the
+// keys of a Secret that were written through stringData: the API server merges
+// stringData into data and records no owner for the data keys, so an apply
+// that leaves a key out does not remove it.
+//
+// Both are pure functions over the live object, the rendered object and the
+// names of the frontend's field managers. They read no cluster and change
+// neither object; the frontend performs the action. Read the live object with
+// its managed fields, uncached, before the apply: the apply itself rewrites
+// the record the verdicts read. A live object whose managed fields are absent
+// or cannot be read gives no action.
+//
+// A frontend passes every name an OPM runtime applies with, not only its own,
+// so that an object handed from one runtime to another is judged the same.
+package fieldowner
