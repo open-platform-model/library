@@ -6,7 +6,8 @@
 // Kubernetes create the claim "<volume>-<statefulset>-<ordinal>" for each
 // copy. A new version that changes from one to the other, or from one claim
 // name to another, mounts another claim. When the StatefulSet is replaced,
-// the app starts on that claim, new and empty, and reports Ready.
+// the app starts on that claim, new and empty or left over from an earlier
+// apply, and reports Ready.
 //
 // [Moves] finds those changes from the rendered objects and from objects the
 // frontend has read, and [Message] words the refusal. A frontend that targets

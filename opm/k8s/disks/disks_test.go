@@ -129,6 +129,12 @@ func label(key, value string) func(*unstructured.Unstructured) {
 	}
 }
 
+func replicas(n int64) func(*unstructured.Unstructured) {
+	return func(u *unstructured.Unstructured) {
+		_ = unstructured.SetNestedField(u.Object, n, "spec", "replicas")
+	}
+}
+
 func deleting(u *unstructured.Unstructured) {
 	u.Object["metadata"].(map[string]any)["deletionTimestamp"] = "2026-12-25T10:00:00Z"
 }
@@ -144,9 +150,10 @@ func podVolume(name, claimName string) func(*unstructured.Unstructured) {
 
 // move is what a case expects of one volume.
 type move struct {
-	today, new string
-	source     disks.Source
-	missing    string
+	today, new     string
+	source         disks.Source
+	missing        string
+	exists, unread bool
 }
 
 func TestMoves(t *testing.T) {
@@ -276,6 +283,54 @@ func TestMoves(t *testing.T) {
 			want: toTemplate,
 		},
 
+		// A claim left by an earlier apply does not lift the refusal of a
+		// running app.
+		{
+			name: "4 to 5 with a leftover disk of catalog 5",
+			in:   disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old, first}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, exists: true}},
+		},
+		{
+			name: "5 to 4 with a leftover disk of catalog 4",
+			in:   disks.Input{Rendered: render4(), StatefulSets: live5, Claims: []*unstructured.Unstructured{old, first}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet, exists: true}},
+		},
+		{
+			name: "a leftover disk and a claim of today that is forbidden",
+			in: disks.Input{
+				Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{first},
+				Unreadable: map[types.NamespacedName]string{key("shop-db-data"): right},
+			},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right, exists: true}},
+		},
+
+		// Do not refuse: the applies after a finished move.
+		{name: "5 to 5 after a finished move", in: disks.Input{Rendered: render5(), StatefulSets: live5, Claims: []*unstructured.Unstructured{first}}},
+		{name: "4 to 4 after a finished move back, beside the disks of 5", in: disks.Input{
+			Rendered: render4(), StatefulSets: live4,
+			Claims: []*unstructured.Unstructured{old, claim(t, "data-shop-db-1")},
+		}},
+		{name: "4 to 4 beside a leftover disk of the first copy", in: disks.Input{
+			Rendered: render4(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old, first},
+		}},
+		{name: "5 to 5 beside the old disk", in: disks.Input{
+			Rendered: render5(), StatefulSets: live5, Claims: []*unstructured.Unstructured{old, first},
+		}},
+		{name: "scale up", in: disks.Input{
+			Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, replicas(3))}, StatefulSets: live5,
+			Claims: []*unstructured.Unstructured{old, first},
+		}},
+		{name: "scale down", in: disks.Input{
+			Rendered:     render5(),
+			StatefulSets: []*unstructured.Unstructured{obj(t, catalog5Set, replicas(3))},
+			Claims:       []*unstructured.Unstructured{first, claim(t, "data-shop-db-1"), claim(t, "data-shop-db-2")},
+		}},
+		{name: "a claim template and a pod volume of one name", in: disks.Input{
+			Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set, podVolume("data", "shop-db-data")), obj(t, catalog4Claim)},
+			StatefulSets: []*unstructured.Unstructured{obj(t, catalog5Set, podVolume("data", "shop-db-data"))},
+			Claims:       []*unstructured.Unstructured{old, first},
+		}},
+
 		// Do not refuse: no live claim at all.
 		{name: "a first install of catalog 5", in: disks.Input{Rendered: render5()}},
 		{name: "a first install of catalog 4", in: disks.Input{Rendered: render4()}},
@@ -326,10 +381,6 @@ func TestMoves(t *testing.T) {
 			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{first}},
 		},
 		{
-			name: "4 to 5 with both claims",
-			in:   disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old, first}},
-		},
-		{
 			name: "5 to 4 after the disk was moved back",
 			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old, claim(t, "data-shop-db-1")}},
 		},
@@ -367,14 +418,14 @@ func TestMoves(t *testing.T) {
 			in: disks.Input{Rendered: render5(), StatefulSets: live4, Unreadable: map[types.NamespacedName]string{
 				key("shop-db-data"): right, key("data-shop-db-0"): right,
 			}},
-			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right, unread: true}},
 		},
 		{
 			name: "forbidden claims with a StatefulSet that shows 5 to 4",
 			in: disks.Input{Rendered: render4(), StatefulSets: live5, Unreadable: map[types.NamespacedName]string{
 				key("shop-db-data"): right, key("data-shop-db-0"): right,
 			}},
-			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet, missing: right}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet, missing: right, unread: true}},
 		},
 		{
 			name: "only the new claim is forbidden",
@@ -382,7 +433,7 @@ func TestMoves(t *testing.T) {
 				Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old},
 				Unreadable: map[types.NamespacedName]string{key("data-shop-db-0"): right},
 			},
-			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, missing: right, unread: true}},
 		},
 		{
 			name: "forbidden with no right named",
@@ -412,7 +463,8 @@ func TestMoves(t *testing.T) {
 				assert.Equal(t, [4]string{"shop", "shop-db", "shop", "db"},
 					[4]string{m.Namespace, m.StatefulSet, m.Instance, m.Component})
 				assert.Equal(t, "data", m.Volume)
-				got = append(got, move{today: m.Today, new: m.New, source: m.Source, missing: m.MissingRight})
+				got = append(got, move{today: m.Today, new: m.New, source: m.Source, missing: m.MissingRight,
+					exists: m.NewExists, unread: m.NewUnread})
 			}
 			assert.Equal(t, tt.want, got)
 		})
@@ -464,7 +516,7 @@ func TestMessage(t *testing.T) {
 		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set)},
 		Claims:       []*unstructured.Unstructured{claim(t, "shop-db-data")},
 	})
-	assert.Equal(t, `refused: the new version would start on an empty disk while the data stays on another claim. Nothing was changed.
+	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
 app shop, volume data of StatefulSet shop/shop-db: the data is on claim shop-db-data (the running StatefulSet uses it), and the new version would start claim data-shop-db-0 empty.
 To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5".
 Only when the data is not needed, stop the app and delete the old claim. The data goes with it:
@@ -491,4 +543,19 @@ kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n
 	assert.Contains(t, msg, "volume logs of StatefulSet shop/shop-db")
 	assert.True(t, strings.HasSuffix(msg,
 		"kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data shop-db-logs -n shop"), msg)
+}
+
+// A new claim that exists is not called empty, and the message never says to
+// delete it.
+func TestMessage_NewClaimExists(t *testing.T) {
+	msg := disks.Message(disks.Moves(disks.Input{
+		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
+		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set)},
+		Claims:       []*unstructured.Unstructured{claim(t, "shop-db-data"), claim(t, "data-shop-db-0")},
+	}))
+	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
+app shop, volume data of StatefulSet shop/shop-db: the app runs on claim shop-db-data today, and the new version would use claim data-shop-db-0, another disk that exists already. Nobody checked what is on it.
+To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first. Do not only delete the StatefulSet, because the app then starts on that claim.
+Only when the data is not needed, stop the app and delete the old claim. The data goes with it:
+kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n shop`, msg)
 }

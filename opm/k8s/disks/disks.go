@@ -32,7 +32,7 @@ const (
 )
 
 // Move is one volume whose new version would mount another claim than the one
-// that holds its data, a claim that does not exist.
+// that holds its data.
 type Move struct {
 	// Namespace and StatefulSet name the rendered StatefulSet.
 	Namespace, StatefulSet string
@@ -43,9 +43,15 @@ type Move struct {
 	Volume string
 	// Today is the claim that holds the data.
 	Today string
-	// New is the claim the new version would mount for its first copy, and
-	// which would start empty.
+	// New is the claim the new version would mount for its first copy. It
+	// would start empty unless NewExists or NewUnread is set.
 	New string
+	// NewExists is set when New is a claim that exists beside the one the
+	// running StatefulSet uses. Nothing says what is on it.
+	NewExists bool
+	// NewUnread is set when New could not be read, so whether it exists is not
+	// known.
+	NewUnread bool
 	// Source says why Today is taken to hold the data.
 	Source Source
 	// MissingRight is set when Today or New could not be read: the right the
@@ -79,9 +85,15 @@ type Input struct {
 //
 // For each rendered StatefulSet and each volume of it that gets its disk from
 // a claim, it compares the claim the first copy would mount with the claim
-// that holds the data today, and returns a move when the claim of today
-// exists, the new claim does not, and they differ. So it judges a change from
-// a named claim to a claim template and the change back alike.
+// that holds the data today. So it judges a change from a named claim to a
+// claim template and the change back alike.
+//
+// With a live StatefulSet, there is a move when the claim it uses exists and
+// the new version would mount another one, also when that other claim exists:
+// the running StatefulSet shows where the data is, and another claim can be
+// an empty or old disk that an earlier apply left. With no live StatefulSet,
+// there is a move only when the claim of today exists and the new claim does
+// not, because an old disk and a copy of it can both be there on purpose.
 //
 // The claim of today is the one the live StatefulSet uses for the volume.
 // With no live StatefulSet it is, in this order, a claim with the name a
@@ -89,11 +101,11 @@ type Input struct {
 // volume label, or a claim of the same instance, component and volume. The
 // claim of another copy of a claim template never counts.
 //
-// There is no move for a volume the live StatefulSet does not have, for a new
-// claim that exists (one that is being deleted does not exist), or for a
-// claim the new version names and does not render, which the module author
-// manages by hand. When a claim could not be read, there is a move only when
-// the live StatefulSet shows the change of claim.
+// There is no move for a volume the live StatefulSet does not have, for the
+// claim the StatefulSet uses already, or for a claim the new version names
+// and does not render, which the module author manages by hand. A new claim
+// that is being deleted does not exist. When a claim could not be read, there
+// is a move only when the live StatefulSet shows the change of claim.
 func Moves(in Input) []Move {
 	claims := map[types.NamespacedName]*unstructured.Unstructured{}
 	for _, c := range in.Claims {
@@ -213,9 +225,8 @@ func workloads(rendered, statefulSets []*unstructured.Unstructured) []workload {
 func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.Unstructured, unreadable map[types.NamespacedName]string) (Move, bool) {
 	newName := types.NamespacedName{Namespace: w.namespace, Name: v.claim}
 	// A claim that is being deleted comes back empty.
-	if c := claims[newName]; c != nil && c.GetDeletionTimestamp() == nil {
-		return Move{}, false
-	}
+	newExists := claims[newName] != nil && claims[newName].GetDeletionTimestamp() == nil
+	newRight, newForbidden := unreadable[newName]
 	m := Move{
 		Namespace: w.namespace, StatefulSet: w.name,
 		Instance: w.instance, Component: w.component,
@@ -223,8 +234,8 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 	}
 	if w.live == nil {
 		// Without the StatefulSet, nothing shows a change of disk when the
-		// new claim could not be read.
-		if _, forbidden := unreadable[newName]; forbidden {
+		// new claim exists or could not be read.
+		if newExists || newForbidden {
 			return Move{}, false
 		}
 		m.Today, m.Source = w.leftClaim(v, claims)
@@ -236,14 +247,12 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 	}
 	today := types.NamespacedName{Namespace: w.namespace, Name: m.Today}
 	todayRight, todayForbidden := unreadable[today]
-	newRight, newForbidden := unreadable[newName]
-	switch {
-	case claims[today] != nil:
-	case todayForbidden:
-	default:
+	if claims[today] == nil && !todayForbidden {
 		return Move{}, false
 	}
-	if newForbidden || todayForbidden && claims[today] == nil {
+	m.NewExists = newExists
+	m.NewUnread = !newExists && newForbidden
+	if m.NewUnread || claims[today] == nil {
 		m.MissingRight = cmp.Or(newRight, todayRight, "get persistentvolumeclaims in namespace "+w.namespace)
 	}
 	return m, true
