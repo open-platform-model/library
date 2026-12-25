@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/open-platform-model/library/compare/v1.3.1...v1.4.0) (2026-12-25)
+
+
+### Features
+
+* **k8s:** judge replica hand-over, removed secret keys and finished jobs ([#317](https://github.com/open-platform-model/library/issues/317)) ([e160cf9](https://github.com/open-platform-model/library/commit/e160cf98fabbc4df2be467b6958a5c8ab781d7f2))
+
 ## [1.3.1](https://github.com/open-platform-model/library/compare/v1.3.0...v1.3.1) (2026-12-24)
 
 
