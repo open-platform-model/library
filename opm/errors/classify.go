@@ -145,7 +145,17 @@ const (
 	// one, and modpkgload's "... in replacement directory" for a local
 	// replacement.
 	textModuleFileUnparsed = "cannot parse module file"
+	// textModuleGraph is the prefix around every failure of the expansion of
+	// the module graph, of a fetch and of a module file alike.
+	textModuleGraph = "cannot expand module graph"
+	// textNotJSON is the OCI client's text for an answer that is no registry
+	// answer, such as a web page.
+	textNotJSON = "does not look like JSON"
 )
+
+// textCutRead matches what stops the read of an answer that has started: the
+// OCI client's words for a body that ended early.
+var textCutRead = regexp.MustCompile(`(failed to read body|failed to get module zip contents)[^\n]*(unexpected EOF|connection reset by peer)`)
 
 // textImportedModuleFileUnparsed matches the direct import path's form of a
 // dependency module file that does not parse: cue/load prefixes the parse
@@ -210,6 +220,16 @@ func classifyText(msg string) (FetchKind, int, bool) {
 	}
 	if status, ok := errorStatus(textStatus, msg); ok {
 		return kindOfStatus(status), status, true
+	}
+	// An answer that was cut is a failed connection. A dependency's file is
+	// read while the graph is expanded, where the cut has no words around it.
+	graph := strings.Contains(msg, textModuleGraph) && !strings.Contains(msg, textModuleFileUnparsed)
+	if textCutRead.MatchString(msg) ||
+		graph && (strings.HasSuffix(msg, "unexpected EOF") || strings.HasSuffix(msg, "connection reset by peer")) {
+		return FetchUnreachable, 0, true
+	}
+	if strings.Contains(msg, textNotJSON) || graph && damagedAnswer.MatchString(msg) {
+		return FetchOther, 0, true
 	}
 	if strings.Contains(msg, textModuleNotFound) || textVersionNotProvided.MatchString(msg) {
 		return FetchNotFound, 0, true

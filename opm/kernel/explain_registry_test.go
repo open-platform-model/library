@@ -2,6 +2,7 @@ package kernel_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +55,20 @@ func failingRegistry(kind string, done <-chan struct{}, w http.ResponseWriter, r
 		case <-r.Context().Done():
 		case <-done:
 		}
+	case "cut answer":
+		// The registry sends the start of a longer answer and hangs up.
+		w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
+		w.Header().Set("Content-Length", "400")
+		w.WriteHeader(200)
+		_, _ = fmt.Fprint(w, `{"schemaVersion":2,`)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		panic(http.ErrAbortHandler)
+	case "web page":
+		// A login page of a proxy or a captive portal.
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = fmt.Fprint(w, "<html>log in to the wifi</html>")
 	case "damaged":
 		w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
 		_, _ = fmt.Fprint(w, "garbage")
@@ -94,6 +109,7 @@ func TestExplain_RegistryFailures(t *testing.T) {
 		silent  = "the registry did not answer for " + what + " (timed out)"
 		closed  = "the registry did not answer for " + what + " (the connection was closed)"
 		damaged = "the registry sent a damaged answer for " + what + ": try again later"
+		page    = "the registry sent a web page instead of " + what + ": check the registry address and the network, then try again"
 	)
 	failed := func(status int) string {
 		return fmt.Sprintf("the registry failed to serve %s (status %d): try again later", what, status)
@@ -120,6 +136,8 @@ func TestExplain_RegistryFailures(t *testing.T) {
 		{"cut connection", closed, closed},
 		{"silent", silent, silent},
 		{"damaged", damaged, damaged},
+		{"cut answer", closed, closed},
+		{"web page", page, damaged},
 	} {
 		for _, stage := range []string{"first", "later"} {
 			t.Run(tc.kind+", "+stage+" request", func(t *testing.T) {
@@ -191,4 +209,71 @@ func TestExplain_UntrustedCertificate(t *testing.T) {
 	path := registrytest.UniquePath(t, "modules") + "/dep"
 	assertRegistryVerbs(t, "test.example="+strings.TrimPrefix(srv.URL, "https://")+"+secure", path,
 		"the certificate of the registry is not trusted, so "+path+"@v0.0.1 could not be fetched (x509: certificate signed by unknown authority)")
+}
+
+// A module that another dependency of the build fails to give is named as the
+// registry's failure, and never as an import path that is wrong: CUE reports
+// every failure of the module graph at the import it met first.
+func TestExplain_RegistryFailureInTheModuleGraph(t *testing.T) {
+	base := registrytest.UniquePath(t, "modules")
+	good, bad := base+"/good", base+"/bad"
+	served := registrytest.NewModuleRegistry(t, []registrytest.ModuleFixture{
+		{Path: good, Version: "0.0.1", File: registrytest.BuildModuleFile("good", "good", good+"@v0", "")},
+		{Path: bad, Version: "0.0.1", File: registrytest.BuildModuleFile("bad", "bad", bad+"@v0", "")},
+	}, nil)
+	var host string
+	for _, m := range strings.Split(served, ",") {
+		if h, ok := strings.CutPrefix(m, "test.example="); ok {
+			host = strings.TrimSuffix(h, "+insecure")
+		}
+	}
+	target, err := url.Parse("http://" + host)
+	require.NoError(t, err)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+
+	what := bad + "@v0.0.1"
+	closed := "the registry did not answer for " + what + " (the connection was closed)"
+	damaged := "the registry sent a damaged answer for " + what + ": try again later"
+	page := "the registry sent a web page instead of " + what + ": check the registry address and the network, then try again"
+
+	for _, tc := range []struct {
+		kind, stage, want string
+		transient         bool
+	}{
+		{"cut connection", "manifests", closed, true},
+		{"cut connection", "blobs", closed, true},
+		{"cut answer", "manifests", closed, true},
+		{"cut answer", "blobs", closed, true},
+		{"web page", "manifests", page, false},
+		{"web page", "blobs", damaged, false},
+		{"damaged", "manifests", damaged, false},
+	} {
+		t.Run(tc.kind+", "+tc.stage, func(t *testing.T) {
+			done := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.Contains(r.URL.Path, "/bad/"+tc.stage) {
+					failingRegistry(tc.kind, done, w, r)
+					return
+				}
+				proxy.ServeHTTP(w, r)
+			}))
+			t.Cleanup(func() { close(done); srv.CloseClientConnections(); srv.Close() })
+
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "cue.mod", "module.cue"),
+				"module: \"fetch.example/app@v0\"\nlanguage: version: \"v0.17.0\"\n"+
+					"deps: {\""+good+"@v0\": v: \"v0.0.1\", \""+bad+"@v0\": v: \"v0.0.1\"}\n")
+			writeFile(t, filepath.Join(dir, "app.cue"), "package app\n\nimport d \""+good+"@v0:good\"\n\nkind: \"Module\"\nx: d.kind\n")
+
+			freshCache(t)
+			k := kernel.New(kernel.WithRegistry("test.example=" + strings.TrimPrefix(srv.URL, "http://") + "+insecure"))
+			_, err := k.AcquireModuleFromDir(context.Background(), dir)
+			require.Error(t, err)
+			got := oerrors.Explain(err).Findings
+			require.Len(t, got, 1, "%v", err)
+			assert.Equal(t, oerrors.FindingRegistry, got[0].Kind, "%v", err)
+			assert.Equal(t, tc.want, got[0].Message, "%v", err)
+			assert.Equal(t, tc.transient, errors.Is(err, oerrors.ErrTransient), "%v", err)
+		})
+	}
 }

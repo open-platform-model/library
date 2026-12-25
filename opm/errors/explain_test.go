@@ -275,3 +275,147 @@ func TestExplain_CauseIsNotReadFromNames(t *testing.T) {
 	full := &oerrors.FetchError{Coordinate: "a/b@v1.0.0", Err: errors.New("cannot fetch a/b@v1.0.0: write /c/x: no space left on device")}
 	assert.Equal(t, []string{"a/b@v1.0.0 could not be fetched and stored on this computer (no space left on device)"}, lines(full))
 }
+
+// rendered is the explanation of the output of a transformer built from src,
+// where a finding shows no value of the user.
+func rendered(src string) []string {
+	v := cuecontext.New().CompileString(src, cue.Filename("/u/mod/components.cue"))
+	err := v.LookupPath(cue.ParsePath("output")).Validate(cue.Concrete(true), cue.All())
+	if err == nil {
+		return nil
+	}
+	return lines(&oerrors.TransformError{Component: "web", Transformer: "t", Cause: err})
+}
+
+// The words a schema writes in its error() are the rule and stay; what it puts
+// into them is a value and does not.
+func TestExplain_RuleWordsStayAndValuesDoNot(t *testing.T) {
+	got := rendered(`
+x: "hunter2"
+output: {
+	if x != "Always" {
+		restartPolicy: error("a stateless workload takes only \"Always\" or 'Never', not \"\(x)\"")
+	}
+}`)
+	assert.Equal(t, []string{`components.web: "t" cannot render it: output.restartPolicy: a stateless workload takes only "Always" or 'Never', not "(not shown)"`}, got)
+
+	// A text built before error() gets it says nothing of its parts: every
+	// quoted word of it can be a value.
+	got = rendered(`
+x: "hunter2"
+output: {
+	let m = "not \"\(x)\""
+	restartPolicy: error(m)
+}`)
+	require.NotEmpty(t, got)
+	assert.NotContains(t, strings.Join(got, "\n"), "hunter2")
+}
+
+// The name of a function and a bound are the rule, the value is not.
+func TestExplain_FunctionNamesAndBoundsStay(t *testing.T) {
+	got := strings.Join(rendered(`
+import "strings"
+x: -31337
+output: out: strings.Repeat("a", x)`), "\n")
+	assert.NotContains(t, got, "31337")
+	assert.Contains(t, got, "strings.Repeat")
+
+	got = strings.Join(rendered(`
+x: 31337
+output: replicas: x & <=100`), "\n")
+	assert.Contains(t, got, "<=100")
+	assert.NotContains(t, got, "31337")
+}
+
+// A rule that wants one of several fields gives one finding that names them,
+// not one for the rule and one for each field.
+func TestExplain_OneOfSeveralFields(t *testing.T) {
+	got := rendered(`
+#source: {
+	emptyDir?: {}
+	claim?: {}
+	secret?: {}
+	matchN(1, [{emptyDir!: _}, {claim!: _}, {secret!: _}])
+}
+output: mount: {#source, mountPath: "/data"}`)
+	assert.Equal(t, []string{`components.web: "t" cannot render it: output.mount: missing value: set one of emptyDir, claim, secret`}, got)
+
+	// A required field that is no form of a rule stays a finding of its own.
+	got = rendered(`output: mount: {a!: string, b!: string}`)
+	assert.Equal(t, []string{
+		`components.web: "t" cannot render it: output.mount.a: missing value: this field is required`,
+		`components.web: "t" cannot render it: output.mount.b: missing value: this field is required`,
+	}, got)
+
+	// Two forms that match are not a missing value.
+	got = rendered(`output: mount: {matchN(1, [{a!: _}, {b!: _}]), a: 1, b: 2}`)
+	assert.NotContains(t, strings.Join(got, "\n"), "set one of")
+}
+
+// A component's refused choice names what it accepts, also on an error that
+// carries no knowledge of the kernel, and never the refused value.
+func TestExplain_ChoiceOfAComponentNamesItsForms(t *testing.T) {
+	explain := func(src string) []string {
+		v := cuecontext.New().CompileString(src, cue.Filename("/u/mod/components.cue"))
+		return lines(v.Validate(cue.Concrete(true), cue.All()))
+	}
+	assert.Equal(t,
+		[]string{`components.web.restartPolicy: matches none of the forms this field accepts, want one of "Always", "Never", "OnFailure"`},
+		explain(`components: web: restartPolicy: ("Always" | "OnFailure" | "Never") & "hunter2"`))
+	// Outside a component a side can be the user's own.
+	assert.Equal(t,
+		[]string{`debugValues.mode: matches none of the forms this field accepts`},
+		explain(`debugValues: mode: ("a" | "b") & "hunter2"`))
+}
+
+func TestExplain_ANumberThatCannotBeRead(t *testing.T) {
+	err := cueerrors.Newf(token.NoPos, "parse error: %v", errors.New(`illegal number start "number & 18446744073709551616"`))
+	assert.Equal(t, []string{"this number cannot be read: it may be too large"}, lines(err))
+}
+
+// The reason of a broken JSON file is kept when the character it quotes can be
+// no part of a value.
+func TestExplain_JSONReason(t *testing.T) {
+	for reason, want := range map[string]string{
+		`invalid character '}' looking for beginning of object key string`: `not valid JSON: invalid character '}' looking for beginning of object key string`,
+		`invalid character '\n' in string literal`:                         `not valid JSON: invalid character '\n' in string literal`,
+		`unexpected end of JSON input`:                                     `not valid JSON: unexpected end of JSON input`,
+		`invalid character 'h' looking for beginning of value`:             `not valid JSON`,
+		`invalid character '7' after object key`:                           `not valid JSON`,
+	} {
+		err := cueerrors.Newf(token.NoPos, "%s", `invalid JSON for file "/p/a.json": `+reason)
+		assert.Equal(t, []string{want}, lines(err), reason)
+	}
+}
+
+// An answer that was cut or is no registry answer is a failed request, also
+// when CUE words it as a package it cannot find.
+func TestClassify_CutAndForeignAnswers(t *testing.T) {
+	const graph = `module.cue:3:8: cannot find package "x.example/a@v0": cannot expand module graph: x.example/b@v0.0.1: `
+	for text, want := range map[string]struct {
+		kind      oerrors.FetchKind
+		transient bool
+	}{
+		graph + `unexpected EOF`: {oerrors.FetchUnreachable, true},
+		graph + `read tcp 127.0.0.1:1->127.0.0.1:2: read: connection reset by peer`:                           {oerrors.FetchUnreachable, true},
+		`module x.example/b@v0.0.1: failed to read body to determine digest: unexpected EOF`:                  {oerrors.FetchUnreachable, true},
+		graph + `digest mismatch when reading blob`:                                                           {oerrors.FetchOther, false},
+		`module x.example/b@v0.0.1: expected JSON media type but "text/html" does not look like JSON`:         {oerrors.FetchOther, false},
+		graph + `module x.example/b@v0.0.1: cannot decode application/json content as manifest: invalid char`: {oerrors.FetchOther, false},
+	} {
+		var fe *oerrors.FetchError
+		require.ErrorAs(t, oerrors.Classify(errors.New(text)), &fe, text)
+		assert.Equal(t, want.kind, fe.Kind, text)
+		assert.Equal(t, want.transient, fe.Transient(), text)
+	}
+
+	// A module file that does not parse stays the author's defect, and a text
+	// that ends the same way outside a fetch is not classified.
+	for _, text := range []string{
+		graph + `cannot parse module file: unexpected EOF`,
+		`values.cue:1:2: unexpected EOF`,
+	} {
+		var fe *oerrors.FetchError
+		assert.NotErrorAs(t, oerrors.Classify(errors.New(text)), &fe, text)
+	}
+}

@@ -163,6 +163,8 @@ While a module or catalog is built, the constants of its own code are shown. A f
 No Go API changes or goes away. A frontend that targets Kubernetes should check:
 
 - New: `opm/k8s/disks` refuses a new version whose StatefulSet would mount a claim that does not exist while the claim with the data does, as between a mounted claim and a claim template. Call `disks.Moves` before the first write of an apply, in a dry run and in a diff, write nothing when it returns a move, and show `disks.Message`. Read the claims as the package documentation says, those of `disks.ClaimNames` included. No setting such as a forced apply or a data policy switches the rule off. The frontend needs the rights to list and get PersistentVolumeClaims and to get StatefulSets.
+- An answer of the registry that is cut before its end is now `FetchUnreachable`, and so transient. A web page in place of an answer, and a damaged file of a dependency, are now a `*FetchError` of kind `FetchOther`. Before, some of these came back with no type and read as a package that cannot be found.
+- The sentences of `errors.Explain` changed. A function name, a bound and the words a schema writes inside `error()` are shown, where they read `(not shown)` before; what is put into them stays hidden. A rule that wants one of several fields gives one finding that names them. A refused choice of a component lists its values. A broken JSON file and a number that is too large say why. Do not match these texts.
 
 ## Upgrading to 1.4.0
 

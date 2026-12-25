@@ -393,6 +393,8 @@ func fetchMessage(e *FetchError, what string) string {
 		return what + " is not in the registry, or access to it is refused"
 	case e.Kind == FetchUnauthorized:
 		return "the registry refused access to " + what
+	case strings.Contains(cause, webPage):
+		return "the registry sent a web page instead of " + what + ": check the registry address and the network, then try again"
 	case e.Status >= http.StatusInternalServerError:
 		return fmt.Sprintf("the registry failed to serve %s (status %d): try again later", what, e.Status)
 	case e.Kind == FetchUnreachable:
