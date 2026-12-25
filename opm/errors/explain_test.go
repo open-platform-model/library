@@ -311,7 +311,7 @@ output: {
 	assert.NotContains(t, strings.Join(got, "\n"), "hunter2")
 }
 
-// The name of a function and a bound are the rule, the value is not.
+// The name of a function is the rule, and so is a bound that stands alone.
 func TestExplain_FunctionNamesAndBoundsStay(t *testing.T) {
 	got := strings.Join(rendered(`
 import "strings"
@@ -352,20 +352,32 @@ output: mount: {#source, mountPath: "/data"}`)
 	assert.NotContains(t, strings.Join(got, "\n"), "set one of")
 }
 
-// A component's refused choice names what it accepts, also on an error that
-// carries no knowledge of the kernel, and never the refused value.
-func TestExplain_ChoiceOfAComponentNamesItsForms(t *testing.T) {
-	explain := func(src string) []string {
+// The constants of a choice are not listed on an error that carries no
+// knowledge of the kernel: an arm can be a value that a reference gave, a
+// secret one too. A bound inside a function error can be one as well.
+func TestExplain_NoArmAndNoBoundOfAValue(t *testing.T) {
+	for _, src := range []string{
+		`x: "hunter2"
+components: web: k: "c" & (x | "b")`,
+		`x: "hunter2"
+components: web: k: ("c" | "d") & (x | "b" | "\(x)-b")`,
+		`x: 31337
+components: web: k: 4 & (x | 1 | 2)`,
+		`x: "hunter2"
+components: web: k: "c" & ("k-" + x | "b")`,
+	} {
 		v := cuecontext.New().CompileString(src, cue.Filename("/u/mod/components.cue"))
-		return lines(v.Validate(cue.Concrete(true), cue.All()))
+		got := strings.Join(lines(v.Validate(cue.Concrete(true), cue.All())), "\n")
+		assert.Contains(t, got, "matches none of the forms", src)
+		assert.NotContains(t, got, "hunter2", src)
+		assert.NotContains(t, got, "31337", src)
 	}
-	assert.Equal(t,
-		[]string{`components.web.restartPolicy: matches none of the forms this field accepts, want one of "Always", "Never", "OnFailure"`},
-		explain(`components: web: restartPolicy: ("Always" | "OnFailure" | "Never") & "hunter2"`))
-	// Outside a component a side can be the user's own.
-	assert.Equal(t,
-		[]string{`debugValues.mode: matches none of the forms this field accepts`},
-		explain(`debugValues: mode: ("a" | "b") & "hunter2"`))
+
+	got := strings.Join(rendered(`
+import "encoding/json"
+x: 31337
+output: f: json.Validate("5", >=x)`), "\n")
+	assert.NotContains(t, got, "31337")
 }
 
 func TestExplain_ANumberThatCannotBeRead(t *testing.T) {

@@ -150,6 +150,8 @@ func podVolume(name, claimName string) func(*unstructured.Unstructured) {
 
 // move is what a case expects of one volume.
 type move struct {
+	// volume is "" for "data".
+	volume         string
 	today, new     string
 	source         disks.Source
 	missing        string
@@ -252,11 +254,95 @@ func TestMoves(t *testing.T) {
 			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
 		},
 		{
-			name: "a claim of the first copy with no labels",
+			name: "a claim of another tool with the name of the first copy",
 			in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{
 				claim(t, "data-shop-db-0", unlabel("module-instance.opmodel.dev/name", "volume.opmodel.dev/name", "app.kubernetes.io/name")),
 			}},
-			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "the label taken from the old claim after a copy",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-db-data", unlabel("module-instance.opmodel.dev/name")), first,
+			}},
+		},
+		{
+			name: "a claim of another instance with the name of the first copy",
+			in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{
+				claim(t, "data-shop-db-0", label("module-instance.opmodel.dev/name", "other")),
+			}},
+		},
+		{
+			name: "a catalog 4 claim with no volume label of another component",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-db-data", unlabel("volume.opmodel.dev/name"), label("app.kubernetes.io/name", "web")),
+			}},
+		},
+
+		// With no StatefulSet, a new claim that exists does not lift the
+		// refusal: it can be a leftover.
+		{
+			name: "4 to 5 with no StatefulSet and both claims",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{old, first}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels, exists: true}},
+		},
+		{
+			name: "5 to 4 with no StatefulSet and both claims",
+			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old, first}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName, exists: true}},
+		},
+		{
+			name: "the new claim belongs to another instance",
+			in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{
+				old, claim(t, "data-shop-db-0", label("module-instance.opmodel.dev/name", "other")),
+			}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels, exists: true}},
+		},
+
+		// Do not refuse: the applies after a finished move and a reinstall on
+		// kept claims.
+		{name: "the page at step 7", in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{first}}},
+		{name: "reinstall of catalog 4 on its kept claim", in: disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old}}},
+		{name: "reinstall of catalog 4 with several copies", in: disks.Input{
+			Rendered: []*unstructured.Unstructured{obj(t, catalog4Set, replicas(3)), obj(t, catalog4Claim)},
+			Claims:   []*unstructured.Unstructured{old},
+		}},
+		{name: "reinstall of catalog 5 with one copy", in: disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{first}}},
+		{name: "reinstall of catalog 5 with several copies", in: disks.Input{
+			Rendered: []*unstructured.Unstructured{obj(t, catalog5Set, replicas(3))},
+			Claims:   []*unstructured.Unstructured{first, claim(t, "data-shop-db-1"), claim(t, "data-shop-db-2")},
+		}},
+		{name: "reinstall of a catalog 4 app whose pod volume is not its key", in: disks.Input{
+			Rendered: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("storage", "shop-db-data")), obj(t, catalog4Claim)},
+			Claims:   []*unstructured.Unstructured{old},
+		}},
+
+		// Catalog 4 can name the pod volume apart from the volume key.
+		{
+			name: "back to a pod volume apart from its key, with the app running",
+			in: disks.Input{
+				Rendered:     []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("storage", "shop-db-data")), obj(t, catalog4Claim)},
+				StatefulSets: live5, Claims: []*unstructured.Unstructured{first},
+			},
+			want: []move{{volume: "storage", today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet}},
+		},
+		{
+			name: "back to a pod volume apart from its key, with no StatefulSet",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("storage", "shop-db-data")), obj(t, catalog4Claim)},
+				Claims:   []*unstructured.Unstructured{first},
+			},
+			want: []move{{volume: "storage", today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "back to such a pod volume with a claim that has no volume label",
+			in: disks.Input{
+				Rendered: []*unstructured.Unstructured{
+					obj(t, catalog4Set, podVolume("storage", "shop-db-data")),
+					obj(t, catalog4Claim, unlabel("volume.opmodel.dev/name")),
+				},
+				StatefulSets: live5, Claims: []*unstructured.Unstructured{first},
+			},
+			want: []move{{volume: "storage", today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet}},
 		},
 		{
 			name: "a catalog 4 claim with no volume label",
@@ -462,8 +548,11 @@ func TestMoves(t *testing.T) {
 			for _, m := range disks.Moves(tt.in) {
 				assert.Equal(t, [4]string{"shop", "shop-db", "shop", "db"},
 					[4]string{m.Namespace, m.StatefulSet, m.Instance, m.Component})
-				assert.Equal(t, "data", m.Volume)
-				got = append(got, move{today: m.Today, new: m.New, source: m.Source, missing: m.MissingRight,
+				volume := m.Volume
+				if volume == "data" {
+					volume = ""
+				}
+				got = append(got, move{volume: volume, today: m.Today, new: m.New, source: m.Source, missing: m.MissingRight,
 					exists: m.NewExists, unread: m.NewUnread})
 			}
 			assert.Equal(t, tt.want, got)
@@ -517,10 +606,10 @@ func TestMessage(t *testing.T) {
 		Claims:       []*unstructured.Unstructured{claim(t, "shop-db-data")},
 	})
 	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
-app shop, volume data of StatefulSet shop/shop-db: the data is on claim shop-db-data (the running StatefulSet uses it), and the new version would start claim data-shop-db-0 empty.
+app shop, volume data of StatefulSet shop/shop-db: the data is on claim shop-db-data (the StatefulSet in the cluster uses it), and the new version would start claim data-shop-db-0 empty.
 To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5".
-Only when the data is not needed, stop the app and delete the old claim. The data goes with it:
-kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n shop`, disks.Message(running))
+Only when the data of a volume is not needed, stop the app and delete its old claim. The data goes with it. One line for each claim:
+kubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-data -n shop`, disks.Message(running))
 
 	stopped := disks.Moves(disks.Input{
 		Rendered: []*unstructured.Unstructured{obj(t, catalog5Set)},
@@ -528,7 +617,7 @@ kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n
 	})
 	msg := disks.Message(stopped)
 	assert.NotContains(t, msg, "delete statefulset")
-	assert.True(t, strings.HasSuffix(msg, "delete the old claim. The data goes with it:\nkubectl delete pvc shop-db-data -n shop"), msg)
+	assert.True(t, strings.HasSuffix(msg, "delete its old claim. The data goes with it. One line for each claim:\nkubectl delete pvc shop-db-data -n shop"), msg)
 
 	unread := disks.Moves(disks.Input{
 		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
@@ -542,7 +631,8 @@ kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n
 	msg = disks.Message(two)
 	assert.Contains(t, msg, "volume logs of StatefulSet shop/shop-db")
 	assert.True(t, strings.HasSuffix(msg,
-		"kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data shop-db-logs -n shop"), msg)
+		"\nkubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-data -n shop"+
+			"\nkubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-logs -n shop"), msg)
 }
 
 // A new claim that exists is not called empty, and the message never says to
@@ -554,8 +644,91 @@ func TestMessage_NewClaimExists(t *testing.T) {
 		Claims:       []*unstructured.Unstructured{claim(t, "shop-db-data"), claim(t, "data-shop-db-0")},
 	}))
 	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
-app shop, volume data of StatefulSet shop/shop-db: the app runs on claim shop-db-data today, and the new version would use claim data-shop-db-0, another disk that exists already. Nobody checked what is on it.
-To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first. Do not only delete the StatefulSet, because the app then starts on that claim.
-Only when the data is not needed, stop the app and delete the old claim. The data goes with it:
-kubectl delete statefulset shop-db -n shop && kubectl delete pvc shop-db-data -n shop`, msg)
+app shop, volume data of StatefulSet shop/shop-db: the app uses claim shop-db-data today, and the new version would use claim data-shop-db-0, another disk that exists already. Nobody checked what is on data-shop-db-0.
+To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first.
+Only when the data of a volume is not needed, stop the app and delete its old claim. The data goes with it. One line for each claim:
+kubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-data -n shop`, msg)
+}
+
+// With no live StatefulSet and both claims there, the message says which is
+// which and gives the three ways out, the commands that delete last.
+func TestMessage_TwoDisks(t *testing.T) {
+	msg := disks.Message(disks.Moves(disks.Input{
+		Rendered: []*unstructured.Unstructured{obj(t, catalog5Set)},
+		Claims:   []*unstructured.Unstructured{claim(t, "shop-db-data"), claim(t, "data-shop-db-0")},
+	}))
+	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
+app shop, volume data of StatefulSet shop/shop-db: two disks exist. Claim shop-db-data holds the data (it carries the labels of this volume), and the new version would use claim data-shop-db-0. Nobody checked what is on data-shop-db-0.
+To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first.
+When you copied the data to the new claim yourself, take the label from the old disk. Nothing is deleted:
+kubectl label pvc shop-db-data -n shop module-instance.opmodel.dev/name-
+Only when the data of a volume is not needed, delete its old claim. The data goes with it. One line for each claim:
+kubectl delete pvc shop-db-data -n shop`, msg)
+
+	// A new claim of another instance is no copy of this app's data.
+	msg = disks.Message(disks.Moves(disks.Input{
+		Rendered: []*unstructured.Unstructured{obj(t, catalog5Set)},
+		Claims: []*unstructured.Unstructured{
+			claim(t, "shop-db-data"), claim(t, "data-shop-db-0", label("module-instance.opmodel.dev/name", "other")),
+		},
+	}))
+	assert.Contains(t, msg, "can belong to another app")
+	assert.NotContains(t, msg, "kubectl label")
+}
+
+// A claim that does not carry the instance label is named and gets no command.
+func TestMessage_NoCommandForAClaimThatIsNotOurs(t *testing.T) {
+	msg := disks.Message(disks.Moves(disks.Input{
+		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
+		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "nas"))},
+		Claims:       []*unstructured.Unstructured{claim(t, "nas", unlabel("module-instance.opmodel.dev/name"))},
+	}))
+	assert.Contains(t, msg, "OPM gives no command that deletes claim nas")
+	assert.Contains(t, msg, "If you delete the StatefulSet and apply again, the data stays on claim nas and the app starts without it.")
+	assert.NotContains(t, msg, "kubectl")
+
+	// Unread, so nothing proves it is this instance's, and deleting the
+	// StatefulSet is not offered either.
+	msg = disks.Message(disks.Moves(disks.Input{
+		Rendered:     []*unstructured.Unstructured{obj(t, catalog5Set)},
+		StatefulSets: []*unstructured.Unstructured{obj(t, catalog4Set)},
+		Unreadable:   map[types.NamespacedName]string{{Namespace: "shop", Name: "shop-db-data"}: "get"},
+	}))
+	assert.NotContains(t, msg, "kubectl")
+	assert.NotContains(t, msg, "delete the StatefulSet")
+}
+
+// Every state of one volume: both directions, no StatefulSet or one of either
+// form, and each claim absent, there or being deleted.
+func TestMoves_EveryStateOfOneVolume(t *testing.T) {
+	for _, to5 := range []bool{true, false} {
+		for live := 0; live < 3; live++ {
+			for old := 0; old < 3; old++ {
+				for first := 0; first < 3; first++ {
+					in := disks.Input{Rendered: []*unstructured.Unstructured{obj(t, catalog5Set)}}
+					if !to5 {
+						in.Rendered = []*unstructured.Unstructured{obj(t, catalog4Set), obj(t, catalog4Claim)}
+					}
+					if live > 0 {
+						in.StatefulSets = []*unstructured.Unstructured{obj(t, []string{catalog4Set, catalog5Set}[live-1])}
+					}
+					for name, state := range map[string]int{"shop-db-data": old, "data-shop-db-0": first} {
+						switch state {
+						case 1:
+							in.Claims = append(in.Claims, claim(t, name))
+						case 2:
+							in.Claims = append(in.Claims, claim(t, name, deleting))
+						}
+					}
+					today := old
+					if !to5 {
+						today = first
+					}
+					usesOther := live == 1 && to5 || live == 2 && !to5
+					want := today != 0 && (usesOther || live == 0)
+					assert.Equal(t, want, len(disks.Moves(in)) == 1, "to5=%v live=%d old=%d first=%d", to5, live, old, first)
+				}
+			}
+		}
+	}
 }

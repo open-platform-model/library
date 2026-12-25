@@ -293,8 +293,6 @@ func (x *explainer) disjunction(head *cueEntry, group []*cueEntry) {
 	case len(here) > 0 && len(constraints)+len(conflicts) == len(here):
 		if kind, msg, ok := choiceMessage(head, constraints, conflicts); ok {
 			all.Kind, all.Message = kind, named(msg, head.field)
-		} else if arms := componentArms(head, constraints, conflicts); len(arms) > 0 {
-			all.Message = fmt.Sprintf("%s, want one of %s", noForm, list(arms, ", "))
 		}
 	case len(here) == 1:
 		f := here[0].finding()
@@ -322,37 +320,6 @@ func commonSide(conflicts []*cueEntry) diaghint.Field {
 		return diaghint.Field{}
 	}
 	return diaghint.Field{Kind: scalarKind(common[0]), Literal: common[0], Literals: common}
-}
-
-// componentArms are the constants of a choice in a component that refuses one
-// plain value, for an error that carries nothing of the kernel's knowledge.
-// Every branch conflicts with that value, which is not returned; the other
-// sides are the choices of the module or its catalog. It is nil when that
-// leaves a doubt.
-func componentArms(head *cueEntry, constraints, conflicts []*cueEntry) []string {
-	if len(constraints) > 0 || head.field.Kind != "" || head.field.Secret ||
-		len(head.path) == 0 || strings.TrimPrefix(head.path[0], "#") != "components" {
-		return nil
-	}
-	common := commonSide(conflicts).Literal
-	if common == "" {
-		return nil
-	}
-	var arms []string
-	for _, c := range conflicts {
-		for _, side := range c.args[:2] {
-			if side == common {
-				continue
-			}
-			if !isScalar(side) {
-				return nil
-			}
-			if !slices.Contains(arms, side) {
-				arms = append(arms, side)
-			}
-		}
-	}
-	return arms
 }
 
 // refusedByAll words one field that several forms of a choice refuse, such as
@@ -844,16 +811,14 @@ func namesThings(msg string) bool {
 }
 
 // ruleWord reports whether the argument at i of a CUE message is a word of the
-// rule and no value of the user: the name of a function, a count, or a bound
-// that holds no text.
+// rule and no value of the user: the name of a function or a count. A bound is
+// not one: it can be built from a value.
 func ruleWord(format string, i int, s string) bool {
 	switch {
 	case strings.HasPrefix(format, "error in call to"):
 		return i == 0
 	case strings.Contains(format, disjunctionText):
 		return true
-	case strings.HasPrefix(format, "invalid value"):
-		return i == 1 && !strings.Contains(s, `"`)
 	}
 	return false
 }

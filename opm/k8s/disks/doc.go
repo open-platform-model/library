@@ -30,9 +30,18 @@
 // [Input.Unreadable]. A read that fails in another way is the frontend's to
 // report: the guard has no verdict without it.
 //
-// Only the claim of the first copy is compared. A volume that is renamed, and
-// a component or instance that is renamed, is a new volume to this guard and
-// is not refused.
+// Only the claim of the first copy is compared. What the guard cannot judge:
+//
+//   - A volume that is renamed is a new volume. So is one of a component or
+//     instance that is renamed, when no live StatefulSet of the same name
+//     mounts its claim.
+//   - A move that was interrupted after the old claim was deleted and before
+//     the new one was made leaves no claim to see, and both versions pass. The
+//     data is then only on the volume behind the deleted claim.
+//   - Only a rendered StatefulSet is judged: an app that becomes a Deployment
+//     or another kind is not.
+//   - With no live StatefulSet, a claim without the instance label is not
+//     taken to hold data.
 //
 // The package holds no client and does no I/O.
 package disks

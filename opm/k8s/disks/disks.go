@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
@@ -18,7 +19,8 @@ type Source string
 
 // The sources of the claim that holds the data.
 const (
-	// FromStatefulSet: the live StatefulSet uses the claim.
+	// FromStatefulSet: the live StatefulSet uses the claim. The other sources
+	// name claims that carry the instance label of the workload.
 	FromStatefulSet Source = "live-statefulset"
 	// FromClaimTemplateName: no StatefulSet is live, and the claim has the
 	// name a claim template gives the claim of the first copy.
@@ -46,9 +48,15 @@ type Move struct {
 	// New is the claim the new version would mount for its first copy. It
 	// would start empty unless NewExists or NewUnread is set.
 	New string
-	// NewExists is set when New is a claim that exists beside the one the
-	// running StatefulSet uses. Nothing says what is on it.
+	// NewExists is set when New is a claim that exists beside Today. Nothing
+	// says what is on it.
 	NewExists bool
+	// NewUnlabelled is set when New exists and does not carry the instance
+	// label, so it can belong to another app.
+	NewUnlabelled bool
+	// TodayLabelled is set when Today was read and carries the instance label.
+	// Only such a claim is this instance's own to delete.
+	TodayLabelled bool
 	// NewUnread is set when New could not be read, so whether it exists is not
 	// known.
 	NewUnread bool
@@ -88,24 +96,27 @@ type Input struct {
 // that holds the data today. So it judges a change from a named claim to a
 // claim template and the change back alike.
 //
-// With a live StatefulSet, there is a move when the claim it uses exists and
-// the new version would mount another one, also when that other claim exists:
-// the running StatefulSet shows where the data is, and another claim can be
-// an empty or old disk that an earlier apply left. With no live StatefulSet,
-// there is a move only when the claim of today exists and the new claim does
-// not, because an old disk and a copy of it can both be there on purpose.
+// There is a move when the claim of today exists and the new version would
+// mount another one, with or without a live StatefulSet, and also when that
+// other claim exists: it can be an empty or old disk that an earlier apply
+// left. A user who copied the data to the new claim takes the instance label
+// from the old one.
 //
 // The claim of today is the one the live StatefulSet uses for the volume.
-// With no live StatefulSet it is, in this order, a claim with the name a
-// claim template gives the first copy, a claim with the catalog 4 name and no
-// volume label, or a claim of the same instance, component and volume. The
-// claim of another copy of a claim template never counts.
+// With no live StatefulSet only a claim with the instance label counts: in
+// this order one with the name a claim template gives the first copy, one
+// with the catalog 4 name and no volume label, or one with the component and
+// volume labels of the volume. The claim of another copy of the StatefulSet
+// never counts. The volume is matched by its pod volume name and, for a claim
+// the render brings, by the volume label of that claim, which catalog 4 can
+// set apart.
 //
 // There is no move for a volume the live StatefulSet does not have, for the
 // claim the StatefulSet uses already, or for a claim the new version names
 // and does not render, which the module author manages by hand. A new claim
-// that is being deleted does not exist. When a claim could not be read, there
-// is a move only when the live StatefulSet shows the change of claim.
+// that is being deleted does not count as existing. When a claim could not be
+// read, there is a move only when the live StatefulSet shows the change of
+// claim.
 func Moves(in Input) []Move {
 	claims := map[types.NamespacedName]*unstructured.Unstructured{}
 	for _, c := range in.Claims {
@@ -147,11 +158,13 @@ func ClaimNames(rendered, statefulSets []*unstructured.Unstructured) []types.Nam
 		for _, v := range w.volumes {
 			add(v.claim)
 			if w.live != nil {
-				add(w.liveClaim(v.name))
+				add(w.liveClaim(v))
 				continue
 			}
-			add(templateClaim(v.name, w.name, w.start))
-			add(w.catalog4Name(v.name))
+			for _, key := range v.keys() {
+				add(templateClaim(key, w.name, w.start))
+				add(w.catalog4Name(key))
+			}
 		}
 	}
 	return slices.SortedFunc(maps.Keys(seen), func(a, b types.NamespacedName) int {
@@ -162,8 +175,20 @@ func ClaimNames(rendered, statefulSets []*unstructured.Unstructured) []types.Nam
 // volume is one volume of the new version that gets its disk from a claim.
 type volume struct {
 	name string
+	// key is the volume as the claim the render brings records it, "" for a
+	// claim template.
+	key string
 	// claim is the claim the first copy would mount.
 	claim string
+}
+
+// keys are the names the volume can have had: catalog 4 names a claim after
+// the volume key and the pod volume after the volume's name.
+func (v volume) keys() []string {
+	if v.key == "" || v.key == v.name {
+		return []string{v.name}
+	}
+	return []string{v.key, v.name}
 }
 
 // workload is one rendered StatefulSet with its live state.
@@ -178,10 +203,10 @@ type workload struct {
 // workloads reads the rendered StatefulSets. A volume that mounts a claim the
 // render does not bring is left out: the module author manages that claim.
 func workloads(rendered, statefulSets []*unstructured.Unstructured) []workload {
-	brought := map[types.NamespacedName]bool{}
+	brought := map[types.NamespacedName]*unstructured.Unstructured{}
 	for _, o := range rendered {
 		if o != nil && o.GroupVersionKind().Group == "" && o.GetKind() == "PersistentVolumeClaim" {
-			brought[nameOf(o)] = true
+			brought[nameOf(o)] = o
 		}
 	}
 	live := map[types.NamespacedName]*unstructured.Unstructured{}
@@ -211,14 +236,34 @@ func workloads(rendered, statefulSets []*unstructured.Unstructured) []workload {
 		}
 		for name, claim := range namedClaims(o) {
 			// A claim template takes the place of a pod volume of its name.
-			if !templated[name] && brought[types.NamespacedName{Namespace: w.namespace, Name: claim}] {
-				w.volumes = append(w.volumes, volume{name: name, claim: claim})
+			own := brought[types.NamespacedName{Namespace: w.namespace, Name: claim}]
+			if !templated[name] && own != nil {
+				w.volumes = append(w.volumes, volume{name: name, key: w.keyOf(own), claim: claim})
 			}
 		}
 		slices.SortFunc(w.volumes, func(a, b volume) int { return cmp.Compare(a.name, b.name) })
 		out = append(out, w)
 	}
 	return out
+}
+
+// keyOf is the volume key of a claim the render brings: its volume label, else
+// its name without the catalog 4 prefix, else "".
+func (w workload) keyOf(claim *unstructured.Unstructured) string {
+	if key := claim.GetLabels()[labels.VolumeName]; key != "" {
+		return key
+	}
+	prefix := w.catalog4Name("")
+	if key, found := strings.CutPrefix(claim.GetName(), prefix); found && prefix != "" {
+		return key
+	}
+	return ""
+}
+
+// labelled reports whether the claim carries the instance label of the
+// workload.
+func (w workload) labelled(claim *unstructured.Unstructured) bool {
+	return claim != nil && w.instance != "" && claim.GetLabels()[labels.ModuleInstanceName] == w.instance
 }
 
 // move judges one volume.
@@ -231,17 +276,21 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		Namespace: w.namespace, StatefulSet: w.name,
 		Instance: w.instance, Component: w.component,
 		Volume: v.name, New: v.claim,
+		NewExists:     newExists,
+		NewUnlabelled: newExists && !w.labelled(claims[newName]),
+		NewUnread:     !newExists && newForbidden,
 	}
 	if w.live == nil {
-		// Without the StatefulSet, nothing shows a change of disk when the
-		// new claim exists or could not be read.
-		if newExists || newForbidden {
+		// Without the StatefulSet, a claim that could not be read gives no
+		// verdict.
+		if newForbidden {
 			return Move{}, false
 		}
 		m.Today, m.Source = w.leftClaim(v, claims)
+		m.TodayLabelled = m.Today != ""
 		return m, m.Today != ""
 	}
-	m.Today, m.Source = w.liveClaim(v.name), FromStatefulSet
+	m.Today, m.Source = w.liveClaim(v), FromStatefulSet
 	if m.Today == "" || m.Today == v.claim {
 		return Move{}, false
 	}
@@ -250,8 +299,7 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 	if claims[today] == nil && !todayForbidden {
 		return Move{}, false
 	}
-	m.NewExists = newExists
-	m.NewUnread = !newExists && newForbidden
+	m.TodayLabelled = w.labelled(claims[today])
 	if m.NewUnread || claims[today] == nil {
 		m.MissingRight = cmp.Or(newRight, todayRight, "get persistentvolumeclaims in namespace "+w.namespace)
 	}
@@ -262,71 +310,81 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 // version, "" when it uses none. Catalog 4 can name a pod volume other than
 // its claim, so a mounted claim with the catalog 4 name of the volume counts
 // too.
-func (w workload) liveClaim(name string) string {
-	if slices.Contains(claimTemplates(w.live), name) {
-		return templateClaim(name, w.live.GetName(), startOrdinal(w.live))
-	}
-	mounted := namedClaims(w.live)
-	if claim := mounted[name]; claim != "" {
-		return claim
-	}
-	old := w.catalog4Name(name)
-	for _, claim := range mounted {
-		if old != "" && claim == old {
-			return claim
+func (w workload) liveClaim(v volume) string {
+	templates := claimTemplates(w.live)
+	for _, key := range v.keys() {
+		if slices.Contains(templates, key) {
+			return templateClaim(key, w.live.GetName(), startOrdinal(w.live))
 		}
 	}
-	return ""
+	mounted := namedClaims(w.live)
+	if claim := mounted[v.name]; claim != "" {
+		return claim
+	}
+	for _, key := range v.keys() {
+		old := w.catalog4Name(key)
+		for _, claim := range mounted {
+			if old != "" && claim == old {
+				return claim
+			}
+		}
+	}
+	return mounted[v.keys()[0]]
 }
 
 // leftClaim is the claim that holds the data of a volume when no StatefulSet
-// is live, among the claims that exist.
+// is live, among the claims of the instance that exist.
 func (w workload) leftClaim(v volume, claims map[types.NamespacedName]*unstructured.Unstructured) (string, Source) {
-	// ours reports whether the claim can be this instance's: a claim made by
-	// hand may carry no instance label.
+	// ours is the labels of a claim of this instance and component that the
+	// new version would not mount. A claim without the instance label is not
+	// proved to be OPM's, and never counts.
 	ours := func(name string) (map[string]string, bool) {
 		c := claims[types.NamespacedName{Namespace: w.namespace, Name: name}]
-		if c == nil || name == v.claim {
+		if name == v.claim || !w.labelled(c) {
 			return nil, false
 		}
 		l := c.GetLabels()
-		owner := l[labels.ModuleInstanceName]
-		return l, owner == "" || owner == w.instance
+		return l, l[labels.Name] == "" || l[labels.Name] == w.component
 	}
-	first := templateClaim(v.name, w.name, w.start)
-	if _, ok := ours(first); ok {
-		return first, FromClaimTemplateName
-	}
-	old := w.catalog4Name(v.name)
-	if old != "" {
-		if l, ok := ours(old); ok && l[labels.VolumeName] == "" {
-			return old, FromCatalog4Name
+	for _, key := range v.keys() {
+		if first := templateClaim(key, w.name, w.start); first != v.claim {
+			if _, ok := ours(first); ok {
+				return first, FromClaimTemplateName
+			}
+		}
+		if old := w.catalog4Name(key); old != "" {
+			if l, ok := ours(old); ok && l[labels.VolumeName] == "" {
+				return old, FromCatalog4Name
+			}
 		}
 	}
 	if w.instance == "" || w.component == "" {
 		return "", ""
 	}
-	// The claims of the other copies of a claim template hold their own data.
-	otherCopy := regexp.MustCompile("^" + regexp.QuoteMeta(v.name+"-"+w.name+"-") + "[0-9]+$")
-	found := ""
-	for key, c := range claims {
-		l := c.GetLabels()
-		if key.Namespace != w.namespace || key.Name == v.claim || otherCopy.MatchString(key.Name) ||
-			l[labels.ModuleInstanceName] != w.instance || l[labels.Name] != w.component || l[labels.VolumeName] != v.name {
-			continue
+	for _, key := range v.keys() {
+		// The claims of the other copies of a claim template hold their own
+		// data.
+		otherCopy := regexp.MustCompile("^" + regexp.QuoteMeta(key+"-"+w.name+"-") + "[0-9]+$")
+		old, found := w.catalog4Name(key), ""
+		for name, c := range claims {
+			l := c.GetLabels()
+			if name.Namespace != w.namespace || name.Name == v.claim || otherCopy.MatchString(name.Name) ||
+				!w.labelled(c) || l[labels.Name] != w.component || l[labels.VolumeName] != key {
+				continue
+			}
+			// The catalog 4 claim first, else the first name.
+			if name.Name == old {
+				return old, FromLabels
+			}
+			if found == "" || name.Name < found {
+				found = name.Name
+			}
 		}
-		// The catalog 4 claim first, else the first name.
-		if key.Name == old {
-			return old, FromLabels
-		}
-		if found == "" || key.Name < found {
-			found = key.Name
+		if found != "" {
+			return found, FromLabels
 		}
 	}
-	if found == "" {
-		return "", ""
-	}
-	return found, FromLabels
+	return "", ""
 }
 
 // catalog4Name is the name catalog 4 gives the claim of a volume, "" when the
