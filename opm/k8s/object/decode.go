@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// NumberRangeError is the refusal of a number that cannot be kept exactly.
+// NumberRangeError is the refusal of a number that cannot be kept.
 type NumberRangeError struct {
 	// Field is the path of the number, such as spec.ports[0].port.
 	Field string
@@ -26,14 +26,23 @@ func (e *NumberRangeError) Error() string {
 }
 
 // Decode reads exactly one JSON object the way the Kubernetes API machinery
-// holds one: a whole number written without a fraction or an exponent becomes
-// an int64, exactly, and every other number a float64. A whole number outside
-// the range of int64, and a number outside the range of float64, is a
-// *[NumberRangeError] that names the field, since neither an unstructured
-// object nor the API server keeps it. A frontend decodes the values and the
-// objects it records or applies with Decode, so that no number is rounded on
-// the way.
+// holds one, except that it rounds no whole number: a whole number written
+// without a fraction or an exponent becomes an int64, and every other number a
+// float64. A whole number outside the range of int64, and a number outside the
+// range of float64, is a *[NumberRangeError] that names the field.
+//
+// Decode is for what a user writes and a frontend records or sends on, such as
+// values, where a rounded number is a changed setting. [Export] differs: it
+// reads a whole number outside int64 as a float64, as the API machinery does,
+// because a rendered object may hold one that no one needs exactly, such as
+// the maximum of a CustomResourceDefinition schema.
 func Decode(data []byte) (map[string]any, error) {
+	return decode(data, true)
+}
+
+// decode is Decode, and, with strict false, the read of Export, which keeps a
+// whole number outside int64 as a float64.
+func decode(data []byte, strict bool) (map[string]any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var obj map[string]any
@@ -50,7 +59,7 @@ func Decode(data []byte) (map[string]any, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("trailing data after the object")
 	}
-	if _, err := exact(obj, ""); err != nil {
+	if _, err := exact(obj, "", strict); err != nil {
 		return nil, err
 	}
 	return obj, nil
@@ -58,12 +67,12 @@ func Decode(data []byte) (map[string]any, error) {
 
 // exact replaces every json.Number below v with an int64 or a float64, in
 // place, and returns the replacement of v itself. path names v.
-func exact(v any, path string) (any, error) {
+func exact(v any, path string, strict bool) (any, error) {
 	switch t := v.(type) {
 	case map[string]any:
 		// Sorted, so the same input always names the same field.
 		for _, k := range slices.Sorted(maps.Keys(t)) {
-			next, err := exact(t[k], fieldPath(path, k))
+			next, err := exact(t[k], fieldPath(path, k), strict)
 			if err != nil {
 				return nil, err
 			}
@@ -71,7 +80,7 @@ func exact(v any, path string) (any, error) {
 		}
 	case []any:
 		for i := range t {
-			next, err := exact(t[i], fmt.Sprintf("%s[%d]", path, i))
+			next, err := exact(t[i], fmt.Sprintf("%s[%d]", path, i), strict)
 			if err != nil {
 				return nil, err
 			}
@@ -80,10 +89,12 @@ func exact(v any, path string) (any, error) {
 	case json.Number:
 		if !strings.ContainsAny(string(t), ".eE") {
 			n, err := strconv.ParseInt(string(t), 10, 64)
-			if err != nil {
+			if err == nil {
+				return n, nil
+			}
+			if strict {
 				return nil, &NumberRangeError{Field: path}
 			}
-			return n, nil
 		}
 		f, err := t.Float64()
 		if err != nil {

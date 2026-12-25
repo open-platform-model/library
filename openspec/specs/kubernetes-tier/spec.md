@@ -1591,7 +1591,7 @@ For a Secret that is not immutable, the package SHALL return the data keys that 
 - **THEN** it is `Missing`
 
 ### Requirement: Whole numbers are read exactly or refused
-`opm/k8s/object` SHALL read a whole number written without a fraction or an exponent as int64, and SHALL fail, naming the field and not the number, on one outside the range of int64 and on a number outside the range of float64. `Export` SHALL read every rendered object this way.
+`opm/k8s/object` SHALL read a whole number inside the range of int64, written without a fraction or an exponent, as int64, and SHALL fail on a number outside the range of float64, naming the field and not the number. `Decode`, which reads what a user writes, SHALL fail the same way on a whole number outside the range of int64. `Export` SHALL read such a number of a rendered object as float64, as the Kubernetes API machinery does, so that a render the API server takes is not refused.
 
 #### Scenario: A long id stays exact
 
@@ -1600,5 +1600,10 @@ For a Secret that is not immutable, the package SHALL return the data keys that 
 
 #### Scenario: A number that cannot be kept
 
-- **WHEN** a rendered object holds 18446744073709551615 at `spec.id`
-- **THEN** the export fails and names `spec.id`
+- **WHEN** `Decode` reads 18446744073709551615 at `spec.id`
+- **THEN** it fails and names `spec.id`
+
+#### Scenario: A schema bound outside int64 is exported
+
+- **WHEN** a rendered CustomResourceDefinition holds `maximum: 18446744073709551615`
+- **THEN** the export succeeds, holds the number as float64 and leaves the JSON bytes as they were

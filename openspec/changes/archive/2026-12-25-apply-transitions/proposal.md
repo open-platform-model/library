@@ -8,7 +8,7 @@ Both Kubernetes frontends apply with server-side apply, and each meets the same 
 
 - A new package `opm/k8s/fieldowner` judges, from the managed fields of the live object, the replica hand-over and the Secret keys a frontend removes itself.
 - `opm/k8s/health` answers whether a recorded Job that is gone finished and was cleaned up.
-- `opm/k8s/object` reads a rendered object with whole numbers as int64 and refuses one it cannot keep, and offers the same read for other JSON.
+- `opm/k8s/object` reads a rendered object with whole numbers inside int64 as int64, and offers a strict read for user values that refuses a whole number outside int64.
 
 ## User stories
 

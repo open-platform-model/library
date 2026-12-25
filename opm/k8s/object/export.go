@@ -55,11 +55,19 @@ func (e *ExportError) Unwrap() error { return e.Err }
 // Export reads each compiled object of a render from its JSON, in input order,
 // and returns one [Exported] per input, index-aligned. Each object is decoded
 // from the bytes of its [kernel.Compiled]; no export from CUE happens here,
-// since the kernel exported the object once when it rendered, and they are
-// read as [Decode] reads them, so a whole number stays exact. Bytes that are
-// not JSON, JSON that is not an object (a list, a string or null), a number
-// that cannot be kept exactly and a nil entry fail the export. Export stops at the first failure and returns an
-// *[ExportError] with no result.
+// since the kernel exported the object once when it rendered.
+//
+// A whole number inside the range of int64 becomes an int64, exactly. One
+// outside it becomes a float64, as the Kubernetes API machinery reads it, and
+// is rounded: a rendered object may hold one for good reason, such as the
+// maximum of a CustomResourceDefinition schema, and Export refuses no object
+// the API server takes. [Decode], which reads what a user writes, refuses such
+// a number instead. The JSON bytes keep every number as the kernel wrote it.
+//
+// Bytes that are not JSON, JSON that is not an object (a list, a string or
+// null), a number outside the range of float64 and a nil entry fail the
+// export. Export stops at the first failure and returns an *[ExportError] with
+// no result.
 //
 // Export never changes its input. Each Exported.JSON is the slice of its
 // entry, not a copy, so the bytes stay read-only. A nil entry has an empty
@@ -70,7 +78,7 @@ func Export(compiled []*kernel.Compiled) ([]Exported, error) {
 		if c == nil {
 			return nil, &ExportError{Index: i, Err: errors.New("nil entry")}
 		}
-		obj, err := Decode(c.JSON)
+		obj, err := decode(c.JSON, false)
 		if err != nil {
 			return nil, &ExportError{Index: i, Component: c.Component, Transformer: c.Transformer, Err: err}
 		}

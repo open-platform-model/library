@@ -2,7 +2,7 @@
 
 ## 1. Whole numbers stay exact
 
-- [x] 1.1 `opm/k8s/object`: add tests that cover "A long id stays exact" and "A number that cannot be kept"
+- [x] 1.1 `opm/k8s/object`: add tests that cover "A long id stays exact", "A number that cannot be kept" and "A schema bound outside int64 is exported"
 - [x] 1.2 `opm/k8s/object`: add `Decode` and `NumberRangeError`, and read in `Export` with `Decode`
 - [x] 1.3 Run `task check:fast` and `task lint`
 

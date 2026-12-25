@@ -62,8 +62,24 @@ func TestExport_KeepsAWholeNumberExactly(t *testing.T) {
 	assert.Contains(t, string(raw), "1234567890123456789")
 }
 
-func TestExport_NamesTheFieldOfANumberItCannotKeep(t *testing.T) {
-	_, err := object.Export([]*kernel.Compiled{{JSON: []byte(`{"spec":{"id":18446744073709551615}}`), Component: "web"}})
+func TestExport_KeepsASchemaBoundOutsideInt64(t *testing.T) {
+	const crd = `{"apiVersion":"apiextensions.k8s.io/v1","kind":"CustomResourceDefinition","metadata":{"name":"widgets.example.com"},` +
+		`"spec":{"versions":[{"schema":{"openAPIV3Schema":{"properties":{"size":{"type":"integer","maximum":18446744073709551615}}}}}]}}`
+	got, err := object.Export([]*kernel.Compiled{{JSON: []byte(crd)}})
+	require.NoError(t, err)
+	assert.Equal(t, crd, string(got[0].JSON))
+
+	versions, _, err := unstructured.NestedSlice(got[0].Object.Object, "spec", "versions")
+	require.NoError(t, err)
+	maximum, found, err := unstructured.NestedFieldNoCopy(versions[0].(map[string]any),
+		"schema", "openAPIV3Schema", "properties", "size", "maximum")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, float64(18446744073709551615), maximum)
+}
+
+func TestExport_NamesTheFieldOfANumberOutsideFloat64(t *testing.T) {
+	_, err := object.Export([]*kernel.Compiled{{JSON: []byte(`{"spec":{"id":1e400}}`), Component: "web"}})
 	var exportErr *object.ExportError
 	require.True(t, errors.As(err, &exportErr))
 	assert.Equal(t, "web", exportErr.Component)

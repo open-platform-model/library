@@ -163,8 +163,7 @@ While a module or catalog is built, the constants of its own code are shown. A f
 No Go API changes or goes away. A frontend that targets Kubernetes should check:
 
 - `object.Export` now holds a whole number as `int64`. Before, it held every number as `float64` and rounded one above 9007199254740992. A type assertion on `float64` for a whole number fails now: read numbers with the `unstructured` helpers, such as `NestedInt64`. The JSON bytes and the render digest do not change.
-- `object.Export` now fails on a whole number outside the range of `int64`. Before, it rounded the number. Change the module or the value, for example to text.
-- `object.Decode` reads other JSON, such as values, the same way. Use it instead of `encoding/json` where a number is stored or sent on.
+- `object.Decode` reads other JSON, such as values. Use it instead of `encoding/json` where a number is stored or sent on. Unlike `Export`, which keeps a whole number outside the range of `int64` as a rounded `float64` as before, `Decode` refuses it with `*NumberRangeError`.
 - New: `opm/k8s/fieldowner` judges the replica hand-over and the stale Secret keys, and `health.EvaluateMissing` judges a recorded Job that is gone. Call `RemovedSecretKeys` on the live Secret before the apply and remove the keys it returns: the first apply that renders `data` drops the record they are found by.
 
 ## Upgrading to 1.3.1
