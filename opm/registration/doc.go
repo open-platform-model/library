@@ -18,7 +18,8 @@
 // The rules run in one order, and a claim that fails several of them reports
 // the first: the listed contracts match the catalog, the catalog is build
 // compatible with the platform, no other claim holds the catalog, no
-// subscribed catalog provides a claimed contract, and no active claim does.
+// subscribed catalog provides a claimed contract, no active claim does, and no
+// catalog the platform holds from another claim does.
 // Every list a message carries is sorted and every tie is broken, so a verdict
 // reads the same on every call.
 //
