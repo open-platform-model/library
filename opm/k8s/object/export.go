@@ -1,7 +1,6 @@
 package object
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -56,9 +55,10 @@ func (e *ExportError) Unwrap() error { return e.Err }
 // Export reads each compiled object of a render from its JSON, in input order,
 // and returns one [Exported] per input, index-aligned. Each object is decoded
 // from the bytes of its [kernel.Compiled]; no export from CUE happens here,
-// since the kernel exported the object once when it rendered. Bytes that are
-// not JSON, JSON that is not an object (a list, a string or null) and a nil
-// entry fail the export. Export stops at the first failure and returns an
+// since the kernel exported the object once when it rendered, and they are
+// read as [Decode] reads them, so a whole number stays exact. Bytes that are
+// not JSON, JSON that is not an object (a list, a string or null), a number
+// that cannot be kept exactly and a nil entry fail the export. Export stops at the first failure and returns an
 // *[ExportError] with no result.
 //
 // Export never changes its input. Each Exported.JSON is the slice of its
@@ -70,12 +70,9 @@ func Export(compiled []*kernel.Compiled) ([]Exported, error) {
 		if c == nil {
 			return nil, &ExportError{Index: i, Err: errors.New("nil entry")}
 		}
-		var obj map[string]any
-		if err := json.Unmarshal(c.JSON, &obj); err != nil {
+		obj, err := Decode(c.JSON)
+		if err != nil {
 			return nil, &ExportError{Index: i, Component: c.Component, Transformer: c.Transformer, Err: err}
-		}
-		if obj == nil {
-			return nil, &ExportError{Index: i, Component: c.Component, Transformer: c.Transformer, Err: errNotObject}
 		}
 		out[i] = Exported{
 			JSON:        c.JSON,

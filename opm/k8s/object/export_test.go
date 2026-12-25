@@ -72,7 +72,7 @@ func TestExport_OneExportFeedsEveryConsumer(t *testing.T) {
 			"labels":      map[string]any{"app.kubernetes.io/name": "my-app"},
 			"annotations": map[string]any{"example.com/note": "test"},
 		},
-		"spec": map[string]any{"replicas": float64(1)},
+		"spec": map[string]any{"replicas": int64(1)},
 	}, got[0].Object.Object, "the object is what the JSON decodes to")
 	assert.Equal(t, "Service", got[1].Object.GetKind())
 	assert.Equal(t, "Namespace", got[2].Object.GetKind())
