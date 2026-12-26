@@ -36,7 +36,7 @@
 #### Scenario: A claim that may not be read
 
 - **WHEN** the caller reports a claim as forbidden
-- **THEN** there is a move only when the live StatefulSet shows the change of claim, and it names the missing right
+- **THEN** there is a move when the live StatefulSet shows the change of claim, or when none is live, the claim that holds the data was read and only the new one is forbidden, and it names the missing right
 
 #### Scenario: A leftover claim beside a running app
 
@@ -89,3 +89,18 @@ For a volume of a live StatefulSet, the claim that holds the data SHALL be the o
 - **WHEN** the claim that holds the data does not carry the instance label
 - **THEN** the message names it and gives no command that deletes it
 - **AND** where it says that the StatefulSet can be deleted, it says that the data stays on that claim and the app starts without it
+
+## ADDED Requirements
+
+### Requirement: A claim the user released is known
+`disks.Released` SHALL report a claim that carries the instance identity label and no instance name label: OPM rendered it and its user took the label off, so its data is not the instance's to delete.
+
+#### Scenario: The label is taken off
+
+- **WHEN** a claim OPM rendered no longer carries `module-instance.opmodel.dev/name`
+- **THEN** it is released
+
+#### Scenario: A claim of the instance
+
+- **WHEN** a claim carries both labels, or neither
+- **THEN** it is not released

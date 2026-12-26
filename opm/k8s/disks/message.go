@@ -12,9 +12,9 @@ import (
 // for each volume the app, the volume, the claim that holds the data and the
 // claim the new version would mount, then what to do. Of a new claim that
 // exists it says that nobody checked what is on it, and it never says to
-// delete that claim. With no live StatefulSet and both claims there, it gives
-// the command that takes the instance label from the old claim, for data the
-// user copied. The commands that delete old claims stand last, one line for
+// delete that claim. With no live StatefulSet and a new claim that exists or
+// could not be read, it gives the command that takes the instance label from
+// the old claim, for data the user copied. The commands that delete old claims stand last, one line for
 // each claim, after saying that the data goes with them. There is one only for
 // a claim that carries the instance label.
 func Message(moves []Move) string {
@@ -66,10 +66,10 @@ func Message(moves []Move) string {
 	return b.String()
 }
 
-// copied reports whether both disks of a stopped app are there, so that the
-// user may have copied the data already.
+// copied reports whether both disks of a stopped app are or can be there, so
+// that the user may have copied the data already.
 func (m Move) copied() bool {
-	return m.Source != FromStatefulSet && m.NewExists && !m.NewUnlabelled && m.TodayLabelled
+	return m.Source != FromStatefulSet && (m.NewExists || m.NewUnread) && !m.NewUnlabelled && m.TodayLabelled
 }
 
 // flag is the namespace argument of kubectl.

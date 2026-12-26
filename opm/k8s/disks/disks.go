@@ -63,8 +63,7 @@ type Move struct {
 	// Source says why Today is taken to hold the data.
 	Source Source
 	// MissingRight is set when Today or New could not be read: the right the
-	// frontend lacks, as [Input.Unreadable] gave it. The move then rests on
-	// the live StatefulSet alone.
+	// frontend lacks, as [Input.Unreadable] gave it.
 	MissingRight string
 }
 
@@ -114,9 +113,9 @@ type Input struct {
 // There is no move for a volume the live StatefulSet does not have, for the
 // claim the StatefulSet uses already, or for a claim the new version names
 // and does not render, which the module author manages by hand. A new claim
-// that is being deleted does not count as existing. When a claim could not be
-// read, there is a move only when the live StatefulSet shows the change of
-// claim.
+// that is being deleted does not count as existing. A claim that could not be
+// read holds the data only when the live StatefulSet uses it. A new claim that
+// could not be read is judged like one that exists: it lifts no move.
 func Moves(in Input) []Move {
 	claims := map[types.NamespacedName]*unstructured.Unstructured{}
 	for _, c := range in.Claims {
@@ -281,13 +280,11 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		NewUnread:     !newExists && newForbidden,
 	}
 	if w.live == nil {
-		// Without the StatefulSet, a claim that could not be read gives no
-		// verdict.
-		if newForbidden {
-			return Move{}, false
-		}
 		m.Today, m.Source = w.leftClaim(v, claims)
 		m.TodayLabelled = m.Today != ""
+		if m.NewUnread {
+			m.MissingRight = cmp.Or(newRight, readRight(w.namespace))
+		}
 		return m, m.Today != ""
 	}
 	m.Today, m.Source = w.liveClaim(v), FromStatefulSet
@@ -301,7 +298,7 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 	}
 	m.TodayLabelled = w.labelled(claims[today])
 	if m.NewUnread || claims[today] == nil {
-		m.MissingRight = cmp.Or(newRight, todayRight, "get persistentvolumeclaims in namespace "+w.namespace)
+		m.MissingRight = cmp.Or(newRight, todayRight, readRight(w.namespace))
 	}
 	return m, true
 }
@@ -394,6 +391,11 @@ func (w workload) catalog4Name(name string) string {
 		return ""
 	}
 	return w.instance + "-" + w.component + "-" + name
+}
+
+// readRight is the right a frontend lacks when it names none itself.
+func readRight(namespace string) string {
+	return "get persistentvolumeclaims in namespace " + namespace
 }
 
 func templateClaim(name, statefulSet string, ordinal int64) string {

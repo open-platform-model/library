@@ -535,11 +535,18 @@ func TestMoves(t *testing.T) {
 			}},
 		},
 		{
-			name: "forbidden claims with no StatefulSet",
+			name: "no StatefulSet, the old claim is known and the new one is forbidden",
 			in: disks.Input{
 				Rendered: render5(), Claims: []*unstructured.Unstructured{old},
 				Unreadable: map[types.NamespacedName]string{key("data-shop-db-0"): right},
 			},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels, missing: right, unread: true}},
+		},
+		{
+			name: "no StatefulSet and every claim is forbidden",
+			in: disks.Input{Rendered: render5(), Unreadable: map[types.NamespacedName]string{
+				key("shop-db-data"): right, key("data-shop-db-0"): right,
+			}},
 		},
 	}
 	for _, tt := range tests {
@@ -731,4 +738,18 @@ func TestMoves_EveryStateOfOneVolume(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestMessage_NewClaimThatCouldNotBeRead covers a stopped app whose new claim
+// the frontend may not read: the way out for copied data stands in it.
+func TestMessage_NewClaimThatCouldNotBeRead(t *testing.T) {
+	moves := disks.Moves(disks.Input{
+		Rendered:   []*unstructured.Unstructured{obj(t, catalog5Set)},
+		Claims:     []*unstructured.Unstructured{claim(t, "shop-db-data")},
+		Unreadable: map[types.NamespacedName]string{{Namespace: "shop", Name: "data-shop-db-0"}: ""},
+	})
+	msg := disks.Message(moves)
+	assert.Contains(t, msg, "which OPM could not check")
+	assert.Contains(t, msg, "the missing right: get persistentvolumeclaims in namespace shop.")
+	assert.Contains(t, msg, "kubectl label pvc shop-db-data -n shop module-instance.opmodel.dev/name-")
 }

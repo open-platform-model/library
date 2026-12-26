@@ -1644,7 +1644,7 @@ For a Secret that is not immutable, the package SHALL return the data keys that 
 #### Scenario: A claim that may not be read
 
 - **WHEN** the caller reports a claim as forbidden
-- **THEN** there is a move only when the live StatefulSet shows the change of claim, and it names the missing right
+- **THEN** there is a move when the live StatefulSet shows the change of claim, or when none is live, the claim that holds the data was read and only the new one is forbidden, and it names the missing right
 
 #### Scenario: A leftover claim beside a running app
 
@@ -1689,6 +1689,19 @@ For a volume of a live StatefulSet, the claim that holds the data SHALL be the o
 
 - **WHEN** the live StatefulSet mounts a claim that carries no instance label
 - **THEN** that claim is among the names
+
+### Requirement: A claim the user released is known
+`disks.Released` SHALL report a claim that carries the instance identity label and no instance name label: OPM rendered it and its user took the label off, so its data is not the instance's to delete.
+
+#### Scenario: The label is taken off
+
+- **WHEN** a claim OPM rendered no longer carries `module-instance.opmodel.dev/name`
+- **THEN** it is released
+
+#### Scenario: A claim of the instance
+
+- **WHEN** a claim carries both labels, or neither
+- **THEN** it is not released
 
 ### Requirement: The refusal names the data and the way out
 `disks.Message` SHALL name, for each move, the app, the volume, the claim that holds the data and the claim the new version would mount, and point to the docs page "Move to catalog 5". It SHALL end with the delete commands, one line for each claim that carries the instance label, after saying that the data goes with them, and SHALL give no delete command for another claim. Where the running StatefulSet uses a claim, its line SHALL delete the StatefulSet first.
