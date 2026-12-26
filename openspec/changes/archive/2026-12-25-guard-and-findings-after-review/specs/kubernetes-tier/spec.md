@@ -49,7 +49,7 @@
 - **THEN** there is no move, also when the size or the number of copies changes
 
 ### Requirement: The claim that holds the data is found
-For a volume of a live StatefulSet, the claim that holds the data SHALL be the one that StatefulSet uses. With none, or when that StatefulSet lacks the volume, it SHALL be a claim with the instance label that the new version mounts for no volume: one with the name of the claim template for the first copy, one with the catalog 4 name and no volume label, or one with the component and volume labels. A claim of another copy of the StatefulSet SHALL never count. The volume SHALL be matched by its name and by the volume label of the claim the render brings.
+The claim that holds the data SHALL be the one the live StatefulSet uses for the volume. With none it SHALL be a claim with the instance label that the new version mounts for no volume: one with the claim template name of the first copy, one with the catalog 4 name and no volume label, or one with the component and volume labels. A claim of another copy SHALL never count. A volume SHALL be matched by its name and by the volume label of the rendered claim.
 
 #### Scenario: Only the claim of another copy is left
 
