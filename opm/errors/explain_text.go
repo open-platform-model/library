@@ -112,7 +112,7 @@ func clean(text string) string {
 	})
 	text = cueWords.Replace(text)
 	for _, r := range rewrites {
-		if r.noFetch && strings.Contains(text, "cannot fetch ") {
+		if r.noFetch && (strings.Contains(text, "cannot fetch ") || strings.Contains(text, textModuleGraph)) {
 			continue
 		}
 		if m := r.match.FindStringSubmatchIndex(text); m != nil {
@@ -136,6 +136,10 @@ var rewrites = []struct {
 	{regexp.MustCompile(`(?s)^.*component ("[^"]*"): trait ("[^"]*") states no optional posture.*$`), `component $1: the trait $2 does not say whether it is optional: its catalog has to set "optional"`, false},
 	{regexp.MustCompile(`(?s)^(.*?)invalid interpolation.*$`), `${1}a value cannot be put into a text here: it has another type or is not set`, false},
 	{regexp.MustCompile(`(?s)^decoding render diagnostics.*$`), `the platform could not match its transformers to the components`, false},
+	// The words of the JSON reader, which quote one character. A letter or a
+	// digit can be part of a value typed without quotes, so only the reason
+	// for another character is kept.
+	{regexp.MustCompile(`(?s)^.*invalid JSON for file.*?: (invalid character '(?:\\[^']|[^'\\\pL\pN])' [a-zA-Z :]+|unexpected end of JSON input)$`), `not valid JSON: $1`, false},
 	{regexp.MustCompile(`(?s)^.*invalid JSON for file.*$`), `not valid JSON`, false},
 	{regexp.MustCompile(`(?s)^.*cannot find package "([^"]+)".*$`), `cannot find the package "$1": check the import path, and that its module is in cue.mod/module.cue`, true},
 	{regexp.MustCompile(`(?s)^.*expected kind "(\w+)", got "(\w+)".*$`), `expected a $1, but this is a $2`, false},
@@ -157,6 +161,10 @@ var tokenNames = strings.NewReplacer(
 	"'INT'", "a number", "'FLOAT'", "a number",
 	"expected label", "expected a field name", "expected operand", "expected a value",
 )
+
+// webPage is what the registry client says of an HTML answer, such as a login
+// page of a proxy.
+const webPage = `"text/html" does not look like JSON`
 
 // unknownHost is what Go says of a host name that does not resolve.
 const unknownHost = "no such host"
@@ -180,7 +188,7 @@ var (
 	// hostOrName matches a word that names a host or a module.
 	hostOrName = regexp.MustCompile(`\S*\.\S*`)
 	// damagedAnswer matches what CUE says of an answer it cannot read.
-	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF`)
+	damagedAnswer = regexp.MustCompile(`cannot decode |digest mismatch|not a valid zip|unexpected EOF|does not look like JSON`)
 	// directFetch matches the frame of a fetch of one artifact.
 	directFetch = regexp.MustCompile(`^fetching (module|catalog) `)
 	// quoted matches a quoted word of a decoder's or parser's text.

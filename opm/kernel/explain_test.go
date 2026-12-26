@@ -495,7 +495,7 @@ func TestExplain_TypedWords(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(`{"port": 1,}`), 0o600))
 	_, err := k.LoadSourceFromFile(path)
 	require.Error(t, err)
-	assert.Equal(t, "not valid JSON", oerrors.Explain(err).String())
+	assert.Equal(t, "not valid JSON: invalid character '}' looking for beginning of object key string", oerrors.Explain(err).String())
 }
 
 // A mistake that stands in the schema keeps its name.

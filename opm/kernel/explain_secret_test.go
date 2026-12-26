@@ -218,3 +218,37 @@ func TestExplain_NoSecretFromABrokenFile(t *testing.T) {
 		assertNoMarker(t, name, err)
 	}
 }
+
+// A choice in a component can take its arms from a value of the user, a secret
+// one too, and no finding of it may hold one.
+func TestExplain_NoValueAsAnArmOfAChoice(t *testing.T) {
+	for i, component := range []string{
+		`metadata: annotations: k: "c" & (#config.password.value | "b")`,
+		`metadata: annotations: k: #config.other & (#config.password.value | "b")`,
+		`metadata: annotations: k: "c" & (#config.other | "b")`,
+		`let held = #config.password.value
+		metadata: annotations: k: "c" & (held | "b")`,
+		`metadata: annotations: k: #config.other & ("k-\(#config.password.value)" | "b")`,
+		`metadata: annotations: k: "c" & or([#config.password.value, #config.other])`,
+	} {
+		body := `
+#config: {password: core.#Secret & {$secretName: "app", $dataKey: "p"}, other: string}
+debugValues: {}
+#components: web: {metadata: name: "web", ` + component + `}
+`
+		k, mod, modPath := publishSynthModuleAt(t, fmt.Sprintf("arms%d", i), "0.1.0", body)
+		vals := `{password: value: "HUNTER2", other: "OTHERVAL"}`
+		_, synthErr := k.SynthesizeInstance(context.Background(), kernel.InstanceInput{
+			Module: mod, Name: "x", Namespace: "n", Values: []kernel.Source{mustSource(t, k, "v.cue", vals)},
+		})
+		dir := writeImportedInstance(t, t.TempDir(), "authored.opmodel.dev/instance@v0", modPath, "0.1.0", "myrel", "default", vals, nil)
+		_, dirErr := k.AcquireInstanceFromDir(context.Background(), dir)
+		for _, err := range []error{synthErr, dirErr} {
+			require.Error(t, err, component)
+			for _, f := range oerrors.Explain(err).Findings {
+				assert.NotContains(t, f.String(), "HUNTER2", component)
+				assert.NotContains(t, f.String(), "OTHERVAL", component)
+			}
+		}
+	}
+}

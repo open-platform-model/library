@@ -49,8 +49,9 @@ const (
 	// push passed to [Classify]; [FetchError.Status] tells 401 from 403.
 	FetchUnauthorized
 
-	// FetchUnreachable is a request that got no HTTP response: a refused
-	// connection, a DNS or TLS failure, a timeout or an expired deadline.
+	// FetchUnreachable is a request that got no HTTP response, or an answer
+	// that was cut before its end: a refused or cut connection, a DNS or TLS
+	// failure, a timeout or an expired deadline.
 	// An answer from the registry's token endpoint is an HTTP response, so
 	// it is never this kind.
 	FetchUnreachable

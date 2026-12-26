@@ -37,7 +37,9 @@ type Input struct {
 
 	// HeldCatalogs lists the catalog paths the platform in Platform took from
 	// claims. One that no subscription and no other claim carries leaves the
-	// next platform, so it is no second provider of a contract.
+	// next platform, so it is no second provider of a contract. One that
+	// another claim contributes, and no subscription carries, refuses as that
+	// claim's and not as a subscription.
 	HeldCatalogs []string
 }
 
@@ -81,8 +83,9 @@ func Judge(in Input) (Verdict, error) {
 	if err != nil {
 		return Verdict{}, fmt.Errorf("The generated platform's contract providers could not be read: %w", err) //nolint:staticcheck // the message a claim reports
 	}
+	contributed := contributedCatalogs(in)
 	if contract, entry := subscribedContract(
-		in.Claim.Provides, inventory.ProvidedBy, in.Claim.Catalog, leavingCatalogs(in),
+		in.Claim.Provides, inventory.ProvidedBy, in.Claim.Catalog, leavingCatalogs(in), contributed,
 	); contract != "" {
 		return refuse(ReasonContractSubscribed, fmt.Sprintf(
 			"Contract %s is already provided by subscribed catalog %s; a contract has exactly one provider, "+
@@ -94,6 +97,15 @@ func Judge(in Input) (Verdict, error) {
 		return refuse(ReasonContractClaimed, fmt.Sprintf(
 			"Contract %s is already provided by active claim %s; a contract has exactly one provider, "+
 				"so remove one of the two providers",
+			contract, holder)), nil
+	}
+
+	if contract, holder := contributedContract(
+		in.Claim.Provides, inventory.ProvidedBy, in.Claim.Catalog, contributed,
+	); contract != "" {
+		return refuse(ReasonContractClaimed, fmt.Sprintf(
+			"Contract %s is already provided by claim %s, whose catalog the platform holds; a contract has exactly "+
+				"one provider, so remove one of the two providers",
 			contract, holder)), nil
 	}
 

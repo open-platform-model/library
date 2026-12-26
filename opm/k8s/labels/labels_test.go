@@ -28,6 +28,8 @@ func TestVocabularyLiterals(t *testing.T) {
 		{"ModuleInstanceName", labels.ModuleInstanceName, "module-instance.opmodel.dev/name"},
 		{"ModuleInstanceNamespace", labels.ModuleInstanceNamespace, "module-instance.opmodel.dev/namespace"},
 		{"ModuleInstanceUUID", labels.ModuleInstanceUUID, "module-instance.opmodel.dev/uuid"},
+		{"Name", labels.Name, "app.kubernetes.io/name"},
+		{"VolumeName", labels.VolumeName, "volume.opmodel.dev/name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

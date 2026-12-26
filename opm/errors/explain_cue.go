@@ -33,6 +33,13 @@ type cueEntry struct {
 	// open is set for a module or catalog being built, whose code and schema
 	// are its author's own: their constants are shown.
 	open bool
+	// unmet is set for a rule that says how many of its forms have to match,
+	// when none does.
+	unmet bool
+	// rule is the place where that rule is written.
+	rule Position
+	// oneOf are the fields of which one has to be set to meet that rule.
+	oneOf []string
 }
 
 // quote reports whether a value of the field may be shown.
@@ -64,7 +71,10 @@ func (c *cueEntry) showsBound(bound string) bool {
 	return !strings.HasPrefix(bound, "!=") && c.shows(strings.TrimLeft(bound, "=~!<>"))
 }
 
-const disjunctionText = "errors in empty disjunction"
+const (
+	disjunctionText = "errors in empty disjunction"
+	requiredText    = "field is required but not present"
+)
 
 // cue adds the findings of the CUE errors under node. whole is the error the
 // caller's branch started at, which may say in words what CUE says in paths.
@@ -95,6 +105,7 @@ func (x *explainer) cue(node, whole error, ctx explainContext) {
 		x.add(Finding{Message: clean(outer)})
 		return
 	}
+	entries = oneFieldOf(entries)
 	if ctx.output {
 		heads = nil
 		entries = deepest(entries)
@@ -147,6 +158,64 @@ func (x *explainer) disjunctions(heads, entries []*cueEntry) map[*cueEntry]bool 
 		}
 	}
 	return grouped
+}
+
+// oneFieldOf makes one entry of a rule that wants one of several fields set.
+// CUE reports the rule and, apart from it, each field of its forms as
+// required. A required field is one of them when it stands right below the
+// rule and is reported at the rule's own place.
+func oneFieldOf(entries []*cueEntry) []*cueEntry {
+	taken := map[*cueEntry]bool{}
+	for _, rule := range entries {
+		if !rule.unmet {
+			continue
+		}
+		var (
+			names []string
+			forms []*cueEntry
+		)
+		for _, c := range entries {
+			if c.format == requiredText && len(c.path) == len(rule.path)+1 &&
+				slices.Equal(c.path[:len(rule.path)], rule.path) && c.namesPlace(rule.rule) {
+				forms = append(forms, c)
+				names = append(names, diaghint.Unquote(c.path[len(rule.path)]))
+			}
+		}
+		// One required field alone is not a choice.
+		if len(forms) < 2 {
+			continue
+		}
+		rule.oneOf = names
+		for _, c := range forms {
+			taken[c] = true
+		}
+	}
+	return slices.DeleteFunc(entries, func(c *cueEntry) bool { return taken[c] })
+}
+
+// namesPlace reports whether p is one of the places of c: a field of a form is
+// required at the place of its rule, a field required by itself is not.
+func (c *cueEntry) namesPlace(p Position) bool {
+	return p != (Position{}) && (slices.Contains(c.user, p) || slices.Contains(c.module, p))
+}
+
+// unmetRule reports whether ce is a rule that wants one of its forms to match
+// and that none does.
+func unmetRule(ce cueerrors.Error) bool {
+	format, args := ce.Msg()
+	if !strings.HasPrefix(format, "invalid value") || len(args) != 2 || fmt.Sprint(args[1]) != "matchN" {
+		return false
+	}
+	cause, ok := cueerrors.Unwrap(ce).(cueerrors.Error) //nolint:errorlint // the direct cause says how many matched
+	if !ok {
+		return false
+	}
+	format, args = cause.Msg()
+	if !strings.HasPrefix(format, "%d matched, expected") || len(args) != 2 || fmt.Sprint(args[0]) != "0" {
+		return false
+	}
+	want := fmt.Sprint(args[1])
+	return want == "1" || want == ">=1"
 }
 
 // deepest leaves out the entries whose path leads to another entry: they sum
@@ -383,6 +452,12 @@ func describe(f diaghint.Field, quote bool) string {
 func (c *cueEntry) finding() Finding {
 	f := Finding{Path: strings.Join(c.path, "."), Positions: valueFirst(c.user, c.field, c.origins), ModulePositions: c.module}
 	switch {
+	case len(c.oneOf) > 0:
+		f.Kind, f.Message = FindingMissing, "missing value: set one of "+list(c.oneOf, ", ")
+	case strings.HasPrefix(c.format, "parse error") && slices.ContainsFunc(c.args, func(a string) bool {
+		return strings.HasPrefix(a, "illegal number start")
+	}):
+		f.Message = "this number cannot be read: it may be too large"
 	// The merge of a YAML or JSON file knows no schema, so a key that stands
 	// below a secret cannot be told from another one.
 	case strings.Contains(c.format, "duplicate key"):
@@ -407,7 +482,7 @@ func (c *cueEntry) finding() Finding {
 				f.Message += fmt.Sprintf(", did you mean %q?", near)
 			}
 		}
-	case c.format == "field is required but not present":
+	case c.format == requiredText:
 		f.Kind, f.Message = FindingMissing, "missing value: this field is required"
 	case strings.HasPrefix(c.format, "incomplete value") && len(c.args) == 1:
 		f.Kind, f.Message = FindingMissing, missingMessage(f.Path, c.args[0])
@@ -640,7 +715,7 @@ func safeFormat(format string) bool {
 
 func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 	format, args := ce.Msg()
-	c := &cueEntry{format: format, origins: ctx.origins}
+	c := &cueEntry{format: format, origins: ctx.origins, unmet: unmetRule(ce)}
 	c.path, c.internal = diaghint.Path(ce.Path(), ctx.sources, ctx.authored)
 	field, known := ctx.fields[diaghint.Key(c.path)]
 	// Two declarations of the module's #config that differ are no value of
@@ -676,6 +751,9 @@ func readEntry(ce cueerrors.Error, ctx explainContext) *cueEntry {
 		default:
 			c.user = appendPositions(c.user, maxPositions, pos)
 		}
+	}
+	if at := ce.Position(); c.unmet && at.IsValid() {
+		c.rule, _ = userPosition(at.Filename(), at.Line(), at.Column())
 	}
 	first := ""
 	if len(c.path) > 0 {
@@ -732,6 +810,19 @@ func namesThings(msg string) bool {
 	return strings.Contains(msg, "cannot find package") || strings.Contains(msg, "cannot find module") || strings.Contains(msg, " for file ")
 }
 
+// ruleWord reports whether the argument at i of a CUE message is a word of the
+// rule and no value of the user: the name of a function or a count. A bound is
+// not one: it can be built from a value.
+func ruleWord(format string, i int, s string) bool {
+	switch {
+	case strings.HasPrefix(format, "error in call to"):
+		return i == 0
+	case strings.Contains(format, disjunctionText):
+		return true
+	}
+	return false
+}
+
 // entryText is the message of ce with the messages of the errors it wraps,
 // cleaned and cut. An argument that can be a value of the user is left out
 // unless quote is set.
@@ -745,12 +836,13 @@ func entryText(ce cueerrors.Error, quote bool) string {
 		switch {
 		// The whole message as one argument: a decoder's own text.
 		case format == "%s" || format == "%v":
-		case !quote && !named && !isKind(s):
+		case !quote && !named && !isKind(s) && !ruleWord(format, i, s):
 			shown[i] = "(not shown)"
 		case len([]rune(s)) > maxValue && isValueText(s):
 			shown[i] = cut(s)
 		}
 	}
+	original := format
 	msg := format
 	if len(args) > 0 {
 		// An argument that was replaced is a string, whatever verb CUE wrote.
@@ -764,7 +856,11 @@ func entryText(ce cueerrors.Error, quote bool) string {
 	}
 	// A text about no field is a parser's or a decoder's, which can quote a
 	// word of the file.
-	if !named && !namesThings(msg) && (!quote || len(ce.Path()) == 0) {
+	// An error of the evaluation, which has a path, keeps the words of its
+	// format: they are the rule, as of an error() in a schema, and every value
+	// is an argument. A format that is one argument says nothing of its parts.
+	ruled := len(ce.Path()) > 0 && original != "%s" && original != "%v"
+	if !named && !namesThings(msg) && (!quote && !ruled || len(ce.Path()) == 0) {
 		msg = quoted.ReplaceAllStringFunc(msg, keepToken)
 	}
 	if cause := cueerrors.Unwrap(ce); cause != nil && !strings.Contains(msg, cause.Error()) {

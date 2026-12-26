@@ -61,6 +61,29 @@ func leavingCatalogs(in Input) map[string]bool {
 	return leaving
 }
 
+// contributedCatalogs maps each catalog the platform holds from another claim
+// to that claim's name, the lowest name first. It is in the provider count, and
+// it is no subscription of the platform.
+func contributedCatalogs(in Input) map[string]string {
+	held := map[string]bool{}
+	for _, path := range in.HeldCatalogs {
+		held[path] = true
+	}
+	for _, path := range in.Subscriptions {
+		delete(held, path)
+	}
+	from := map[string]string{}
+	for _, other := range in.Others {
+		if other.Name == in.Claim.Name || other.Contributes == nil || !held[other.Contributes.Catalog] {
+			continue
+		}
+		if name, ok := from[other.Contributes.Catalog]; !ok || other.Name < name {
+			from[other.Contributes.Catalog] = other.Name
+		}
+	}
+	return from
+}
+
 // subscribedContract returns the first claimed contract that another enabled
 // registry entry provides, with that entry's key, or two empty strings.
 //
@@ -70,19 +93,39 @@ func leavingCatalogs(in Input) map[string]bool {
 // accepted claim's catalog is an entry of the platform it is judged against
 // next, and it must not be refused for what it provides itself. An entry in
 // leaving is skipped too: a claim that moves to another catalog meets its old
-// one there.
+// one there. An entry in contributed comes from a claim and is judged as one.
 func subscribedContract(
 	provides []string,
 	providers map[string][]string,
 	ownCatalog string,
 	leaving map[string]bool,
+	contributed map[string]string,
 ) (contract, entry string) {
 	for _, fqn := range slices.Sorted(slices.Values(provides)) {
 		for _, held := range providers[fqn] {
-			if held == ownCatalog || leaving[held] {
+			if held == ownCatalog || leaving[held] || contributed[held] != "" {
 				continue
 			}
 			return fqn, held
+		}
+	}
+	return "", ""
+}
+
+// contributedContract returns the first claimed contract that a catalog of
+// another claim provides on the platform, with that claim's name, or two empty
+// strings. It finds a holder whose provider is not serving now.
+func contributedContract(
+	provides []string,
+	providers map[string][]string,
+	ownCatalog string,
+	contributed map[string]string,
+) (contract, holder string) {
+	for _, fqn := range slices.Sorted(slices.Values(provides)) {
+		for _, entry := range providers[fqn] {
+			if name := contributed[entry]; name != "" && entry != ownCatalog {
+				return fqn, name
+			}
 		}
 	}
 	return "", ""

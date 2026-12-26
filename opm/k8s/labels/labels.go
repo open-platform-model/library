@@ -45,6 +45,16 @@ const (
 	// object belongs to, used to discover its objects. Core's CUE stamps it
 	// at render.
 	ModuleInstanceUUID = "module-instance.opmodel.dev/uuid"
+
+	// Name is the standard Kubernetes name label key. Core's CUE stamps it
+	// on every rendered object of a component with the component name, and
+	// the claims of a component carry it too.
+	Name = "app.kubernetes.io/name"
+
+	// VolumeName records the module volume a PersistentVolumeClaim holds the
+	// data of; its value is the volume name. The catalog stamps it on the
+	// claims it renders and on the claim templates of a StatefulSet.
+	VolumeName = "volume.opmodel.dev/name"
 )
 
 // Annotation keys.
