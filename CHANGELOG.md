@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/open-platform-model/library/compare/v1.4.0...v1.5.0) (2026-12-26)
+
+
+### Features
+
+* **k8s:** refuse a new version that leaves the data on another disk ([#320](https://github.com/open-platform-model/library/issues/320)) ([06fae55](https://github.com/open-platform-model/library/commit/06fae55baa7d4d9122276c2a1dbad88bdca0485f))
+
+
+### Bug Fixes
+
+* **k8s:** let the last version come back beside a leftover disk ([#322](https://github.com/open-platform-model/library/issues/322)) ([4963ba0](https://github.com/open-platform-model/library/commit/4963ba03b3b1797aba724de7d767489427747162))
+
 ## [1.4.0](https://github.com/open-platform-model/library/compare/v1.3.1...v1.4.0) (2026-12-25)
 
 
