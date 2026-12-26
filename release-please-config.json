@@ -8,7 +8,6 @@
     ".": {
       "release-type": "go",
       "package-name": "library",
-      "release-as": "1.6.0",
       "changelog-path": "CHANGELOG.md",
       "versioning": "prerelease",
       "prerelease": false,
