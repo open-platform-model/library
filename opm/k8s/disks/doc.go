@@ -40,8 +40,8 @@
 //     data is then only on the volume behind the deleted claim.
 //   - Only a rendered StatefulSet is judged: an app that becomes a Deployment
 //     or another kind is not.
-//   - With no live StatefulSet, a claim without the instance label is not
-//     taken to hold data.
+//   - A claim without the instance label is taken to hold data only when a
+//     live StatefulSet uses it.
 //
 // The package holds no client and does no I/O.
 package disks

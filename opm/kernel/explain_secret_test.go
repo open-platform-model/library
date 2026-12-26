@@ -228,7 +228,7 @@ func TestExplain_NoValueAsAnArmOfAChoice(t *testing.T) {
 		`metadata: annotations: k: "c" & (#config.other | "b")`,
 		`let held = #config.password.value
 		metadata: annotations: k: "c" & (held | "b")`,
-		`metadata: annotations: k: #config.other & ("k-\\(#config.password.value)" | "b")`,
+		`metadata: annotations: k: #config.other & ("k-\(#config.password.value)" | "b")`,
 		`metadata: annotations: k: "c" & or([#config.password.value, #config.other])`,
 	} {
 		body := `

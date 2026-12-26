@@ -170,6 +170,19 @@ func TestMoves(t *testing.T) {
 	old, first := claim(t, "shop-db-data"), claim(t, "data-shop-db-0")
 	key := func(name string) types.NamespacedName { return types.NamespacedName{Namespace: "shop", Name: name} }
 	const right = "get persistentvolumeclaims in namespace shop"
+	noVolumes := obj(t, catalog4Set, func(u *unstructured.Unstructured) {
+		unstructured.RemoveNestedField(u.Object, "spec", "template", "spec", "volumes")
+	})
+	logs := claim(t, "shop-db-logs", label("volume.opmodel.dev/name", "logs"))
+	crossed := func() []*unstructured.Unstructured {
+		set := obj(t, catalog4Set, func(u *unstructured.Unstructured) {
+			_ = unstructured.SetNestedSlice(u.Object, []any{
+				map[string]any{"name": "logs", "persistentVolumeClaim": map[string]any{"claimName": "shop-db-data"}},
+				map[string]any{"name": "x", "persistentVolumeClaim": map[string]any{"claimName": "shop-db-logs"}},
+			}, "spec", "template", "spec", "volumes")
+		})
+		return []*unstructured.Unstructured{set, old, logs}
+	}
 
 	toTemplate := []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet}}
 	toNamed := []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromStatefulSet}}
@@ -498,6 +511,39 @@ func TestMoves(t *testing.T) {
 			},
 		},
 
+		// The live StatefulSet lacks the volume: it was switched off, and its
+		// claim was kept.
+		{
+			name: "4 to 5 with the volume switched on again",
+			in:   disks.Input{Rendered: render5(), StatefulSets: []*unstructured.Unstructured{noVolumes}, Claims: []*unstructured.Unstructured{old}},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels}},
+		},
+		{
+			name: "5 to 4 with the volume switched on again",
+			in:   disks.Input{Rendered: render4(), StatefulSets: []*unstructured.Unstructured{noVolumes}, Claims: []*unstructured.Unstructured{first}},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "4 to 4 with the volume switched on again",
+			in:   disks.Input{Rendered: render4(), StatefulSets: []*unstructured.Unstructured{noVolumes}, Claims: []*unstructured.Unstructured{old}},
+		},
+		{
+			name: "a volume that is new in the app",
+			in:   disks.Input{Rendered: render5(), StatefulSets: []*unstructured.Unstructured{noVolumes}},
+		},
+
+		// The pod volume name of one volume is the key of the other.
+		{
+			name: "a claim the same render mounts for another volume",
+			in:   disks.Input{Rendered: crossed(), Claims: []*unstructured.Unstructured{old, logs}},
+		},
+		{
+			name: "such a claim with no volume label",
+			in: disks.Input{Rendered: crossed(), Claims: []*unstructured.Unstructured{
+				claim(t, "shop-db-data", unlabel("volume.opmodel.dev/name")), claim(t, "shop-db-logs", unlabel("volume.opmodel.dev/name")),
+			}},
+		},
+
 		// A claim the frontend may not read.
 		{
 			name: "forbidden claims with a StatefulSet that shows 4 to 5",
@@ -600,6 +646,11 @@ func TestClaimNames(t *testing.T) {
 		names(render5, []*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))}))
 	assert.Equal(t, []string{"shop/shop-db-data"},
 		names(render4, []*unstructured.Unstructured{obj(t, catalog4Set)}))
+	// A live StatefulSet without the volume says nothing about its claim.
+	assert.Equal(t, []string{"shop/data-shop-db-0", "shop/shop-db-data"},
+		names(render5, []*unstructured.Unstructured{obj(t, catalog4Set, func(u *unstructured.Unstructured) {
+			unstructured.RemoveNestedField(u.Object, "spec", "template", "spec", "volumes")
+		})}))
 	// A claim the module names and does not render is not read.
 	assert.Empty(t, names([]*unstructured.Unstructured{obj(t, catalog4Set, podVolume("data", "by-hand"))}, nil))
 }
@@ -615,6 +666,7 @@ func TestMessage(t *testing.T) {
 	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
 app shop, volume data of StatefulSet shop/shop-db: the data is on claim shop-db-data (the StatefulSet in the cluster uses it), and the new version would start claim data-shop-db-0 empty.
 To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5".
+kubectl uses its own current context: check that it is this cluster before you run a command below.
 Only when the data of a volume is not needed, stop the app and delete its old claim. The data goes with it. One line for each claim:
 kubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-data -n shop`, disks.Message(running))
 
@@ -653,6 +705,7 @@ func TestMessage_NewClaimExists(t *testing.T) {
 	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
 app shop, volume data of StatefulSet shop/shop-db: the app uses claim shop-db-data today, and the new version would use claim data-shop-db-0, another disk that exists already. Nobody checked what is on data-shop-db-0.
 To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first.
+kubectl uses its own current context: check that it is this cluster before you run a command below.
 Only when the data of a volume is not needed, stop the app and delete its old claim. The data goes with it. One line for each claim:
 kubectl delete statefulset shop-db -n shop --ignore-not-found && kubectl delete pvc shop-db-data -n shop`, msg)
 }
@@ -665,8 +718,9 @@ func TestMessage_TwoDisks(t *testing.T) {
 		Claims:   []*unstructured.Unstructured{claim(t, "shop-db-data"), claim(t, "data-shop-db-0")},
 	}))
 	assert.Equal(t, `refused: the new version would start on another disk than the one that holds the data. Nothing was changed.
-app shop, volume data of StatefulSet shop/shop-db: two disks exist. Claim shop-db-data holds the data (it carries the labels of this volume), and the new version would use claim data-shop-db-0. Nobody checked what is on data-shop-db-0.
+app shop, volume data of StatefulSet shop/shop-db: two disks exist. By what OPM can see, claim shop-db-data holds the data (it carries the labels of this volume), and the new version would use claim data-shop-db-0. Nobody checked what is on data-shop-db-0.
 To keep the data, move the disk to the new claim first: see the docs page "Move to catalog 5". A new claim that exists already is in the way of that move: check what is on it first.
+kubectl uses its own current context: check that it is this cluster before you run a command below.
 When you copied the data to the new claim yourself, take the label from the old disk. Nothing is deleted:
 kubectl label pvc shop-db-data -n shop module-instance.opmodel.dev/name-
 Only when the data of a volume is not needed, delete its old claim. The data goes with it. One line for each claim:

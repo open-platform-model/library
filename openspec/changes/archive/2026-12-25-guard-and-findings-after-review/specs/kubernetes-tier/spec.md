@@ -20,7 +20,7 @@
 
 #### Scenario: A volume that is new in the app
 
-- **WHEN** the live StatefulSet has no claim for a volume of the render, or no claim of the volume exists
+- **WHEN** the live StatefulSet has no claim for a volume of the render and no labelled claim of the volume is left, or no claim of the volume exists
 - **THEN** there is no move for that volume
 
 #### Scenario: The new claim exists
@@ -49,7 +49,7 @@
 - **THEN** there is no move, also when the size or the number of copies changes
 
 ### Requirement: The claim that holds the data is found
-For a volume of a live StatefulSet, the claim that holds the data SHALL be the one that StatefulSet uses. With none it SHALL be a claim with the instance label: one with the name of the claim template for the first copy, one with the catalog 4 name and no volume label, or one with the component and volume labels. A claim of another copy of the StatefulSet SHALL never count. The volume SHALL be matched by its name and by the volume label of the claim the render brings.
+For a volume of a live StatefulSet, the claim that holds the data SHALL be the one that StatefulSet uses. With none, or when that StatefulSet lacks the volume, it SHALL be a claim with the instance label that the new version mounts for no volume: one with the name of the claim template for the first copy, one with the catalog 4 name and no volume label, or one with the component and volume labels. A claim of another copy of the StatefulSet SHALL never count. The volume SHALL be matched by its name and by the volume label of the claim the render brings.
 
 #### Scenario: Only the claim of another copy is left
 
@@ -60,6 +60,16 @@ For a volume of a live StatefulSet, the claim that holds the data SHALL be the o
 
 - **WHEN** no StatefulSet is live and only a claim without the instance label has the name of the claim of the first copy
 - **THEN** there is no move
+
+#### Scenario: A volume that is switched on again
+
+- **WHEN** the live StatefulSet lacks a volume whose labelled claim was kept, and the first copy would mount another claim
+- **THEN** there is a move from the kept claim
+
+#### Scenario: A claim of another volume
+
+- **WHEN** a kept claim has the name or the label of a volume, and the render mounts it for another volume
+- **THEN** there is no move from that claim
 
 #### Scenario: A pod volume named apart from its claim
 

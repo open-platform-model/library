@@ -12,11 +12,13 @@ import (
 // for each volume the app, the volume, the claim that holds the data and the
 // claim the new version would mount, then what to do. Of a new claim that
 // exists it says that nobody checked what is on it, and it never says to
-// delete that claim. With no live StatefulSet and a new claim that exists or
-// could not be read, it gives the command that takes the instance label from
-// the old claim, for data the user copied. The commands that delete old claims stand last, one line for
-// each claim, after saying that the data goes with them. There is one only for
-// a claim that carries the instance label.
+// delete that claim. When no live StatefulSet uses the old claim and the new
+// one exists or could not be read, it gives the command that takes the
+// instance label from the old claim, for data the user copied. The commands
+// that delete old claims stand last, one line for each claim, after saying
+// that the data goes with them. There is one only for a claim that carries the
+// instance label. Before the first command it says that kubectl picks its
+// cluster itself.
 func Message(moves []Move) string {
 	if len(moves) == 0 {
 		return ""
@@ -40,12 +42,10 @@ func Message(moves []Move) string {
 	if slices.ContainsFunc(moves, func(m Move) bool { return m.NewExists }) {
 		b.WriteString(" A new claim that exists already is in the way of that move: check what is on it first.")
 	}
-	if copied := commands(moves, Move.copied, func(m Move) string {
+	const cluster = "\nkubectl uses its own current context: check that it is this cluster before you run a command below."
+	copied := commands(moves, Move.copied, func(m Move) string {
 		return "kubectl label pvc " + m.Today + m.flag() + " " + labels.ModuleInstanceName + "-"
-	}); len(copied) > 0 {
-		b.WriteString("\nWhen you copied the data to the new claim yourself, take the label from the old disk. Nothing is deleted:\n")
-		b.WriteString(strings.Join(copied, "\n"))
-	}
+	})
 	deletes := commands(moves, func(m Move) bool { return m.TodayLabelled }, func(m Move) string {
 		line := "kubectl delete pvc " + m.Today + m.flag()
 		if m.Source != FromStatefulSet {
@@ -54,6 +54,13 @@ func Message(moves []Move) string {
 		// A claim in use is not removed.
 		return "kubectl delete statefulset " + m.StatefulSet + m.flag() + " --ignore-not-found && " + line
 	})
+	if len(copied)+len(deletes) > 0 {
+		b.WriteString(cluster)
+	}
+	if len(copied) > 0 {
+		b.WriteString("\nWhen you copied the data to the new claim yourself, take the label from the old disk. Nothing is deleted:\n")
+		b.WriteString(strings.Join(copied, "\n"))
+	}
 	if len(deletes) > 0 {
 		stop := ""
 		if slices.ContainsFunc(moves, func(m Move) bool { return m.TodayLabelled && m.Source == FromStatefulSet }) {
@@ -105,7 +112,7 @@ func (m Move) line() string {
 			both = fmt.Sprintf("the app uses claim %s today, and the new version would use claim %s, "+
 				"another disk that exists already.", m.Today, m.New)
 		} else {
-			both = fmt.Sprintf("two disks exist. Claim %s holds the data (%s), and the new version would use claim %s.",
+			both = fmt.Sprintf("two disks exist. By what OPM can see, claim %s holds the data (%s), and the new version would use claim %s.",
 				m.Today, m.Source.words(), m.New)
 		}
 		both += " Nobody checked what is on " + m.New + "."

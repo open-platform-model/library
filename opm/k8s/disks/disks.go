@@ -20,16 +20,17 @@ type Source string
 // The sources of the claim that holds the data.
 const (
 	// FromStatefulSet: the live StatefulSet uses the claim. The other sources
-	// name claims that carry the instance label of the workload.
+	// name claims that carry the instance label of the workload and that no
+	// live StatefulSet of its name uses for the volume.
 	FromStatefulSet Source = "live-statefulset"
-	// FromClaimTemplateName: no StatefulSet is live, and the claim has the
-	// name a claim template gives the claim of the first copy.
+	// FromClaimTemplateName: the claim has the name a claim template gives the
+	// claim of the first copy.
 	FromClaimTemplateName Source = "claim-template-name"
-	// FromLabels: no StatefulSet is live, and the claim carries the instance,
-	// component and volume labels of the volume.
+	// FromLabels: the claim carries the instance, component and volume labels
+	// of the volume.
 	FromLabels Source = "claim-labels"
-	// FromCatalog4Name: no StatefulSet is live, the claim has no volume label,
-	// and it has the name catalog 4 gives the claim of the volume.
+	// FromCatalog4Name: the claim has no volume label, and it has the name
+	// catalog 4 gives the claim of the volume.
 	FromCatalog4Name Source = "catalog-4-name"
 )
 
@@ -102,18 +103,18 @@ type Input struct {
 // from the old one.
 //
 // The claim of today is the one the live StatefulSet uses for the volume.
-// With no live StatefulSet only a claim with the instance label counts: in
-// this order one with the name a claim template gives the first copy, one
-// with the catalog 4 name and no volume label, or one with the component and
-// volume labels of the volume. The claim of another copy of the StatefulSet
-// never counts. The volume is matched by its pod volume name and, for a claim
+// When none is live or it lacks the volume, as after the volume was switched
+// off, only a claim with the instance label counts that the new version does
+// not mount for another volume: in this order one with the name a claim
+// template gives the first copy, one with the catalog 4 name and no volume
+// label, or one with the component and volume labels of the volume. The claim
+// of another copy of the StatefulSet never counts. The volume is matched by its pod volume name and, for a claim
 // the render brings, by the volume label of that claim, which catalog 4 can
 // set apart.
 //
-// There is no move for a volume the live StatefulSet does not have, for the
-// claim the StatefulSet uses already, or for a claim the new version names
-// and does not render, which the module author manages by hand. A new claim
-// that is being deleted does not count as existing. A claim that could not be
+// There is no move for a volume that has no claim today, for the claim the
+// StatefulSet uses already, or for a claim the new version names and does not
+// render, which the module author manages by hand. A new claim that is being deleted does not count as existing. A claim that could not be
 // read holds the data only when the live StatefulSet uses it. A new claim that
 // could not be read is judged like one that exists: it lifts no move.
 func Moves(in Input) []Move {
@@ -156,8 +157,8 @@ func ClaimNames(rendered, statefulSets []*unstructured.Unstructured) []types.Nam
 		}
 		for _, v := range w.volumes {
 			add(v.claim)
-			if w.live != nil {
-				add(w.liveClaim(v))
+			if today := w.liveClaim(v); today != "" {
+				add(today)
 				continue
 			}
 			for _, key := range v.keys() {
@@ -196,6 +197,8 @@ type workload struct {
 	// start is the ordinal of the first copy.
 	start   int64
 	volumes []volume
+	// mounted are the claims the first copy of the new version mounts.
+	mounted map[string]bool
 	live    *unstructured.Unstructured
 }
 
@@ -227,16 +230,22 @@ func workloads(rendered, statefulSets []*unstructured.Unstructured) []workload {
 			component: cmp.Or(l[labels.Name], l[labels.ComponentName]),
 			start:     startOrdinal(o),
 			live:      live[nameOf(o)],
+			mounted:   map[string]bool{},
 		}
 		templated := map[string]bool{}
 		for _, name := range claimTemplates(o) {
 			templated[name] = true
-			w.volumes = append(w.volumes, volume{name: name, claim: templateClaim(name, w.name, w.start)})
+			first := templateClaim(name, w.name, w.start)
+			w.mounted[first] = true
+			w.volumes = append(w.volumes, volume{name: name, claim: first})
 		}
 		for name, claim := range namedClaims(o) {
 			// A claim template takes the place of a pod volume of its name.
-			own := brought[types.NamespacedName{Namespace: w.namespace, Name: claim}]
-			if !templated[name] && own != nil {
+			if templated[name] {
+				continue
+			}
+			w.mounted[claim] = true
+			if own := brought[types.NamespacedName{Namespace: w.namespace, Name: claim}]; own != nil {
 				w.volumes = append(w.volumes, volume{name: name, key: w.keyOf(own), claim: claim})
 			}
 		}
@@ -279,7 +288,7 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		NewUnlabelled: newExists && !w.labelled(claims[newName]),
 		NewUnread:     !newExists && newForbidden,
 	}
-	if w.live == nil {
+	if m.Today, m.Source = w.liveClaim(v), FromStatefulSet; m.Today == "" {
 		m.Today, m.Source = w.leftClaim(v, claims)
 		m.TodayLabelled = m.Today != ""
 		if m.NewUnread {
@@ -287,8 +296,7 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		}
 		return m, m.Today != ""
 	}
-	m.Today, m.Source = w.liveClaim(v), FromStatefulSet
-	if m.Today == "" || m.Today == v.claim {
+	if m.Today == v.claim {
 		return Move{}, false
 	}
 	today := types.NamespacedName{Namespace: w.namespace, Name: m.Today}
@@ -304,10 +312,13 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 }
 
 // liveClaim is the claim the live StatefulSet uses for a volume of the new
-// version, "" when it uses none. Catalog 4 can name a pod volume other than
-// its claim, so a mounted claim with the catalog 4 name of the volume counts
-// too.
+// version, "" when it uses none or no StatefulSet is live. Catalog 4 can name
+// a pod volume other than its claim, so a mounted claim with the catalog 4
+// name of the volume counts too.
 func (w workload) liveClaim(v volume) string {
+	if w.live == nil {
+		return ""
+	}
 	templates := claimTemplates(w.live)
 	for _, key := range v.keys() {
 		if slices.Contains(templates, key) {
@@ -329,25 +340,25 @@ func (w workload) liveClaim(v volume) string {
 	return mounted[v.keys()[0]]
 }
 
-// leftClaim is the claim that holds the data of a volume when no StatefulSet
-// is live, among the claims of the instance that exist.
+// leftClaim is the claim that holds the data of a volume when no live
+// StatefulSet uses one for it, among the claims of the instance that exist. A
+// claim the new version mounts, for whatever volume, is not left behind.
 func (w workload) leftClaim(v volume, claims map[types.NamespacedName]*unstructured.Unstructured) (string, Source) {
 	// ours is the labels of a claim of this instance and component that the
 	// new version would not mount. A claim without the instance label is not
 	// proved to be OPM's, and never counts.
 	ours := func(name string) (map[string]string, bool) {
 		c := claims[types.NamespacedName{Namespace: w.namespace, Name: name}]
-		if name == v.claim || !w.labelled(c) {
+		if w.mounted[name] || !w.labelled(c) {
 			return nil, false
 		}
 		l := c.GetLabels()
 		return l, l[labels.Name] == "" || l[labels.Name] == w.component
 	}
 	for _, key := range v.keys() {
-		if first := templateClaim(key, w.name, w.start); first != v.claim {
-			if _, ok := ours(first); ok {
-				return first, FromClaimTemplateName
-			}
+		first := templateClaim(key, w.name, w.start)
+		if _, ok := ours(first); ok {
+			return first, FromClaimTemplateName
 		}
 		if old := w.catalog4Name(key); old != "" {
 			if l, ok := ours(old); ok && l[labels.VolumeName] == "" {
@@ -365,7 +376,7 @@ func (w workload) leftClaim(v volume, claims map[types.NamespacedName]*unstructu
 		old, found := w.catalog4Name(key), ""
 		for name, c := range claims {
 			l := c.GetLabels()
-			if name.Namespace != w.namespace || name.Name == v.claim || otherCopy.MatchString(name.Name) ||
+			if name.Namespace != w.namespace || w.mounted[name.Name] || otherCopy.MatchString(name.Name) ||
 				!w.labelled(c) || l[labels.Name] != w.component || l[labels.VolumeName] != key {
 				continue
 			}
