@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/open-platform-model/library/compare/v1.5.0...v1.6.0) (2026-12-26)
+
+
+### Features
+
+* **release:** share the version number of the cli and the controller ([#324](https://github.com/open-platform-model/library/issues/324)) ([cc3a058](https://github.com/open-platform-model/library/commit/cc3a0585a7e797217eb41ef1d301df61e952c9a3))
+
 ## [1.5.0](https://github.com/open-platform-model/library/compare/v1.4.0...v1.5.0) (2026-12-26)
 
 
