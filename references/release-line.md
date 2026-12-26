@@ -1,6 +1,21 @@
-# Release branches
+# Release line
 
-Covers the branch `v1`: what releases from it, the release line check, and what stays on `main`.
+Covers the version number that the library shares with the cli and the controller, and the branch `v1`:
+what releases from it, the release line check, and what stays on `main`.
+
+## The shared version number
+
+From `1.6.0` on, the library, the controller with its install module, and the cli have the same
+MAJOR.MINOR. The last number can differ.
+
+- A new minor of one is a new minor of all three. The library goes first, then the controller, the
+  install module and the cli, because each one pins the one before.
+- When the library has nothing to release, or its commits give another number, set `release-as` in
+  `release-please-config.json`. The key needs a commit of a type that the changelog shows. Remove the
+  key after the release: release-please applies it again on each run while it stays.
+- The catalog has its own numbers.
+
+## Release branches
 
 `release.yml` is one file for `main` and `v1`, and release-please works on the branch that was pushed.
 `v1` releases the fixes and minors of library `1.x`. A fix lands on `main` first and comes to `v1` as
