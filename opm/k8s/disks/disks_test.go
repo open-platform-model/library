@@ -511,6 +511,39 @@ func TestMoves(t *testing.T) {
 			},
 		},
 
+		// The render that was applied last, whose StatefulSet somebody deleted.
+		{
+			name: "catalog 4 restored beside a leftover disk of catalog 5",
+			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{old, first}, SameRender: true},
+		},
+		{
+			name: "catalog 5 restored beside the old disk",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{old, first}, SameRender: true},
+		},
+		{
+			name: "the same render whose own claim is gone",
+			in:   disks.Input{Rendered: render4(), Claims: []*unstructured.Unstructured{first}, SameRender: true},
+			want: []move{{today: "data-shop-db-0", new: "shop-db-data", source: disks.FromClaimTemplateName}},
+		},
+		{
+			name: "the same render whose own claim is being deleted",
+			in:   disks.Input{Rendered: render5(), Claims: []*unstructured.Unstructured{old, claim(t, "data-shop-db-0", deleting)}, SameRender: true},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels}},
+		},
+		{
+			name: "the same render whose own claim is forbidden",
+			in: disks.Input{
+				Rendered: render5(), Claims: []*unstructured.Unstructured{old}, SameRender: true,
+				Unreadable: map[types.NamespacedName]string{key("data-shop-db-0"): right},
+			},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromLabels, missing: right, unread: true}},
+		},
+		{
+			name: "the same render while the live StatefulSet uses the other disk",
+			in:   disks.Input{Rendered: render5(), StatefulSets: live4, Claims: []*unstructured.Unstructured{old, first}, SameRender: true},
+			want: []move{{today: "shop-db-data", new: "data-shop-db-0", source: disks.FromStatefulSet, exists: true}},
+		},
+
 		// The live StatefulSet lacks the volume: it was switched off, and its
 		// claim was kept.
 		{

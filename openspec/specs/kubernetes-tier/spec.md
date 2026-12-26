@@ -1641,6 +1641,11 @@ For a Secret that is not immutable, the package SHALL return the data keys that 
 - **WHEN** a volume of the render mounts a claim that the render does not bring
 - **THEN** there is no move for that volume
 
+#### Scenario: The same version is restored
+
+- **WHEN** no live StatefulSet uses a claim for the volume, the caller says that the render is the one last applied, and the claim it mounts exists
+- **THEN** there is no move, also when another labelled claim of the volume exists
+
 #### Scenario: A claim that may not be read
 
 - **WHEN** the caller reports a claim as forbidden
@@ -1701,16 +1706,16 @@ The claim that holds the data SHALL be the one the live StatefulSet uses for the
 - **THEN** that claim is among the names
 
 ### Requirement: A claim the user released is known
-`disks.Released` SHALL report a claim that carries the instance identity label and no instance name label: OPM rendered it and its user took the label off, so its data is not the instance's to delete.
+`disks.Released` SHALL report a claim, listed in the record of an instance, that carries no instance name label: OPM stamps that label on every claim it renders, so its user took it off, and its data is not the instance's to delete.
 
 #### Scenario: The label is taken off
 
-- **WHEN** a claim OPM rendered no longer carries `module-instance.opmodel.dev/name`
+- **WHEN** a listed claim no longer carries `module-instance.opmodel.dev/name`, with or without its other labels
 - **THEN** it is released
 
 #### Scenario: A claim of the instance
 
-- **WHEN** a claim carries both labels, or neither
+- **WHEN** a claim carries the instance name label
 - **THEN** it is not released
 
 ### Requirement: The refusal names the data and the way out

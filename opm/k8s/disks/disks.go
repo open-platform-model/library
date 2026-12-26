@@ -80,6 +80,9 @@ type Input struct {
 	// Claims are the live PersistentVolumeClaims the frontend read: those of
 	// the instance and those [ClaimNames] lists that exist.
 	Claims []*unstructured.Unstructured
+	// SameRender says that the render is, byte for byte, the one last applied
+	// with success for this instance, as its recorded digest tells.
+	SameRender bool
 	// Unreadable holds the claims the API server forbade the frontend to
 	// read, each with the right that is missing, such as "get
 	// persistentvolumeclaims in namespace shop". A claim that is neither here
@@ -112,6 +115,10 @@ type Input struct {
 // the render brings, by the volume label of that claim, which catalog 4 can
 // set apart.
 //
+// A restore of the render that was applied last, after somebody deleted the
+// StatefulSet, gives no move when the claim it mounts exists: the app was
+// running on that claim. [Input.SameRender] says so.
+//
 // There is no move for a volume that has no claim today, for the claim the
 // StatefulSet uses already, or for a claim the new version names and does not
 // render, which the module author manages by hand. A new claim that is being deleted does not count as existing. A claim that could not be
@@ -127,7 +134,7 @@ func Moves(in Input) []Move {
 	var moves []Move
 	for _, w := range workloads(in.Rendered, in.StatefulSets) {
 		for _, v := range w.volumes {
-			if m, ok := w.move(v, claims, in.Unreadable); ok {
+			if m, ok := w.move(v, claims, in); ok {
 				moves = append(moves, m)
 			}
 		}
@@ -275,11 +282,11 @@ func (w workload) labelled(claim *unstructured.Unstructured) bool {
 }
 
 // move judges one volume.
-func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.Unstructured, unreadable map[types.NamespacedName]string) (Move, bool) {
+func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.Unstructured, in Input) (Move, bool) {
 	newName := types.NamespacedName{Namespace: w.namespace, Name: v.claim}
 	// A claim that is being deleted comes back empty.
 	newExists := claims[newName] != nil && claims[newName].GetDeletionTimestamp() == nil
-	newRight, newForbidden := unreadable[newName]
+	newRight, newForbidden := in.Unreadable[newName]
 	m := Move{
 		Namespace: w.namespace, StatefulSet: w.name,
 		Instance: w.instance, Component: w.component,
@@ -289,6 +296,9 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		NewUnread:     !newExists && newForbidden,
 	}
 	if m.Today, m.Source = w.liveClaim(v), FromStatefulSet; m.Today == "" {
+		if in.SameRender && newExists {
+			return Move{}, false
+		}
 		m.Today, m.Source = w.leftClaim(v, claims)
 		m.TodayLabelled = m.Today != ""
 		if m.NewUnread {
@@ -300,7 +310,7 @@ func (w workload) move(v volume, claims map[types.NamespacedName]*unstructured.U
 		return Move{}, false
 	}
 	today := types.NamespacedName{Namespace: w.namespace, Name: m.Today}
-	todayRight, todayForbidden := unreadable[today]
+	todayRight, todayForbidden := in.Unreadable[today]
 	if claims[today] == nil && !todayForbidden {
 		return Move{}, false
 	}

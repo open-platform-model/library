@@ -19,8 +19,8 @@ func TestReleased(t *testing.T) {
 		{"a claim of the instance", map[string]string{labels.ModuleInstanceUUID: uuid, labels.ModuleInstanceName: "shop"}, false},
 		{"the user took the label off", map[string]string{labels.ModuleInstanceUUID: uuid}, true},
 		{"the user emptied the label", map[string]string{labels.ModuleInstanceUUID: uuid, labels.ModuleInstanceName: ""}, true},
-		{"a claim OPM did not render", map[string]string{labels.Name: "db"}, false},
-		{"no labels", nil, false},
+		{"the user took the identity label off too", map[string]string{labels.Name: "db"}, true},
+		{"the user took every label off", nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
