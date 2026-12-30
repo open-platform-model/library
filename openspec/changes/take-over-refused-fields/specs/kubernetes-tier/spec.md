@@ -1,0 +1,52 @@
+## ADDED Requirements
+
+### Requirement: A refused apply takes over an entry that lacks a value or names a missing one
+When the API server refused an apply because a list entry lacks a required field, or because its field names something that does not exist, `opm/k8s/fieldowner` SHALL take over the held entries that the render does not have and to which that applies.
+
+#### Scenario: Two Service ports without a name
+
+- **WHEN** `kubectl` changed the only port of a Service, which has no name, and the apply of another port was refused because both need one
+- **THEN** the patch moves the port that `kubectl` holds to the applying manager
+
+#### Scenario: A mount without its volume
+
+- **WHEN** `kubectl` changed the path of a mount, and the next version has neither the mount nor its volume
+- **THEN** the patch moves that mount
+- **AND** a volume and a mount that were added by hand stay with their manager
+
+### Requirement: A refused apply takes over a field that excludes a rendered one
+When the API server refused an apply because an entry that the render has holds two fields of which only one is allowed, the package SHALL take over the one that the render does not set, and nothing else of that entry.
+
+#### Scenario: A variable that was pointed to a Secret
+
+- **WHEN** the render sets a value and `kubectl` set a source for the same variable, or the other way round
+- **THEN** the patch moves only the field that `kubectl` set
+- **AND** another variable added by hand stays with its manager
+
+#### Scenario: A volume with another source
+
+- **WHEN** `kubectl` gave a rendered volume another kind of source, whichever of the two the answer names
+- **THEN** the patch moves only that source, also when the answer says too that the mount finds no volume
+
+#### Scenario: A probe of another kind
+
+- **WHEN** `kubectl` gave a rendered probe another kind, whichever of the two the answer names
+- **THEN** the patch moves only that kind, and another field of the probe set by hand stays with its manager
+
+#### Scenario: Two refusals at once
+
+- **WHEN** the port and a variable of one object were both changed, and the answer names both
+- **THEN** one patch moves both
+
+### Requirement: A value that can be meant is not taken over
+The package SHALL give no takeover for a refusal that no single field explains, and for a field that the render may not have.
+
+#### Scenario: A limit below the request
+
+- **WHEN** a memory limit set by hand is below the request of the render
+- **THEN** there is no takeover
+
+#### Scenario: A field that is not allowed there
+
+- **WHEN** the render sets a hook in an init container, which Kubernetes forbids, and `kubectl` changed other fields of that container
+- **THEN** there is no takeover

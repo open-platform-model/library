@@ -28,7 +28,7 @@ The patch SHALL be a JSON merge patch of `metadata.managedFields` that carries t
 - **THEN** the patch holds the managed fields, the resource version and the uid, and nothing else
 
 ### Requirement: A takeover is refused where it would not help
-The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when a cause of the refusal has no colliding entry, when the render repeats the value itself, or when a manager that is not allowed holds a colliding entry.
+The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when the package has no answer to a cause of the refusal, when the render repeats the value itself, or when a manager that is not allowed holds what would be taken too.
 
 #### Scenario: Another program changed the port
 
