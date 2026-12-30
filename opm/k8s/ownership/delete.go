@@ -4,6 +4,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/open-platform-model/library/opm/k8s/labels"
 )
 
 // SkipReason says why a delete verdict leaves an object in place. Each value
@@ -25,9 +27,9 @@ const (
 	// SkipAdoptedElsewhere: the live object's adopt annotation names another
 	// module instance, which is taking the object over.
 	SkipAdoptedElsewhere SkipReason = "adopted-elsewhere"
-	// SkipMarkedKeep: the object is the instance's own, and it is marked to
-	// stay. The literal is still missing.
-	SkipMarkedKeep SkipReason = ""
+	// SkipMarkedKeep: the object is the instance's own, and its keep
+	// annotation holds it ([MarkedKeep]).
+	SkipMarkedKeep SkipReason = "marked-keep"
 )
 
 // DeleteInput is what [CanDelete] judges.
@@ -62,9 +64,10 @@ type DeleteVerdict struct {
 // Proceed reports whether the object may be deleted.
 func (v DeleteVerdict) Proceed() bool { return v.Skip == "" }
 
-// Owned reports whether the object is the instance's own. It does not judge
-// yet.
-func (v DeleteVerdict) Owned() bool { return false }
+// Owned reports whether the object is the instance's own: it may be deleted,
+// or only its keep annotation holds it. A caller that wants to know whose the
+// object is, and deletes nothing, asks this and not [DeleteVerdict.Proceed].
+func (v DeleteVerdict) Owned() bool { return v.Proceed() || v.Skip == SkipMarkedKeep }
 
 // Preconditions returns the DELETE precondition for the judged object: its
 // UID, and no resourceVersion, since any writer touching the object between
@@ -87,9 +90,12 @@ func (v DeleteVerdict) Preconditions() *metav1.Preconditions {
 // label and the instance's UUID are both set and differ skips as another
 // instance's; a live object whose adopt annotation (opmodel.dev/adopt)
 // is set and does not name this instance skips as adopted elsewhere, so an
-// instance never deletes an object it let go of (enhancement 0012); otherwise it
-// proceeds. An object already being deleted proceeds, since deleting it again
-// changes nothing.
+// instance never deletes an object it let go of (enhancement 0012); a live object
+// that the keep annotation (opmodel.dev/keep) holds skips as marked to stay,
+// see [MarkedKeep]; otherwise it proceeds. The mark is judged last, so that
+// reason also says that the object is the instance's own. An object already
+// being deleted proceeds, marked or not, since deleting it again changes
+// nothing and the mark cannot stop that delete.
 func CanDelete(in DeleteInput) DeleteVerdict {
 	obj := in.Object
 	if SafetyExcluded(obj.Group, obj.Kind) {
@@ -106,6 +112,9 @@ func CanDelete(in DeleteInput) DeleteVerdict {
 	}
 	if a := adoptAnnotation(in.Live); a != "" && a != in.InstanceUUID {
 		return skip(SkipAdoptedElsewhere, obj.String()+" is being adopted by module instance "+a+", not this one; left in place")
+	}
+	if in.Live.GetDeletionTimestamp() == nil && MarkedKeep(in.Live.GetAnnotations()) {
+		return skip(SkipMarkedKeep, obj.String()+" is marked with "+labels.AnnotationKeep+"; left in place")
 	}
 	return DeleteVerdict{UID: in.Live.GetUID(), ResourceVersion: in.Live.GetResourceVersion()}
 }

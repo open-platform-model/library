@@ -66,9 +66,12 @@ const (
 	// by hand (enhancement 0012).
 	AnnotationAdopt = "opmodel.dev/adopt"
 
-	// AnnotationKeep marks an object that OPM does not delete. The key is
-	// still missing.
-	AnnotationKeep = ""
+	// AnnotationKeep is the keep annotation: it marks an object that OPM does
+	// not delete, neither with its module instance nor when a new version no
+	// longer contains it. Its allowed values are "true" and "false", in small
+	// letters. The author of a module writes it into the module, or a user
+	// writes it on the live object; no code of the library writes it.
+	AnnotationKeep = "opmodel.dev/keep"
 )
 
 // IsOPMManagedBy reports whether a managed-by label value identifies an OPM

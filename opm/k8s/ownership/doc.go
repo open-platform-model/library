@@ -34,6 +34,16 @@
 // go of it never prunes it. Annotating the object back for the instance that
 // held it reverses the hand-over.
 //
+// The delete verdict also leaves an object in place that the keep annotation,
+// [labels.AnnotationKeep], holds. The author of a module or a user sets it, and
+// the verdict does not ask who. It is judged after every other check, so a
+// marked object is the instance's own. A frontend that asks the verdict only
+// whether an object is the instance's own, for example to decide what stays in
+// its inventory, reads [DeleteVerdict.Owned]: a marked object does not proceed,
+// and it is not somebody else's either. [InvalidKeep] finds a value of the
+// annotation that is not allowed, for the frontend to report; such a value
+// keeps the object.
+//
 // A proceed verdict from [CanDelete] carries the UID and resourceVersion of
 // the live object it judged, and [DeleteVerdict.Preconditions] turns the UID
 // into a DELETE precondition, so the DELETE removes the object that was
