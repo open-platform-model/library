@@ -12,9 +12,8 @@
 | --- | --- |
 | Required | a held entry that the render does not have and that lacks the field |
 | NotFound | a held entry that the render does not have and whose field has the value the answer names |
-| Invalid, Forbidden, the render does not set the field | the field, where it is held |
-| Invalid, the render sets the field | the neighbour the answer names between backticks, when the render does not set it |
-| Forbidden with "more than 1", the render sets the field | the neighbours that are objects and that the render does not set |
+| Invalid that names another field between backticks | the one of the two fields that the render does not set, when it sets the other |
+| Forbidden with "more than 1" | the fields beside it that are objects and that the render does not set, when it sets exactly one |
 
 **Rationale**: a Forbidden without these words is a mistake in the render, for example a hook in an init container. Taking the neighbours then would take changes by hand that are not in the way.
 
@@ -22,6 +21,15 @@
 
 **Context**: a volume with two sources is dropped by the validation, so the answer also says that the mount of it finds no volume.
 **Decision**: a NotFound that names the key of an entry in which something is taken for another cause does not stop the takeover.
+
+### A mistake in the render
+
+**Decision**: no action when the render makes the mistake itself: it has two entries that lack the value, names the missing volume, or sets two of the fields. The apply would stay refused.
+
+### A nameless port that got a name
+
+**Context**: `kubectl` replaced a nameless Service port by one with a name. The answer then asks for the name of the port of the render.
+**Decision**: no action. The answer is the same for a second port that was added on purpose, and that one stays.
 
 ### A limit below a request
 
