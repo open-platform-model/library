@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,13 +36,13 @@ func TestDocNamesTheKeepAnnotation(t *testing.T) {
 
 // TestNoLibraryCodeSetsTheKeepAnnotation keeps the library from writing the
 // keep annotation. No non-test file under opm/ spells its key outside this
-// package, and none refers to [labels.AnnotationKeep] outside this package
-// and opm/k8s/ownership, which only reads it.
+// package, and none refers to [labels.AnnotationKeep] outside this package,
+// opm/k8s/ownership and opm/k8s/fieldowner, which only read it.
 func TestNoLibraryCodeSetsTheKeepAnnotation(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
 	self := filepath.Join(root, "k8s", "labels")
-	reader := filepath.Join(root, "k8s", "ownership")
+	readers := []string{filepath.Join(root, "k8s", "ownership"), filepath.Join(root, "k8s", "fieldowner")}
 
 	var offences []string
 	files := 0
@@ -68,7 +69,7 @@ func TestNoLibraryCodeSetsTheKeepAnnotation(t *testing.T) {
 					offences = append(offences, fset.Position(n.Pos()).String()+": spells the keep annotation key")
 				}
 			case *ast.SelectorExpr:
-				if filepath.Dir(path) != reader && n.Sel.Name == "AnnotationKeep" {
+				if !slices.Contains(readers, filepath.Dir(path)) && n.Sel.Name == "AnnotationKeep" {
 					offences = append(offences, fset.Position(n.Pos()).String()+": refers to labels.AnnotationKeep")
 				}
 			}

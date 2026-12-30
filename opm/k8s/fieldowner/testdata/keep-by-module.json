@@ -1,0 +1,51 @@
+{
+  "apiVersion": "v1",
+  "data": {
+    "a": "1"
+  },
+  "kind": "ConfigMap",
+  "metadata": {
+    "annotations": {
+      "example.com/note": "x",
+      "opmodel.dev/keep": "true"
+    },
+    "creationTimestamp": "2026-12-30T18:12:21Z",
+    "managedFields": [
+      {
+        "apiVersion": "v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:data": {
+            "f:a": {}
+          },
+          "f:metadata": {
+            "f:annotations": {
+              "f:opmodel.dev/keep": {}
+            }
+          }
+        },
+        "manager": "opm-cli",
+        "operation": "Apply",
+        "time": "2026-12-30T18:12:21Z"
+      },
+      {
+        "apiVersion": "v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:metadata": {
+            "f:annotations": {
+              "f:example.com/note": {}
+            }
+          }
+        },
+        "manager": "kubectl-annotate",
+        "operation": "Update",
+        "time": "2026-12-30T18:12:21Z"
+      }
+    ],
+    "name": "module",
+    "namespace": "fieldowner",
+    "resourceVersion": "10366",
+    "uid": "9770dc73-5bf9-48d8-9fe5-7997711dcc73"
+  }
+}
