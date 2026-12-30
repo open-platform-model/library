@@ -158,6 +158,12 @@ A finding quotes a value that the user wrote, as a literal at the field, only wh
 
 While a module or catalog is built, the constants of its own code are shown. A field in `debugValues` shows no value, but a value of `debugValues` that the module's own code reads, or unifies into `#config`, is part of that code and can be shown: it is the author's own file. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
+## Upgrading to 1.6.1
+
+No Go API changes or goes away. A frontend that targets Kubernetes should check:
+
+- New: `fieldowner.TakeOverRefused` answers an apply that the API server refuses with `Duplicate value`, because a port was changed with `kubectl` or by the other OPM runtime. Call it for each object whose dry run is refused as invalid, before the first write. When it returns a patch for every refused object, send the patches, repeat the dry run and go on. `fieldowner.Kubectl` is the function to pass as `From`.
+
 ## Upgrading to 1.5.0
 
 No Go API changes or goes away. A frontend that targets Kubernetes should check:

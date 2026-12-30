@@ -28,7 +28,7 @@ The patch SHALL be a JSON merge patch of `metadata.managedFields` that carries t
 - **THEN** the patch holds the managed fields, the resource version and the uid, and nothing else
 
 ### Requirement: A takeover is refused where it would not help
-The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when a cause of the refusal has no colliding entry, when a manager that is not allowed holds a colliding entry, when the refusal is not one of an invalid object, when the managed fields cannot be read, when the applying manager applied at another API version, or when the object does not exist or is being deleted.
+The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when a cause of the refusal has no colliding entry, when the render repeats the value itself, or when a manager that is not allowed holds a colliding entry.
 
 #### Scenario: Another program changed the port
 
@@ -39,6 +39,19 @@ The package SHALL take entries only from the managers the caller passes as OPM r
 #### Scenario: The module has the mistake
 
 - **WHEN** the render itself has two ports of the same name, or a second cause of the refusal is a mistake in the render
+- **THEN** there is no takeover
+
+### Requirement: A takeover needs a refusal and an ownership it can read
+The package SHALL give no takeover when the error is not the refusal of an invalid object, when the managed fields cannot be read, when the applying manager or the holder of a colliding entry wrote at another API version, or when the object does not exist or is being deleted.
+
+#### Scenario: Another API version
+
+- **WHEN** the colliding entry was written at another API version than the one that is applied
+- **THEN** there is no takeover
+
+#### Scenario: Another error
+
+- **WHEN** the apply failed with a conflict
 - **THEN** there is no takeover
 
 ### Requirement: The managers of kubectl are recognised
