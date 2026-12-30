@@ -42,7 +42,9 @@
 // its inventory, reads [DeleteVerdict.Owned]: a marked object does not proceed,
 // and it is not somebody else's either. [InvalidKeep] finds a value of the
 // annotation that is not allowed, for the frontend to report; such a value
-// keeps the object.
+// keeps the object. A frontend that deletes an object to create it again asks no
+// delete verdict, so it asks [MarkedKeep] itself before it does; only a finished
+// Job runs anew although it is marked.
 //
 // A proceed verdict from [CanDelete] carries the UID and resourceVersion of
 // the live object it judged, and [DeleteVerdict.Preconditions] turns the UID

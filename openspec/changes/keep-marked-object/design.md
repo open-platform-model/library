@@ -1,6 +1,6 @@
 ## Context
 
-Both frontends ask `ownership.CanDelete` before each delete of an inventory entry, through `lifecycle.Advance`. A new reason there reaches the delete of an instance and the prune after an apply in both, with no change of how they call it.
+Both frontends ask `ownership.CanDelete` before each delete of an inventory entry, through `lifecycle.Advance`. A new reason there reaches the delete of an instance and the prune after an apply in both, with no change of how they call it. A delete that a frontend does to create the object again does not go through the verdict. There the frontend asks `MarkedKeep` itself.
 
 ## Research & Decisions
 

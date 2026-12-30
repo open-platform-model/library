@@ -177,6 +177,13 @@ func TestCanDeleteJudgesTheMarkLast(t *testing.T) {
 	}
 }
 
+// TestCanDeleteKeepsAMarkedObjectWithoutAnInstanceUUID holds the mark for a
+// caller that knows no instance UUID, for which the owner check passes.
+func TestCanDeleteKeepsAMarkedObjectWithoutAnInstanceUUID(t *testing.T) {
+	got := ownership.CanDelete(ownership.DeleteInput{Object: deployment, Live: liveDeployment(own(keep("true"))...)})
+	assert.Equal(t, markedKeep, got.Skip)
+}
+
 func TestDeleteVerdictOwned(t *testing.T) {
 	for _, tt := range []struct {
 		name string

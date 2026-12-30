@@ -60,6 +60,11 @@ The delete verdict SHALL skip an object that is the instance's own and that the 
 - **WHEN** the keep annotation of the instance's own object is `ture`
 - **THEN** the verdict skips as `marked-keep`
 
+#### Scenario: An empty instance UUID does not lift the mark
+
+- **WHEN** the object is OPM-managed, carries the keep annotation `true` and no adopt annotation, and the instance UUID is empty
+- **THEN** the verdict skips as `marked-keep`
+
 #### Scenario: The value false is no mark
 
 - **WHEN** the keep annotation of the instance's own object is `false`
@@ -143,3 +148,47 @@ The delete verdict SHALL decide in the order that scenario "The delete verdict o
 
 - **WHEN** a live object carries `opmodel.dev/keep` with the value `true`, and it is a CustomResourceDefinition, or its managed-by label is `helm`, or its UUID label names another instance, or its adopt annotation names another instance
 - **THEN** the verdict skips as `safety-excluded`, `not-opm-managed`, `owner-mismatch` or `adopted-elsewhere`, and never as `marked-keep`
+
+### Requirement: Empty UUIDs and blank annotations pass the delete verdict
+An empty UUID on either side SHALL pass the owner comparison. A blank adopt annotation SHALL pass the adoption comparison, and with an empty instance UUID any non-blank adopt annotation SHALL count as another instance's, since an empty UUID can never be the one an annotation names. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
+
+#### Scenario: An empty UUID on either side passes
+
+- **WHEN** the live Deployment is OPM-managed, carries no adopt annotation and no keep annotation, and either its UUID label or the instance UUID is empty
+- **THEN** the verdict proceeds
+
+#### Scenario: An empty instance UUID skips an annotated object
+
+- **WHEN** the live Deployment is OPM-managed and its adopt annotation is `u-1`, for an empty instance UUID
+- **THEN** the verdict skips as `adopted-elsewhere`
+
+### Requirement: An annotation naming this instance and a deleting object pass the delete verdict
+The owner comparison and the adoption comparison are those of requirement "Empty UUIDs and blank annotations pass the delete verdict". An adopt annotation naming this instance SHALL change nothing. An object being deleted SHALL NOT be skipped for that reason. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
+
+#### Scenario: An object being deleted proceeds
+
+- **WHEN** the live OPM-managed object of this instance has a deletion timestamp
+- **THEN** the verdict proceeds
+
+#### Scenario: An annotation naming this instance changes nothing on delete
+
+- **WHEN** the live Deployment is OPM-managed, carries UUID label `u-9` and no keep annotation, and its adopt annotation is `u-9`, for instance UUID `u-9`
+- **THEN** the verdict proceeds
+
+### Requirement: Every other step is read, judged, and then skipped or deleted
+Every step that is not safety-excluded SHALL be read before it is judged, and the library's delete verdict SHALL judge it against the plan's instance UUID. A skip verdict SHALL be reported as skipped with the verdict's reason and message. A proceed verdict SHALL name a delete with Foreground propagation and the verdict's UID precondition. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
+
+#### Scenario: An owned object is read, then deleted with Foreground propagation
+
+- **WHEN** a Deployment step is read and the live object is OPM-managed, carries the plan's instance UUID and no adopt or keep annotation, and has UID `u1`
+- **THEN** the next action deletes that Deployment with Foreground propagation and a precondition on UID `u1`
+
+#### Scenario: A foreign object is skipped with the verdict's reason
+
+- **WHEN** a step's live object is not OPM-managed
+- **THEN** the next action is a skip with reason `not-opm-managed` and the delete verdict's message
+
+#### Scenario: Another instance's object is skipped
+
+- **WHEN** a step's live object carries a different, non-empty instance UUID than the plan's non-empty owner UUID
+- **THEN** the next action is a skip with reason `owner-mismatch`
