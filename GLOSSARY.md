@@ -178,6 +178,10 @@ _Avoid_: Permission, policy check
 The annotation a user sets on a live object, with an instance UUID as value, to let that instance apply over an object it does not own.
 _Avoid_: Takeover flag, claim label
 
+**Namespace mark**:
+One of the two annotations a user sets on a Kubernetes Namespace, `opmodel.dev/suspend` and `opmodel.dev/prune`, to suspend its apps or to say whether their objects are deleted.
+_Avoid_: Namespace label, policy, tenant setting
+
 **Disk guard**:
 The pure rule in `opm/k8s/disks` that refuses, before the first write, a new version whose StatefulSet would mount another claim than the one that holds the data. It returns one **move** for each such volume.
 _Avoid_: Data policy, volume check
