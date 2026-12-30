@@ -12,7 +12,7 @@
 
 - **WHEN** every non-test Go file under `opm/` is parsed
 - **THEN** no file outside `opm/k8s/labels` spells the literal `opmodel.dev/keep`
-- **AND** no file outside `opm/k8s/labels` and `opm/k8s/ownership`, which only reads the key, refers to the keep annotation constant
+- **AND** no file outside `opm/k8s/labels`, `opm/k8s/ownership` and `opm/k8s/fieldowner`, which only read the key, refers to the keep annotation constant
 
 ### Requirement: A mark other than false holds the object
 `ownership.MarkedKeep` SHALL report, from the annotations of an object, whether the keep annotation holds the object: it is there and its value is not exactly `false`. A value that is not allowed SHALL hold the object too, because an object that stayed by mistake can be deleted later and a deleted one does not come back.
@@ -98,6 +98,39 @@ The deletion transition SHALL report a marked object as skipped with the reason 
 
 - **WHEN** a state with the outcome of a marked object is written to JSON
 - **THEN** the `skip` field of that outcome is `marked-keep`
+
+### Requirement: A mark that a user set by hand wins over a module that says false
+When the rendered object carries the keep annotation with the value `false`, and the keep annotation holds the live object, `fieldowner.KeepSetByHand` SHALL report true unless only the passed field managers hold the annotation. The frontend then leaves the annotation out of what it applies, so only a user takes such a mark off. A mark that only OPM runtimes hold came from an earlier version of the module, and a new version may take it off.
+
+#### Scenario: A mark set with kubectl stays
+
+- **WHEN** the rendered object carries `opmodel.dev/keep` with the value `false`, and the live object carries it with the value `true`, held by `kubectl-annotate`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: A wrong value that a user set stays too
+
+- **WHEN** the rendered value is `false`, and the live value is `ture`, held by `kubectl-edit`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: A mark of an earlier version of the module may go
+
+- **WHEN** the rendered value is `false`, and the live value is `true`, held only by the field manager of the cli or of the controller
+- **THEN** the mark is not reported as set by hand
+
+#### Scenario: A user and a runtime hold the same mark
+
+- **WHEN** the rendered value is `false`, and the live value `true` is held by the field manager of the controller and by `kubectl`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: An owner that is not known counts as a user
+
+- **WHEN** the rendered value is `false`, the live value is `true`, and the live object has no managed fields that can be read, or none of them holds the annotation
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: Nothing to protect
+
+- **WHEN** the rendered object carries no keep annotation, or one that holds the object, or the live object is not marked, does not exist, or is being deleted
+- **THEN** the mark is not reported as set by hand
 
 ## MODIFIED Requirements
 
@@ -192,3 +225,11 @@ Every step that is not safety-excluded SHALL be read before it is judged, and th
 
 - **WHEN** a step's live object carries a different, non-empty instance UUID than the plan's non-empty owner UUID
 - **THEN** the next action is a skip with reason `owner-mismatch`
+
+### Requirement: The field owner verdicts read the managed fields and perform nothing
+`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object, and it SHALL give no action when the managed fields of the live object are absent or cannot be read, when the object does not exist, or when it is being deleted. The one exception is `fieldowner.KeepSetByHand`: a mark whose owner is not known counts as set by hand.
+
+#### Scenario: Unreadable ownership gives no action
+
+- **WHEN** a live object carries no managed fields that can be read
+- **THEN** there is no hand-over and no key to remove

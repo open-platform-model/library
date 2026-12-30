@@ -27,6 +27,12 @@ Both frontends ask `ownership.CanDelete` before each delete of an inventory entr
 **Decision**: `true` and `false` are allowed, in small letters. Any other value keeps the object, and `InvalidKeep` returns it.
 **Rationale**: An object that stayed by mistake is quickly deleted, and a deleted one does not come back. The value is returned as written, so a frontend can show the typing error.
 
+### A module that says false
+**Context**: The author of a module can offer the mark as a setting that is off, and the module then renders the value `false`. An apply writes it over a mark that a user set by hand, and the next delete takes the object.
+**Explored**: Leaving it to the documentation, a warning, a value `false` that is never applied, and a verdict that reads who set the mark.
+**Decision**: The mark set by hand wins. `fieldowner.KeepSetByHand` reads the managed fields, and the frontend leaves the annotation out of the apply.
+**Rationale**: A warning that somebody misses costs the data. A value `false` that is never applied would stop a new version of the module from taking its own mark off. Where the owner is not known, the mark counts as set by hand, because an object that stayed by mistake can be deleted later.
+
 ### Asking without deleting
 **Context**: A frontend also asks the verdict only to learn whether an object is the instance's own, for example to decide what stays in its inventory.
 **Explored**: A new input that leaves out the mark, a second function, and a method on the verdict.
@@ -49,6 +55,10 @@ func MarkedKeep(annotations map[string]string) bool
 func InvalidKeep(annotations map[string]string) (value string, invalid bool)
 
 func (v DeleteVerdict) Owned() bool
+
+package fieldowner
+
+func KeepSetByHand(in Input) bool
 ```
 
 `CanDelete` keeps its signature. Its last check before it proceeds:
