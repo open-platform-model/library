@@ -6,4 +6,4 @@
 - [x] 1.4 `opm/k8s/ownership`: add `DeleteVerdict.Owned`. Tests: the answer for each reason.
 - [x] 1.5 `opm/k8s/lifecycle`: test a whole plan with one marked object, its hold verdict and the reason in JSON. Update the package documentation where it lists the skips.
 - [x] 1.6 Record the rule in a new ADR, add the term to `GLOSSARY.md`, and name the annotation in `references/package-map.md`.
-- [ ] 1.7 `task api:diff` reports additions only, and `task check` passes.
+- [x] 1.7 `task api:diff` reports additions only, and `task check` passes.
