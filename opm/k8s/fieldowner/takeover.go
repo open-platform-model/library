@@ -58,9 +58,9 @@ type TakenField struct {
 // entry that the render replaced while another field manager still holds the
 // old one, so that the apply cannot remove it:
 //
-//   - two entries with one value, such as two ports of one name;
-//   - an entry without a value that it needs beside another one, such as the
-//     name of a Service port;
+//   - two entries with one value, such as two ports of one name or, for a
+//     Service, of one node port;
+//   - two ports of a Service without a name;
 //   - an entry that names something the render dropped, such as a mount of a
 //     volume;
 //   - an entry with two fields of which one is allowed, such as the value and
@@ -77,12 +77,15 @@ type TakenField struct {
 // returns false when the ownership cannot be read or was written at another
 // API version.
 //
+// Pass every error that the API server answered with, and not only that of an
+// invalid object: a node port that is there twice is an internal error.
+//
 // The frontend sends the patch as a JSON merge patch, asks the API server for
 // a dry run again, and applies. On a conflict it reads the object again and
 // repeats the dry run. The patch changes no value: when the second dry run is
 // refused, the object runs on as it was.
 func TakeOverRefused(in TakeoverInput) (Takeover, bool) {
-	causes := invalidCauses(in.Refusal)
+	causes := refusalCauses(in.Refusal)
 	if len(causes) == 0 || !in.judgeable() || in.Live.GetResourceVersion() == "" ||
 		in.Live.GetAPIVersion() != in.Rendered.GetAPIVersion() {
 		return Takeover{}, false
@@ -175,14 +178,30 @@ func Kubectl(manager string) bool {
 	return manager == "kubectl" || strings.HasPrefix(manager, "kubectl-")
 }
 
-// invalidCauses returns what the API server names in the refusal of an
-// invalid object, and nothing for any other error.
-func invalidCauses(refusal error) []metav1.StatusCause {
+// duplicateNodePort begins the message of the API server about a node port
+// that a Service has twice. It is found after the validation, so the answer is
+// an internal error without a cause.
+const duplicateNodePort = "duplicate nodePort: "
+
+// refusalCauses returns what the API server names in the refusal of an object,
+// and nothing for an error that is no such refusal.
+func refusalCauses(refusal error) []metav1.StatusCause {
 	var status apierrors.APIStatus
-	if !apierrors.IsInvalid(refusal) || !errors.As(refusal, &status) || status.Status().Details == nil {
+	if !errors.As(refusal, &status) {
 		return nil
 	}
-	return status.Status().Details.Causes
+	answer := status.Status()
+	if strings.HasPrefix(answer.Message, duplicateNodePort) {
+		return []metav1.StatusCause{{
+			Type:    metav1.CauseTypeFieldValueDuplicate,
+			Message: answer.Message,
+			Field:   "spec.ports[0].nodePort",
+		}}
+	}
+	if !apierrors.IsInvalid(refusal) || answer.Details == nil {
+		return nil
+	}
+	return answer.Details.Causes
 }
 
 // inTheWay returns the managed-fields path of each entry or field that has to
@@ -196,7 +215,7 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry) (path
 	var followUps []metav1.StatusCause
 	for _, cause := range causes {
 		list, field := splitCause(cause.Field)
-		if len(field) == 0 {
+		if len(field) == 0 || (cause.Type == metav1.CauseTypeFieldValueRequired && !in.servicePortName(list, field)) {
 			return nil, false
 		}
 		if cause.Type == metav1.CauseTypeFieldValueNotFound && slices.ContainsFunc(listsAt(in.Rendered.Object, list), func(l []any) bool {
@@ -231,17 +250,25 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry) (path
 	return paths, true
 }
 
+// servicePortName reports whether field in list is the name of a Service port,
+// which is required only beside another port. Every other required value can be
+// one that the render lacks itself.
+func (in TakeoverInput) servicePortName(list, field []string) bool {
+	gvk := in.Rendered.GroupVersionKind()
+	return gvk.Group == "" && gvk.Kind == "Service" && slices.Equal(list, []string{"spec", "ports"}) && slices.Equal(field, []string{"name"})
+}
+
 // repeated reports whether the render makes the mistake of the cause itself: a
 // list of it has one value twice, or two entries without a required one.
 func (in TakeoverInput) repeated(cause metav1.StatusCause, list, field []string) bool {
 	return slices.ContainsFunc(listsAt(in.Rendered.Object, list), func(l []any) bool {
 		for i, a := range l {
 			if slices.ContainsFunc(l[i+1:], func(b any) bool {
-				switch x, y := value(a, field), value(b, field); cause.Type {
+				switch cause.Type {
 				case metav1.CauseTypeFieldValueDuplicate:
-					return same(x, y)
+					return duplicates(a, b, field)
 				case metav1.CauseTypeFieldValueRequired:
-					return x == nil && y == nil
+					return value(a, field) == nil && value(b, field) == nil
 				}
 				return false
 			}) {
@@ -250,6 +277,23 @@ func (in TakeoverInput) repeated(cause metav1.StatusCause, list, field []string)
 		}
 		return false
 	})
+}
+
+// duplicates reports whether two entries of a list may not both have their
+// value of field. Two ports of different protocols may share a node port.
+func duplicates(a, b any, field []string) bool {
+	if field[0] == "nodePort" && !same(protocol(a), protocol(b)) {
+		return false
+	}
+	return same(value(a, field), value(b, field))
+}
+
+// protocol returns the protocol of a port entry, which is TCP when not set.
+func protocol(port any) any {
+	if p := value(port, []string{"protocol"}); p != nil {
+		return p
+	}
+	return "TCP"
 }
 
 // throughNamed reports whether path goes through a list entry with a key value
@@ -357,7 +401,7 @@ func (s site) answer(cause metav1.StatusCause, field []string) [][]string {
 		switch cause.Type {
 		case metav1.CauseTypeFieldValueDuplicate:
 			ours, _ := s.rendered.([]any) //nolint:errcheck // a list that is not rendered collides with nothing
-			if e.rendered == nil && slices.ContainsFunc(ours, func(o any) bool { return same(value(o, field), stands) }) {
+			if e.rendered == nil && slices.ContainsFunc(ours, func(o any) bool { return duplicates(o, e.live, field) }) {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueRequired:
@@ -430,8 +474,8 @@ func find(list []any, key string) any {
 		match := true
 		for k, v := range want {
 			have := value(e, []string{k})
-			if have == nil && k == "protocol" {
-				have = "TCP"
+			if k == "protocol" {
+				have = protocol(e)
 			}
 			match = match && same(have, v)
 		}

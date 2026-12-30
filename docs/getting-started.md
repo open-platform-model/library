@@ -162,7 +162,7 @@ While a module or catalog is built, the constants of its own code are shown. A f
 
 No Go API changes or goes away. A frontend that targets Kubernetes should check:
 
-- New: `fieldowner.TakeOverRefused` answers an apply that the API server refuses because `kubectl` or the other OPM runtime still holds what the render replaced: a port, a variable, a volume source, a mount or a probe. Call it for each object whose dry run is refused as invalid, before the first write. When it returns a patch for every refused object, send the patches, repeat the dry run and go on. `fieldowner.Kubectl` is the function to pass as `From`.
+- New: `fieldowner.TakeOverRefused` answers an apply that the API server refuses because `kubectl` or the other OPM runtime still holds what the render replaced: a port, a variable, a volume source, a mount or a probe. Call it for each object whose dry run the API server refuses, before the first write. Pass every such error: a fixed node port that a Service has twice comes back as an internal error (500). When it returns a patch for every refused object, send the patches, repeat the dry run and go on. `fieldowner.Kubectl` is the function to pass as `From`.
 
 ## Upgrading to 1.5.0
 

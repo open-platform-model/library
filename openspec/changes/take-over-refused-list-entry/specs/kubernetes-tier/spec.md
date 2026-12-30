@@ -42,7 +42,7 @@ The package SHALL take entries only from the managers the caller passes as OPM r
 - **THEN** there is no takeover
 
 ### Requirement: A takeover needs a refusal and an ownership it can read
-The package SHALL give no takeover when the error is not the refusal of an invalid object, when the managed fields cannot be read, when the applying manager or the holder of a colliding entry wrote at another API version, or when the object does not exist or is being deleted.
+The package SHALL give no takeover when the error is not a refusal that it knows, when the managed fields cannot be read, when the applying manager or the holder of a colliding entry wrote at another API version, or when the object does not exist or is being deleted.
 
 #### Scenario: Another API version
 

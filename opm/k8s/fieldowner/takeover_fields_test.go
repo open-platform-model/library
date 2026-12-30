@@ -27,6 +27,7 @@ const (
 	mountOfNoVolume  = "mount-path-changed-volume-dropped"
 	portAndVariable  = "port-and-variable-changed"
 	limitTooLow      = "limit-below-request"
+	nodePortKept     = "service-node-port-kept"
 	hookNotAllowed   = "render-sets-hook-in-init-container"
 	causeForbidden   = metav1.CauseType("FieldValueForbidden")
 	moreThanOneProbe = "Forbidden: may not specify more than 1 handler type"
@@ -110,6 +111,7 @@ func TestTakeOverRefusedFields(t *testing.T) {
 		{"a volume source, the answer names the one by hand", claimVolume, []taken{{"kubectl-patch", update, volumeSource("data", "persistentVolumeClaim")}}},
 		{"a probe kind, the answer names the one by hand, the period by hand stays", tcpProbe, []taken{{"kubectl-patch", update, inShop("f:livenessProbe f:tcpSocket", ".livenessProbe.tcpSocket")}}},
 		{"a probe kind, the answer names the rendered one, the period by hand stays", httpProbe, []taken{{"kubectl-patch", update, inShop("f:livenessProbe f:httpGet", ".livenessProbe.httpGet")}}},
+		{"a Service port that kept its fixed node port", nodePortKept, []taken{{"kubectl-patch", update, servicePort(8080)}}},
 		{"a port and a variable at once", portAndVariable, []taken{
 			{"kubectl-patch", update, containerPort("shop", 8080, "TCP")},
 			{"kubectl-set", update, variableField("PASSWORD", "valueFrom")},
@@ -126,6 +128,18 @@ func TestTakeOverRefusedFields(t *testing.T) {
 		editEntry(t, &in, "kubectl-set", func(m *metav1.ManagedFieldsEntry) { m.Manager, m.Operation = "opm-controller", apply })
 		in.From = nil
 		assertTakeover(t, in, taken{"opm-controller", apply, variableField("PASSWORD", "valueFrom")})
+	})
+
+	t.Run("a node port that two protocols of the render share", func(t *testing.T) {
+		in := refused(t, nodePortKept)
+		ports := func(number int64) []any {
+			return []any{
+				map[string]any{"name": "http", "port": number, "nodePort": int64(30080), "protocol": "TCP"},
+				map[string]any{"name": "http3", "port": number, "nodePort": int64(30080), "protocol": "UDP"},
+			}
+		}
+		require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, ports(9090), "spec", "ports"))
+		assertTakeover(t, in, taken{"kubectl-patch", update, servicePort(8080)})
 	})
 
 	t.Run("the mount that follows from the volume is named first", func(t *testing.T) {
@@ -220,6 +234,20 @@ func TestTakeOverRefusedFieldsNoAction(t *testing.T) {
 		}},
 
 		// The render itself has the mistake, so the apply stays refused.
+		{"the render has a probe without a kind, beside a container by hand", namelessPort, record("render-lacks-probe-kind")},
+		{"the render has an empty claim name, beside a volume by hand", namelessPort, record("render-lacks-claim-name")},
+		{"the render uses a node port twice", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, []any{
+				map[string]any{"name": "http", "port": int64(80), "nodePort": int64(30080)},
+				map[string]any{"name": "web", "port": int64(81), "nodePort": int64(30080)},
+			}, "spec", "ports"))
+		}},
+		{"another program holds the port with the node port", nodePortKept, otherProgram("kubectl-patch")},
+		{"another internal error", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			var status *apierrors.StatusError
+			require.ErrorAs(t, in.Refusal, &status)
+			status.ErrStatus.Message = "etcdserver: request timed out"
+		}},
 		{"the render has two ports without a name", namelessPort, func(t *testing.T, in *fieldowner.TakeoverInput) {
 			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object,
 				[]any{map[string]any{"port": int64(80)}, map[string]any{"port": int64(81)}}, "spec", "ports"))
