@@ -65,6 +65,10 @@ const (
 	// [ModuleInstanceUUID] value. No OPM runtime writes it; a user writes it
 	// by hand (enhancement 0012).
 	AnnotationAdopt = "opmodel.dev/adopt"
+
+	// AnnotationKeep marks an object that OPM does not delete. The key is
+	// still missing.
+	AnnotationKeep = ""
 )
 
 // IsOPMManagedBy reports whether a managed-by label value identifies an OPM

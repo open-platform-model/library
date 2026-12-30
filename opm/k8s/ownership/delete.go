@@ -25,6 +25,9 @@ const (
 	// SkipAdoptedElsewhere: the live object's adopt annotation names another
 	// module instance, which is taking the object over.
 	SkipAdoptedElsewhere SkipReason = "adopted-elsewhere"
+	// SkipMarkedKeep: the object is the instance's own, and it is marked to
+	// stay. The literal is still missing.
+	SkipMarkedKeep SkipReason = ""
 )
 
 // DeleteInput is what [CanDelete] judges.
@@ -58,6 +61,10 @@ type DeleteVerdict struct {
 
 // Proceed reports whether the object may be deleted.
 func (v DeleteVerdict) Proceed() bool { return v.Skip == "" }
+
+// Owned reports whether the object is the instance's own. It does not judge
+// yet.
+func (v DeleteVerdict) Owned() bool { return false }
 
 // Preconditions returns the DELETE precondition for the judged object: its
 // UID, and no resourceVersion, since any writer touching the object between
