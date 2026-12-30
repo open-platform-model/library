@@ -20,6 +20,8 @@ The verdict judges the mark last, after the checks for a protected kind, a missi
 
 The values `true` and `false` are allowed, in small letters, and `false` is the same as no mark. Kubernetes stores any text, so OPM cannot refuse another value. Such a value keeps the object, and `ownership.InvalidKeep` returns it for a frontend to report. An object that stayed by mistake can be deleted later, and a deleted one does not come back.
 
+A mark that a user set by hand wins over a module that writes the value `false`, for example because its author offers the mark as a setting that is off. An apply would write `false` over the mark without a word, and the next delete would take the object. `fieldowner.KeepSetByHand` finds this case from the managed fields, and the frontend leaves the annotation out of the apply. A mark that only the OPM runtimes hold came from an earlier version of the module, and a new version may take it off. A warning was rejected, because one that is missed costs the data.
+
 `DeleteVerdict.Owned` tells whether the object is the instance's own, for a caller that asks the rule and deletes nothing. The other choice was an input that leaves out the mark. It was rejected, because the verdict inputs carry no field whose only effect is to lift a skip (ADR-016).
 
 A frontend that deletes an object to create it again asks `ownership.MarkedKeep` itself before it does, on the live object and on the rendered one, and leaves a marked object alone. The version that brings the mark must not be the one that deletes the object. The one exception is a finished Job: it is deleted and runs anew when its render changes, marked or not, because it holds nothing but its log.
@@ -36,4 +38,4 @@ Security: the change adds no input, trust boundary, secret or outbound call. Who
 
 **Trade-off:** The mark stops only OPM. `kubectl delete`, the delete of the namespace and the garbage collection of Kubernetes still remove the object. A mark on a volume claim does not help when the owner of the claim is deleted, so the mark belongs on the owner.
 
-**Operational:** A frontend has to ask `MarkedKeep` where it deletes an object to create it again. The verdict does not see that delete. A frontend that reads "does not proceed" as "not the instance's own" has to ask `Owned` there. Otherwise a marked object falls off its inventory, or is reported as somebody else's.
+**Operational:** A frontend has to read the live object with its managed fields and ask `KeepSetByHand` before each apply, and wherever it compares the render with the live object. It passes the field manager names of all OPM runtimes. A frontend has to ask `MarkedKeep` where it deletes an object to create it again. The verdict does not see that delete. A frontend that reads "does not proceed" as "not the instance's own" has to ask `Owned` there. Otherwise a marked object falls off its inventory, or is reported as somebody else's.
