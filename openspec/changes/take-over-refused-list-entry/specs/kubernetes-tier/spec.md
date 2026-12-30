@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A refused apply takes over the list entry in its way
-When the API server refused an apply because of a duplicate value in a list with keys, `opm/k8s/fieldowner` SHALL return a patch that moves the ownership of each colliding entry into the Apply entry of the applying manager, creating that entry when it is absent. An entry collides when the render does not have it, a manager holds it, and it has the refused field at the value of a rendered entry. The package SHALL also return the manager and the path of each entry it takes.
+When the API server refused an apply because of a duplicate value in a list with keys, `opm/k8s/fieldowner` SHALL return a patch that moves the ownership of each colliding entry into the Apply entry of the applying manager, creating that entry when it is absent. The package SHALL also return the manager and the path of each entry it takes.
 
 #### Scenario: A port changed with kubectl
 
@@ -13,6 +13,19 @@ When the API server refused an apply because of a duplicate value in a list with
 
 - **WHEN** a second port with a name of its own, a variable and a container were also added with `kubectl`
 - **THEN** the managers that added them still hold them
+
+### Requirement: Only an entry that the apply cannot remove collides
+An entry SHALL count as colliding when the render does not have it, when something else than the Apply entry of the applying manager holds it, and when it has the refused field at the value of a rendered entry of the same list. For a host port or a node port, the protocol and the host address SHALL be the same too.
+
+#### Scenario: One host port for two protocols
+
+- **WHEN** the render or `kubectl` has a TCP and a UDP port with the same host port, and the container port of the TCP one was changed with `kubectl`
+- **THEN** the patch moves only the port that collides
+
+#### Scenario: The next version changes a second port itself
+
+- **WHEN** `kubectl` changed one port, and the render has new numbers for that port and for another one that nobody changed
+- **THEN** the patch moves only the port that `kubectl` holds
 
 #### Scenario: The other runtime holds the port
 
@@ -28,7 +41,7 @@ The patch SHALL be a JSON merge patch of `metadata.managedFields` that carries t
 - **THEN** the patch holds the managed fields, the resource version and the uid, and nothing else
 
 ### Requirement: A takeover is refused where it would not help
-The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when the package has no answer to a cause of the refusal, when the render repeats the value itself, or when a manager that is not allowed holds what would be taken too.
+The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when the package has no answer to a cause of the refusal, when the answer names more places than the package found entries for, when the render repeats the value itself, or when a manager that is not allowed holds what would be taken too.
 
 #### Scenario: Another program changed the port
 

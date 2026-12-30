@@ -345,6 +345,82 @@ func TestTakeOverRefused(t *testing.T) {
 		assertTakeover(t, in, byPatch)
 	})
 
+	hostPort := func(name string, number int64, protocol string) map[string]any {
+		return map[string]any{"name": name, "containerPort": number, "hostPort": int64(53), "protocol": protocol}
+	}
+	hostPortRefused := metav1.StatusCause{Type: metav1.CauseTypeFieldValueDuplicate, Message: `Duplicate value: "TCP//53"`, Field: "spec.template.spec.containers[0].ports[1].hostPort"}
+
+	t.Run("a host port that two protocols of the render share", func(t *testing.T) {
+		in := refused(t, patched)
+		setPorts(t, in.Rendered, 0, hostPort("http", 80, "TCP"), hostPort("udp", 80, "UDP"))
+		setPorts(t, in.Live, 0, hostPort("http", 8080, "TCP"), hostPort("udp", 80, "UDP"))
+		setCauses(t, &in, duplicate("spec.template.spec.containers[0].ports[1].name"), hostPortRefused)
+		assertTakeover(t, in, byPatch)
+	})
+
+	for name, other := range map[string]map[string]any{
+		"another protocol":     {"protocol": "UDP"},
+		"another host address": {"hostIP": "127.0.0.1"},
+	} {
+		t.Run("a port by hand with the same host port and "+name+" stays", func(t *testing.T) {
+			in := refused(t, "container-port-among-additions")
+			setPorts(t, in.Rendered, 0, hostPort("http", 80, "TCP"))
+			ports := containersOf(t, in.Live)[0].(map[string]any)["ports"].([]any)
+			for _, p := range ports {
+				p := p.(map[string]any)
+				p["hostPort"] = int64(53)
+				if p["name"] != "http" {
+					maps.Copy(p, other)
+				}
+			}
+			require.Len(t, ports, 2)
+			if other["protocol"] == "UDP" {
+				editEntry(t, &in, "kubectl-patch", func(m *metav1.ManagedFieldsEntry) {
+					replaceFields(t, m, `k:{\"containerPort\":9100,\"protocol\":\"TCP\"}`, `k:{\"containerPort\":9100,\"protocol\":\"UDP\"}`)
+				})
+			}
+			setPorts(t, in.Live, 0, ports...)
+			setCauses(t, &in, duplicate("spec.template.spec.containers[0].ports[1].name"), hostPortRefused)
+			assertTakeover(t, in, byPatch)
+		})
+	}
+
+	// side is a second container of the module with one port.
+	side := func(t *testing.T, in *fieldowner.TakeoverInput, rendered int64) {
+		t.Helper()
+		container := func(p map[string]any) map[string]any {
+			return map[string]any{"name": "side", "image": "busybox", "ports": []any{p}}
+		}
+		live := port("metrics", 81)
+		live["protocol"] = "TCP"
+		setContainers(t, in.Live, append(containersOf(t, in.Live), container(live)))
+		setContainers(t, in.Rendered, append(containersOf(t, in.Rendered), container(port("metrics", rendered))))
+		editEntry(t, in, "opm-cli", func(m *metav1.ManagedFieldsEntry) {
+			replaceFields(t, m, `"f:containers":{`, `"f:containers":{"k:{\"name\":\"side\"}":{".":{},"f:name":{},"f:ports":{"k:{\"containerPort\":81,\"protocol\":\"TCP\"}":{".":{},"f:name":{},"f:containerPort":{}}}},`)
+		})
+	}
+	t.Run("an unchanged port of another container", func(t *testing.T) {
+		in := refused(t, patched)
+		side(t, &in, 81)
+		// kubectl holds the unchanged port too, as after a rollback.
+		editEntry(t, &in, "kubectl-patch", func(m *metav1.ManagedFieldsEntry) {
+			replaceFields(t, m, `"f:containers":{`, `"f:containers":{"k:{\"name\":\"side\"}":{"f:ports":{"k:{\"containerPort\":81,\"protocol\":\"TCP\"}":{".":{},"f:name":{}}}},`)
+		})
+		assertTakeover(t, in, byPatch)
+	})
+	t.Run("the next version changes a second port that only the owner holds", func(t *testing.T) {
+		in := refused(t, patched)
+		side(t, &in, 82)
+		assertTakeover(t, in, byPatch)
+	})
+
+	t.Run("the owner is taken from although it is not passed as a runtime", func(t *testing.T) {
+		in := refused(t, patched)
+		editEntry(t, &in, "kubectl-patch", func(m *metav1.ManagedFieldsEntry) { m.Manager = "opm-cli" })
+		in.Managers, in.From = nil, nil
+		assertTakeover(t, in, taken{"opm-cli", update, containerPort("shop", 8080, "TCP")})
+	})
+
 	t.Run("a wrapped refusal is read", func(t *testing.T) {
 		in := refused(t, patched)
 		in.Refusal = fmt.Errorf("Deployment/a: %w", in.Refusal)
@@ -410,6 +486,9 @@ func TestTakeOverRefusedNoAction(t *testing.T) {
 			*in = refused(t, "container-port-controller-only")
 			in.Managers = []string{"opm-cli"}
 		}},
+		{"kubectl holds the port and no function is passed", func(_ *testing.T, in *fieldowner.TakeoverInput) { in.From = nil }},
+		{"the live object has no resource version", func(_ *testing.T, in *fieldowner.TakeoverInput) { in.Live.SetResourceVersion("") }},
+		{"the live object was read at another API version", func(_ *testing.T, in *fieldowner.TakeoverInput) { in.Live.SetAPIVersion("apps/v1beta2") }},
 		{"no manager holds the port", func(t *testing.T, in *fieldowner.TakeoverInput) {
 			editEntry(t, in, "kubectl-patch", func(m *metav1.ManagedFieldsEntry) {
 				m.FieldsV1 = &metav1.FieldsV1{}
@@ -502,6 +581,7 @@ func TestKubectl(t *testing.T) {
 		{"kubectl-client-side-apply", true},
 		{"kubectlx", false},
 		{"my-kubectl", false},
+		{"my-kubectl-edit", false},
 		{"opm-cli", false},
 		{"", false},
 	} {

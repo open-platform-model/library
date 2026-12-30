@@ -10,7 +10,7 @@
 // stringData into data and records no owner for the data keys, so an apply
 // that leaves a key out does not remove it. [TakeOverRefused] answers for an
 // apply that the API server refused, because another field manager holds a
-// list entry that the render replaced.
+// list entry that the render replaced, or a field that excludes a rendered one.
 //
 // All are pure functions over the live object, the rendered object and the
 // names of the frontend's field managers, and for a refused apply its error.

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: A refused apply takes over a Service port or a mount that the render replaced
-When the API server refused an apply because two ports of a Service need a name, because two ports of a Service have one node port, or because a list entry names something that does not exist, `opm/k8s/fieldowner` SHALL take over the held entries that the render does not have and to which that applies. It SHALL give no takeover for any other required value.
+When the API server refused an apply because two ports of a Service need a name, because two ports of a Service have one node port, or because a list entry names something that does not exist, `opm/k8s/fieldowner` SHALL take over the held entries to which that applies, that the render does not have, and that stand in a list or a container of the render. It SHALL give no takeover for any other required value.
 
 #### Scenario: Two Service ports without a name
 
@@ -23,6 +23,11 @@ When the API server refused an apply because two ports of a Service need a name,
 - **WHEN** `kubectl` changed the path of a mount, and the next version has neither the mount nor its volume
 - **THEN** the patch moves that mount
 - **AND** a volume and a mount that were added by hand stay with their manager
+
+#### Scenario: A container added by hand mounts the volume
+
+- **WHEN** a container that was added by hand mounts the volume that the next version drops, alone or beside a mount that was changed in a container of the render
+- **THEN** there is no takeover, because the apply would stay refused
 
 ### Requirement: A refused apply takes over a field that excludes a rendered one
 When the API server refused an apply because an entry that the render has holds two fields of which only one is allowed, the package SHALL take over the one that the render does not set, and nothing else of that entry.

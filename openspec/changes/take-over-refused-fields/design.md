@@ -30,7 +30,12 @@
 ### A node port that is there twice
 
 **Context**: the API server finds this only when it reserves the port, and answers with an internal error that has a message and no cause.
-**Decision**: the message is read as a duplicate value of the node port. Two ports share a node port only when they have the same protocol.
+**Decision**: the message is read as a duplicate value of the node port. Two ports collide in a node port or a host port only when they have the same protocol and the same host address.
+
+### A cause in a container that the render does not have
+
+**Context**: a container added by hand can mount a volume that the next version drops. The answer names the container by its index in the merged object, which nothing else shows.
+**Decision**: the places that the answer names and the entries that were found are counted for each kind of cause. With fewer entries than places there is no action, so that no ownership moves for an apply that stays refused.
 
 ### A mistake in the render
 

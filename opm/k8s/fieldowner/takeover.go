@@ -101,7 +101,7 @@ func TakeOverRefused(in TakeoverInput) (Takeover, bool) {
 	if owner >= 0 && managed[owner].APIVersion != in.Rendered.GetAPIVersion() {
 		return Takeover{}, false
 	}
-	paths, ok := in.inTheWay(causes, all)
+	paths, ok := in.inTheWay(causes, all, owner)
 	if !ok {
 		return Takeover{}, false
 	}
@@ -205,13 +205,20 @@ func refusalCauses(refusal error) []metav1.StatusCause {
 }
 
 // inTheWay returns the managed-fields path of each entry or field that has to
-// go for the apply to be valid. ok is false when a cause has no answer.
-func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry) (paths [][]string, ok bool) {
+// go for the apply to be valid. What only the entry of the owner holds is never
+// in the way, since the apply removes it. ok is false when a cause has no
+// answer.
+func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry, owner int) (paths [][]string, ok bool) {
 	held := map[string]any{}
-	for _, e := range all {
-		merge(held, runtime.DeepCopyJSON(e.fields))
+	for i, e := range all {
+		if i != owner {
+			merge(held, runtime.DeepCopyJSON(e.fields))
+		}
 	}
 	seen := map[string]bool{}
+	// A cause names its place by an index that says nothing about the live
+	// object, so the causes and the answers of one kind are counted.
+	named, answered := map[string]map[string]bool{}, map[string]map[string]bool{}
 	var followUps []metav1.StatusCause
 	for _, cause := range causes {
 		list, field := splitCause(cause.Field)
@@ -233,11 +240,24 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry) (path
 		if len(found) == 0 {
 			return nil, false
 		}
+		kind := string(cause.Type) + " " + causeIndex.ReplaceAllString(cause.Field, "[]")
+		if named[kind] == nil {
+			named[kind], answered[kind] = map[string]bool{}, map[string]bool{}
+		}
+		named[kind][cause.Field] = true
 		for _, path := range found {
-			if name := fieldPath(path); !seen[name] {
+			name := fieldPath(path)
+			answered[kind][name] = true
+			if !seen[name] {
 				seen[name] = true
 				paths = append(paths, path)
 			}
+		}
+	}
+	for kind, fields := range named {
+		// Of ports without a name, the answer names the rendered one too.
+		if len(fields) > len(answered[kind]) && !strings.HasPrefix(kind, string(metav1.CauseTypeFieldValueRequired)) {
+			return nil, false
 		}
 	}
 	// What the render names is missing only because its own entry is invalid
@@ -280,12 +300,21 @@ func (in TakeoverInput) repeated(cause metav1.StatusCause, list, field []string)
 }
 
 // duplicates reports whether two entries of a list may not both have their
-// value of field. Two ports of different protocols may share a node port.
+// value of field. Two ports may share a node port or a host port when their
+// protocols or their host addresses differ.
 func duplicates(a, b any, field []string) bool {
-	if field[0] == "nodePort" && !same(protocol(a), protocol(b)) {
+	if (field[0] == "nodePort" || field[0] == "hostPort") && (!same(protocol(a), protocol(b)) || !same(hostIP(a), hostIP(b))) {
 		return false
 	}
 	return same(value(a, field), value(b, field))
+}
+
+// hostIP returns the host address of a port entry, which is empty when not set.
+func hostIP(port any) any {
+	if ip := value(port, []string{"hostIP"}); ip != nil {
+		return ip
+	}
+	return ""
 }
 
 // protocol returns the protocol of a port entry, which is TCP when not set.
@@ -317,6 +346,9 @@ func names(message string, v any) bool {
 
 // causePart is a field name or an index of the path a cause names.
 var causePart = regexp.MustCompile(`[^.\[\]]+|\[[^\]]*\]`)
+
+// causeIndex is an index in the path a cause names.
+var causeIndex = regexp.MustCompile(`\[[^\]]*\]`)
 
 // splitCause splits the field of a cause at its last index: the path of the
 // list, and the field inside its entry. Indexes in the list path stay as

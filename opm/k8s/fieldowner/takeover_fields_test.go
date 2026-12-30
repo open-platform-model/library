@@ -248,6 +248,19 @@ func TestTakeOverRefusedFieldsNoAction(t *testing.T) {
 			require.ErrorAs(t, in.Refusal, &status)
 			status.ErrStatus.Message = "etcdserver: request timed out"
 		}},
+		{"a container by hand mounts the dropped volume too", mountOfNoVolume, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			setContainers(t, in.Live, append(containersOf(t, in.Live), map[string]any{
+				"name": "debug", "image": "busybox", "volumeMounts": []any{map[string]any{"name": "data", "mountPath": "/data"}},
+			}))
+			editEntry(t, in, "kubectl-patch", func(m *metav1.ManagedFieldsEntry) {
+				replaceFields(t, m, `"f:containers":{`, `"f:containers":{"k:{\"name\":\"debug\"}":{".":{},"f:name":{},"f:volumeMounts":{"k:{\"mountPath\":\"/data\"}":{".":{},"f:name":{}}}},`)
+			})
+			setCauses(t, in, append(causesOf(t, in),
+				cause(metav1.CauseTypeFieldValueNotFound, "spec.template.spec.containers[1].volumeMounts[0].name", `Not found: "data"`))...)
+		}},
+		{"another field of a Service port is required", namelessPort, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			setCauses(t, in, cause(metav1.CauseTypeFieldValueRequired, "spec.ports[0].nodePort", "Required value"))
+		}},
 		{"the render has two ports without a name", namelessPort, func(t *testing.T, in *fieldowner.TakeoverInput) {
 			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object,
 				[]any{map[string]any{"port": int64(80)}, map[string]any{"port": int64(81)}}, "spec", "ports"))
