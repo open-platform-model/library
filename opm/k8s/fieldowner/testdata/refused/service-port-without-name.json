@@ -1,0 +1,116 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:16:35Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:16:35Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":8080,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:port": {},
+                  "f:protocol": {},
+                  "f:targetPort": {}
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-30T11:16:36Z"
+        }
+      ],
+      "name": "d1",
+      "namespace": "default",
+      "resourceVersion": "232",
+      "uid": "c63b0df3-94a0-4254-a651-00ce185fb610"
+    },
+    "spec": {
+      "clusterIP": "10.0.0.23",
+      "clusterIPs": [
+        "10.0.0.23"
+      ],
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "port": 8080,
+          "protocol": "TCP",
+          "targetPort": 80
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      },
+      "sessionAffinity": "None",
+      "type": "ClusterIP"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Service \"d1\" is invalid: [spec.ports[0].name: Required value, spec.ports[1].name: Required value]",
+    "reason": "Invalid",
+    "details": {
+      "name": "d1",
+      "kind": "Service",
+      "causes": [
+        {
+          "reason": "FieldValueRequired",
+          "message": "Required value",
+          "field": "spec.ports[0].name"
+        },
+        {
+          "reason": "FieldValueRequired",
+          "message": "Required value",
+          "field": "spec.ports[1].name"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "d1",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "port": 80
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      }
+    }
+  }
+}

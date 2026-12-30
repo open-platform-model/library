@@ -1,0 +1,180 @@
+{
+  "live": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:50:05Z",
+      "generation": 2,
+      "managedFields": [
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {},
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:name": {},
+                      "f:resources": {
+                        "f:requests": {
+                          "f:memory": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:50:05Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      "f:resources": {
+                        "f:limits": {
+                          ".": {},
+                          "f:memory": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-set",
+          "operation": "Update",
+          "time": "2026-12-30T11:50:05Z"
+        }
+      ],
+      "name": "q3",
+      "namespace": "default",
+      "resourceVersion": "307",
+      "uid": "0828c4d3-c052-4ac1-bebb-5fc6ed9c2fce"
+    },
+    "spec": {
+      "progressDeadlineSeconds": 600,
+      "replicas": 1,
+      "revisionHistoryLimit": 10,
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": "25%",
+          "maxUnavailable": "25%"
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "imagePullPolicy": "IfNotPresent",
+              "name": "shop",
+              "resources": {
+                "limits": {
+                  "memory": "128Mi"
+                },
+                "requests": {
+                  "memory": "64Mi"
+                }
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {},
+          "terminationGracePeriodSeconds": 30
+        }
+      }
+    },
+    "status": {}
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Deployment.apps \"q3\" is invalid: spec.template.spec.containers[0].resources.requests: Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+    "reason": "Invalid",
+    "details": {
+      "name": "q3",
+      "group": "apps",
+      "kind": "Deployment",
+      "causes": [
+        {
+          "reason": "FieldValueInvalid",
+          "message": "Invalid value: \"256Mi\": must be less than or equal to memory limit of 128Mi",
+          "field": "spec.template.spec.containers[0].resources.requests"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "q3",
+      "namespace": "default"
+    },
+    "spec": {
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "name": "shop",
+              "resources": {
+                "requests": {
+                  "memory": "256Mi"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
