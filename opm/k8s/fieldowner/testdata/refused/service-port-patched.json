@@ -1,0 +1,114 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:16:36Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:16:36Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":8080,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:port": {},
+                  "f:protocol": {},
+                  "f:targetPort": {}
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-30T11:16:36Z"
+        }
+      ],
+      "name": "d2",
+      "namespace": "default",
+      "resourceVersion": "237",
+      "uid": "6784c333-0d9d-4301-a2fc-cfc89ec1e33f"
+    },
+    "spec": {
+      "clusterIP": "10.0.0.242",
+      "clusterIPs": [
+        "10.0.0.242"
+      ],
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "protocol": "TCP",
+          "targetPort": 80
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      },
+      "sessionAffinity": "None",
+      "type": "ClusterIP"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Service \"d2\" is invalid: spec.ports[1].name: Duplicate value: \"http\"",
+    "reason": "Invalid",
+    "details": {
+      "name": "d2",
+      "kind": "Service",
+      "causes": [
+        {
+          "reason": "FieldValueDuplicate",
+          "message": "Duplicate value: \"http\"",
+          "field": "spec.ports[1].name"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "d2",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "port": 80
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      }
+    }
+  }
+}
