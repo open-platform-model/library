@@ -332,6 +332,14 @@ func TestTakeOverRefused(t *testing.T) {
 		assertTakeover(t, in, byPatch)
 	})
 
+	t.Run("another program that holds the name of a second port too does not hold that port", func(t *testing.T) {
+		in := refused(t, "container-port-beside-field-of-other-program")
+		editEntry(t, &in, "some-ui", func(m *metav1.ManagedFieldsEntry) {
+			replaceFields(t, m, `{"f:hostPort":{}}`, `{"f:hostPort":{},"f:name":{}}`)
+		})
+		assertTakeover(t, in, byPatch)
+	})
+
 	t.Run("the owner keeps a list it applied empty", func(t *testing.T) {
 		in := refused(t, patched)
 		editEntry(t, &in, "opm-cli", func(m *metav1.ManagedFieldsEntry) {
