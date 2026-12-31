@@ -23,6 +23,11 @@ When the API server refused an apply because two ports of a Service need a name,
 - **WHEN** the answer names a node port that is there twice, the port of the render has no name, and another port that was added by hand stays
 - **THEN** there is no takeover
 
+#### Scenario: The host network beside host ports by hand
+
+- **WHEN** the render has the host network and `kubectl` set a host port that is not the container port
+- **THEN** there is no takeover, because the answer names only one of the wrong ports
+
 #### Scenario: A required value that the render lacks
 
 - **WHEN** the render has a probe without a kind, and a container was added by hand

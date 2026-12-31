@@ -28,7 +28,12 @@ A probe kind or a volume source of which `kubectl` holds only a detail is incomp
 ### What the apply removes by itself
 
 **Context**: the API server removes a list entry that the applying manager no longer sends when nobody else holds the entry. A manager that holds only a field in it does not keep it.
-**Decision**: such an entry is never in the way, and the manager of the field needs no permission.
+**Decision**: such an entry is never in the way, and the manager of the field needs no permission. The same holds for a field that only the applying manager holds in an entry of somebody else: the entry stays, because the apply removes the field.
+
+### The host network
+
+**Context**: with the host network, each host port has to be the container port. The answer names only the first wrong one.
+**Decision**: no action. Taking every host port that was set by hand would take right ones too.
 
 ### Any other required value
 

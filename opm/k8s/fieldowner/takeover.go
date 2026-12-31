@@ -216,6 +216,9 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry, owner
 		}
 	}
 	top := site{held: held, live: in.Live.Object, rendered: in.Rendered.Object}
+	if owner >= 0 {
+		top.own = all[owner].fields
+	}
 	seen := map[string]bool{}
 	// A cause names its place by an index that says nothing about the live
 	// object, so the places of the causes and of the answers of one kind are
@@ -398,7 +401,7 @@ func (s site) collides(e site, field []string) bool {
 				o = map[string]any{"protocol": protocol(o), "hostIP": hostIP(k.live), field[0]: value(o, field[:1])}
 			}
 		}
-		return duplicates(o, e.live, field)
+		return duplicates(o, e.left(), field)
 	})
 }
 
@@ -457,17 +460,34 @@ func listsAt(v any, path []string) [][]any {
 }
 
 // site is one place of an object: what stands there in the live and in the
-// rendered object, and the field set that managers hold there.
+// rendered object, and the field sets that the other managers and the owner hold
+// there.
 type site struct {
 	at             []string
-	held           map[string]any
+	held, own      map[string]any
 	live, rendered any
 }
 
 // child is the site one managed-fields key further down.
 func (s site) child(key string, live, rendered any) site {
 	held, _ := s.held[key].(map[string]any) //nolint:errcheck // nobody holds anything there
-	return site{at: append(slices.Clone(s.at), key), held: held, live: live, rendered: rendered}
+	own, _ := s.own[key].(map[string]any)   //nolint:errcheck // as above
+	return site{at: append(slices.Clone(s.at), key), held: held, own: own, live: live, rendered: rendered}
+}
+
+// left returns what the apply leaves of the entry s that is not rendered: the
+// API server removes the fields that nobody but the owner holds. What nobody
+// holds stays, such as a node port that the API server gave.
+func (s site) left() any {
+	live, _ := s.live.(map[string]any) //nolint:errcheck // nothing there leaves nothing
+	left := maps.Clone(live)
+	for name := range live {
+		_, held := s.held["f:"+name]
+		if _, own := s.own["f:"+name]; own && !held {
+			delete(left, name)
+		}
+	}
+	return left
 }
 
 // entries returns the held entries of the list that s is, in order. The
@@ -506,7 +526,6 @@ func walk(s site, path []string, visit func(site)) {
 func (s site) answer(cause metav1.StatusCause, field []string) [][]string {
 	var out [][]string
 	for _, e := range s.entries() {
-		stands := value(e.live, field)
 		stays := e.rendered == nil && e.live != nil && itself(e.held)
 		switch cause.Type {
 		case metav1.CauseTypeFieldValueDuplicate:
@@ -514,11 +533,11 @@ func (s site) answer(cause metav1.StatusCause, field []string) [][]string {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueRequired:
-			if stays && stands == nil {
+			if stays && value(e.live, field) == nil {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueNotFound:
-			if stays && names(cause.Message, stands) {
+			if stays && names(cause.Message, value(e.left(), field)) {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueInvalid, metav1.CauseTypeForbidden:
@@ -536,7 +555,7 @@ const moreThanOneField = "more than one field"
 
 // otherField is the field that the API server names as the one that excludes
 // the refused one, such as value for the valueFrom of a variable.
-var otherField = regexp.MustCompile("`([A-Za-z]+)`")
+var otherField = regexp.MustCompile("may not be specified when `([A-Za-z]+)` is not empty")
 
 // excluded returns the paths of the held fields in the rendered entry e that
 // exclude the one that is rendered, or nothing when the message does not say

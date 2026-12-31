@@ -285,6 +285,8 @@ func TestTakeOverRefused(t *testing.T) {
 		{"a rendered port keeps the host address that kubectl set on it", "host-address-set-on-rendered-port", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 81, "TCP")}},
 		{"kubectl set a host address on another rendered port, its own port with that address stays", "host-address-set-on-another-port", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
 		{"the render has another host address than kubectl set, a port with that one stays", "host-address-set-render-has-another", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
+		{"a port by hand of which only the owner holds the name stays", "port-name-held-by-owner-only", fieldowner.Kubectl, taken{"kubectl", apply, containerPort("shop", 80, "TCP")}},
+		{"a Service port by hand of which only the owner holds the node port stays", "node-port-held-by-owner-only", fieldowner.Kubectl, taken{"kubectl", apply, servicePort(80)}},
 		{"another program, when every manager is allowed", "container-port-other-program", anyone, taken{"some-ui", update, containerPort("shop", 8080, "TCP")}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

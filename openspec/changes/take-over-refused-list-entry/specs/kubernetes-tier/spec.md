@@ -15,7 +15,7 @@ When the API server refused an apply because of a duplicate value in a list with
 - **THEN** the managers that added them still hold them
 
 ### Requirement: Only an entry that the apply cannot remove collides
-An entry SHALL count as colliding when the render does not have it, when something else than the Apply entry of the applying manager holds the entry itself, and when it has the refused field at the value of a rendered entry of the same list. For a host port or a node port, the protocol and the host address that the ports have after the apply SHALL be the same too.
+An entry SHALL count as colliding when the render does not have it, when something else than the Apply entry of the applying manager holds the entry itself, and when it has the refused field, also after the apply, at the value of a rendered entry of the same list. For a host port or a node port, the protocol and the host address after the apply SHALL be the same too.
 
 #### Scenario: One host port for two protocols
 
@@ -31,6 +31,11 @@ An entry SHALL count as colliding when the render does not have it, when somethi
 
 - **WHEN** `kubectl` changed one port, another program set a field of a second port, and the render has new numbers for both
 - **THEN** the patch moves the port that `kubectl` holds, because the apply removes the other one by itself
+
+#### Scenario: Only the applying program holds the name
+
+- **WHEN** `kubectl` holds a second port without its name, the applying program holds that name, and the render gives the name to another port
+- **THEN** the second port stays with `kubectl`, because the apply removes the name by itself
 
 #### Scenario: A container added by hand has the host port
 

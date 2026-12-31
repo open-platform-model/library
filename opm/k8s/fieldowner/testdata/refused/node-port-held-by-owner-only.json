@@ -1,0 +1,136 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-31T13:22:51Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":80,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:nodePort": {},
+                  "f:port": {}
+                },
+                "k:{\"port\":90,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:port": {}
+                }
+              }
+            }
+          },
+          "manager": "kubectl",
+          "operation": "Apply",
+          "time": "2026-12-31T13:22:51Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":80,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:nodePort": {},
+                  "f:port": {}
+                },
+                "k:{\"port\":90,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:nodePort": {},
+                  "f:port": {}
+                }
+              },
+              "f:selector": {},
+              "f:type": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-31T13:22:51Z"
+        }
+      ],
+      "name": "a",
+      "namespace": "default",
+      "resourceVersion": "302",
+      "uid": "3e777b38-8f1d-4dca-97ec-bad425a4e400"
+    },
+    "spec": {
+      "clusterIP": "10.0.21.34",
+      "clusterIPs": [
+        "10.0.21.34"
+      ],
+      "externalTrafficPolicy": "Cluster",
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "name": "http",
+          "nodePort": 30080,
+          "port": 80,
+          "protocol": "TCP",
+          "targetPort": 80
+        },
+        {
+          "name": "scrape",
+          "nodePort": 30079,
+          "port": 90,
+          "protocol": "TCP",
+          "targetPort": 90
+        }
+      ],
+      "selector": {
+        "app": "a"
+      },
+      "sessionAffinity": "None",
+      "type": "NodePort"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "duplicate nodePort: {TCP 30080}",
+    "code": 500
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "a",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "nodePort": 30080,
+          "port": 81
+        },
+        {
+          "name": "metrics",
+          "nodePort": 30079,
+          "port": 91
+        }
+      ],
+      "selector": {
+        "app": "a"
+      },
+      "type": "NodePort"
+    }
+  }
+}

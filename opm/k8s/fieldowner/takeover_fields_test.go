@@ -124,6 +124,10 @@ func TestTakeOverRefusedFields(t *testing.T) {
 			{"kubectl-patch", update, servicePort(8081)},
 		}},
 		{"a fixed node port, the render has one port and no name for it", "node-port-render-without-name-alone", []taken{{"kubectl-patch", update, servicePort(8080)}}},
+		{"two ports, one by hand of which only the owner holds the host port stays", "host-port-held-by-owner-only", []taken{
+			{"kubectl", apply, containerPort("shop", 80, "TCP")},
+			{"kubectl", apply, containerPort("shop", 95, "TCP")},
+		}},
 		{"a variable moved from a Secret to a ConfigMap", configMapVariable, []taken{{"kubectl-patch", update, listEntry{
 			variableField("PASSWORD", "valueFrom").path + " f:configMapKeyRef", variableField("PASSWORD", "valueFrom").field + ".configMapKeyRef",
 		}}}},
@@ -285,6 +289,7 @@ func TestTakeOverRefusedFieldsNoAction(t *testing.T) {
 			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, append(ports, map[string]any{"port": int64(70)}), "spec", "ports"))
 		}},
 		{"another program holds the port with the node port", nodePortKept, otherProgram("kubectl-patch")},
+		{"the render has the host network, beside host ports by hand", secretVariable, record("host-network-beside-host-ports-by-hand")},
 		{"another internal error", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
 			var status *apierrors.StatusError
 			require.ErrorAs(t, in.Refusal, &status)
