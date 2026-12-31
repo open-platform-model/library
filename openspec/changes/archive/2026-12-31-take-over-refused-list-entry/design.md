@@ -16,8 +16,8 @@ The frontends send a dry run of every object before the first write and stop on 
 ### Whose entries
 
 **Context**: a program that writes its value again and again would fight with each apply.
-**Decision**: the caller passes a function over the manager name. Entries of the OPM runtimes in `Managers` are always taken. When a manager that is not allowed holds the same entry too, there is no action.
-**Rationale**: with that manager the apply would stay refused. A caller that wants to name it asks again with a function that allows every manager.
+**Decision**: the caller passes a function over the manager name. Entries of the OPM runtimes in `Managers` are always taken. When a manager that is not allowed holds the same entry too, or a field in it, there is no action.
+**Rationale**: with a second holder of the entry the apply would stay refused, and a field in the entry would go away with it. A caller that wants to name it asks again with a function that allows every manager.
 
 ### Where it moves
 

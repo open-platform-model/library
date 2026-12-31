@@ -66,14 +66,14 @@ The package SHALL take entries only from the managers the caller passes as OPM r
 
 #### Scenario: The module has the mistake
 
-- **WHEN** the render itself has two ports of the same name, or a second cause of the refusal is another mistake in the render than a missing port name
+- **WHEN** the render itself has two ports of the same name, or a second cause of the refusal is another mistake in the render than a missing name of a Service port
 - **THEN** there is no takeover
 
 #### Scenario: Another program holds only a field of the entry
 
 - **WHEN** `kubectl` holds the colliding port itself, and a manager that is not allowed holds only a field of it, such as the host port
-- **THEN** the patch moves the port, and that field goes away with it at the apply
-- **AND** the result does not name that manager
+- **THEN** there is no takeover, because the field would go away with the port
+- **AND** the same call with a function that allows every manager names that manager
 
 #### Scenario: A mistake that shows only in the next dry run
 
