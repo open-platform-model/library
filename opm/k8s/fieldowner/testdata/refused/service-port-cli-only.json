@@ -1,0 +1,101 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:16:37Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":80,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:port": {}
+                }
+              },
+              "f:selector": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:16:37Z"
+        }
+      ],
+      "name": "n6",
+      "namespace": "default",
+      "resourceVersion": "282",
+      "uid": "4d8b03a6-83fc-4de7-9a05-ab210302b751"
+    },
+    "spec": {
+      "clusterIP": "10.0.0.30",
+      "clusterIPs": [
+        "10.0.0.30"
+      ],
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "name": "http",
+          "port": 80,
+          "protocol": "TCP",
+          "targetPort": 80
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      },
+      "sessionAffinity": "None",
+      "type": "ClusterIP"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-controller",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Service \"n6\" is invalid: spec.ports[1].name: Duplicate value: \"http\"",
+    "reason": "Invalid",
+    "details": {
+      "name": "n6",
+      "kind": "Service",
+      "causes": [
+        {
+          "reason": "FieldValueDuplicate",
+          "message": "Duplicate value: \"http\"",
+          "field": "spec.ports[1].name"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "n6",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080
+        }
+      ],
+      "selector": {
+        "app": "shop"
+      }
+    }
+  }
+}

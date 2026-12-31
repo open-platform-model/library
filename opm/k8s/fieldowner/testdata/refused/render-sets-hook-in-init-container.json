@@ -1,0 +1,229 @@
+{
+  "live": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:50:06Z",
+      "generation": 3,
+      "managedFields": [
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {},
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:name": {}
+                    }
+                  },
+                  "f:initContainers": {
+                    "k:{\"name\":\"init\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:name": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:50:06Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:initContainers": {
+                    "k:{\"name\":\"init\"}": {
+                      "f:securityContext": {
+                        ".": {},
+                        "f:runAsUser": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-30T11:50:06Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:initContainers": {
+                    "k:{\"name\":\"init\"}": {
+                      "f:env": {
+                        ".": {},
+                        "k:{\"name\":\"EXTRA\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-set",
+          "operation": "Update",
+          "time": "2026-12-30T11:50:06Z"
+        }
+      ],
+      "name": "q4",
+      "namespace": "default",
+      "resourceVersion": "310",
+      "uid": "a490831c-9b2d-4d87-8fc1-7b9ba258a203"
+    },
+    "spec": {
+      "progressDeadlineSeconds": 600,
+      "replicas": 1,
+      "revisionHistoryLimit": 10,
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": "25%",
+          "maxUnavailable": "25%"
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "imagePullPolicy": "IfNotPresent",
+              "name": "shop",
+              "resources": {},
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "initContainers": [
+            {
+              "env": [
+                {
+                  "name": "EXTRA",
+                  "value": "1"
+                }
+              ],
+              "image": "busybox",
+              "imagePullPolicy": "Always",
+              "name": "init",
+              "resources": {},
+              "securityContext": {
+                "runAsUser": 1000
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {},
+          "terminationGracePeriodSeconds": 30
+        }
+      }
+    },
+    "status": {}
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Deployment.apps \"q4\" is invalid: spec.template.spec.initContainers[0].lifecycle: Forbidden: may not be set for init containers without restartPolicy=Always",
+    "reason": "Invalid",
+    "details": {
+      "name": "q4",
+      "group": "apps",
+      "kind": "Deployment",
+      "causes": [
+        {
+          "reason": "FieldValueForbidden",
+          "message": "Forbidden: may not be set for init containers without restartPolicy=Always",
+          "field": "spec.template.spec.initContainers[0].lifecycle"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "q4",
+      "namespace": "default"
+    },
+    "spec": {
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "name": "shop"
+            }
+          ],
+          "initContainers": [
+            {
+              "image": "busybox",
+              "lifecycle": {
+                "preStop": {
+                  "exec": {
+                    "command": [
+                      "a"
+                    ]
+                  }
+                }
+              },
+              "name": "init"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
