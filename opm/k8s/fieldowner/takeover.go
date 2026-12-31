@@ -63,7 +63,7 @@ type TakenField struct {
 //   - two ports of a Service without a name;
 //   - an entry that names something the render dropped, such as a mount of a
 //     volume;
-//   - an entry with two fields of which one is allowed, such as the value and
+//   - an entry or a field with two fields of which one is allowed, such as the value and
 //     the source of a variable, two sources of a volume or two kinds of a
 //     probe. Then only the field that is not rendered is taken.
 //
@@ -215,43 +215,63 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry, owner
 			merge(held, runtime.DeepCopyJSON(e.fields))
 		}
 	}
+	top := site{held: held, live: in.Live.Object, rendered: in.Rendered.Object}
 	seen := map[string]bool{}
 	// A cause names its place by an index that says nothing about the live
-	// object, so the causes and the answers of one kind are counted.
+	// object, so the places of the causes and of the answers of one kind are
+	// counted.
 	named, answered := map[string]map[string]bool{}, map[string]map[string]bool{}
-	var followUps []metav1.StatusCause
-	for _, cause := range causes {
+	answer := func(cause metav1.StatusCause) bool {
 		list, field := splitCause(cause.Field)
-		if len(field) == 0 || (cause.Type == metav1.CauseTypeFieldValueRequired && !in.servicePortName(list, field)) {
-			return nil, false
+		if len(field) == 0 || (cause.Type == metav1.CauseTypeFieldValueRequired && !in.servicePortName(list, field)) || in.repeated(cause, list, field) {
+			return false
 		}
-		if cause.Type == metav1.CauseTypeFieldValueNotFound && slices.ContainsFunc(listsAt(in.Rendered.Object, list), func(l []any) bool {
-			return slices.ContainsFunc(l, func(e any) bool { return names(cause.Message, value(e, field)) })
-		}) {
-			followUps = append(followUps, cause)
+		// Of two fields that exclude each other, the answer names either.
+		exclusive := cause.Type == metav1.CauseTypeFieldValueInvalid || cause.Type == metav1.CauseTypeForbidden
+		place := cause.Field
+		if exclusive && !strings.Contains(cause.Message, moreThanOneField) {
+			place = parentOf(place)
+		}
+		kind := string(cause.Type) + " " + causeIndex.ReplaceAllString(place, "[]")
+		found := false
+		walk(top, list, func(s site) {
+			for _, path := range s.answer(cause, field) {
+				if found = true; named[kind] == nil {
+					named[kind], answered[kind] = map[string]bool{}, map[string]bool{}
+				}
+				name := fieldPath(path)
+				if !seen[name] {
+					seen[name] = true
+					paths = append(paths, path)
+				}
+				if exclusive {
+					name = fieldPath(path[:len(path)-1])
+				}
+				answered[kind][name] = true
+			}
+		})
+		if found {
+			named[kind][place] = true
+		}
+		return found
+	}
+
+	// What follows from another cause is judged when that one has its answer.
+	var open []metav1.StatusCause
+	for _, cause := range causes {
+		if cause.Type == metav1.CauseTypeFieldValueNotFound || !answer(cause) {
+			open = append(open, cause)
+		}
+	}
+	for _, cause := range open {
+		if followsFrom(cause, paths, named) {
 			continue
 		}
-		var found [][]string
-		if !in.repeated(cause, list, field) {
-			walk(site{held: held, live: in.Live.Object, rendered: in.Rendered.Object}, list, func(s site) {
-				found = append(found, s.answer(cause, field)...)
-			})
-		}
-		if len(found) == 0 {
+		list, field := splitCause(cause.Field)
+		if cause.Type != metav1.CauseTypeFieldValueNotFound || slices.ContainsFunc(listsAt(in.Rendered.Object, list), func(l []any) bool {
+			return slices.ContainsFunc(l, func(e any) bool { return names(cause.Message, value(e, field)) })
+		}) || !answer(cause) {
 			return nil, false
-		}
-		kind := string(cause.Type) + " " + causeIndex.ReplaceAllString(cause.Field, "[]")
-		if named[kind] == nil {
-			named[kind], answered[kind] = map[string]bool{}, map[string]bool{}
-		}
-		named[kind][cause.Field] = true
-		for _, path := range found {
-			name := fieldPath(path)
-			answered[kind][name] = true
-			if !seen[name] {
-				seen[name] = true
-				paths = append(paths, path)
-			}
 		}
 	}
 	for kind, fields := range named {
@@ -260,14 +280,62 @@ func (in TakeoverInput) inTheWay(causes []metav1.StatusCause, all []entry, owner
 			return nil, false
 		}
 	}
-	// What the render names is missing only because its own entry is invalid
-	// for another cause: a volume with two sources counts as no volume.
-	for _, cause := range followUps {
-		if !slices.ContainsFunc(paths, func(path []string) bool { return throughNamed(path, cause.Message) }) {
+	// The API server looks at the node ports first, so it does not name yet
+	// that two ports of the Service share a name, or need one.
+	if strings.HasPrefix(causes[0].Message, duplicateNodePort) {
+		for _, kind := range []metav1.CauseType{metav1.CauseTypeFieldValueDuplicate, metav1.CauseTypeFieldValueRequired} {
+			next := metav1.StatusCause{Type: kind, Field: "spec.ports[0].name"}
+			if in.repeated(next, []string{"spec", "ports"}, []string{"name"}) {
+				return nil, false
+			}
+			answer(next)
+		}
+		if portStaysNameless(top, seen) {
 			return nil, false
 		}
 	}
 	return paths, true
+}
+
+// portStaysNameless reports whether a rendered port of a Service has no name
+// although it is not the only port after the apply. taken has the paths of what
+// goes away.
+func portStaysNameless(top site, taken map[string]bool) bool {
+	ports := top.child("f:spec", value(top.live, []string{"spec"}), value(top.rendered, []string{"spec"}))
+	ports = ports.child("f:ports", value(ports.live, []string{"ports"}), value(ports.rendered, []string{"ports"}))
+	ours, _ := ports.rendered.([]any) //nolint:errcheck // a render without ports has none without a name
+	count := len(ours)
+	for _, e := range ports.entries() {
+		if e.rendered == nil && e.live != nil && itself(e.held) && !taken[fieldPath(e.at)] {
+			count++
+		}
+	}
+	return count > 1 && slices.ContainsFunc(ours, func(o any) bool { return value(o, []string{"name"}) == nil })
+}
+
+// followsFrom reports whether a cause goes away with what is taken in paths for
+// another one: a volume with two sources counts as no volume, and a field that
+// is taken can be incomplete without what the owner held in it. places has the
+// places where a field excluded another one.
+func followsFrom(cause metav1.StatusCause, paths [][]string, places map[string]map[string]bool) bool {
+	return slices.ContainsFunc(paths, func(path []string) bool {
+		if cause.Type == metav1.CauseTypeFieldValueNotFound {
+			i := slices.Index(path, "f:volumes")
+			return i >= 0 && names(cause.Message, listKeys(path[i+1])["name"])
+		}
+		inside, ok := strings.CutPrefix(path[len(path)-1], "f:")
+		if !ok {
+			return false
+		}
+		for _, at := range places {
+			for place := range at {
+				if strings.HasPrefix(cause.Field, place+"."+inside+".") && causeIndex.ReplaceAllString(place, "") == causeIndex.ReplaceAllString(strings.TrimPrefix(fieldPath(path[:len(path)-1]), "."), "") {
+					return true
+				}
+			}
+		}
+		return false
+	})
 }
 
 // servicePortName reports whether field in list is the name of a Service port,
@@ -317,25 +385,29 @@ func hostIP(port any) any {
 	return ""
 }
 
+// collides reports whether the entry e, which is not rendered, may not stand
+// beside a rendered one. A rendered port keeps the host address that somebody
+// else set on it.
+func (s site) collides(e site, field []string) bool {
+	ours, _ := s.rendered.([]any) //nolint:errcheck // a list that is not rendered collides with nothing
+	kept := s.entries()
+	return slices.ContainsFunc(ours, func(o any) bool {
+		for _, k := range kept {
+			_, held := k.held["f:hostIP"]
+			if held && hostIP(o) == "" && same(k.rendered, o) {
+				o = map[string]any{"protocol": protocol(o), "hostIP": hostIP(k.live), field[0]: value(o, field[:1])}
+			}
+		}
+		return duplicates(o, e.live, field)
+	})
+}
+
 // protocol returns the protocol of a port entry, which is TCP when not set.
 func protocol(port any) any {
 	if p := value(port, []string{"protocol"}); p != nil {
 		return p
 	}
 	return "TCP"
-}
-
-// throughNamed reports whether path goes through a list entry with a key value
-// that the message quotes.
-func throughNamed(path []string, message string) bool {
-	return slices.ContainsFunc(path, func(p string) bool {
-		for _, v := range listKeys(p) {
-			if names(message, v) {
-				return true
-			}
-		}
-		return false
-	})
 }
 
 // names reports whether the message quotes the text v.
@@ -349,6 +421,11 @@ var causePart = regexp.MustCompile(`[^.\[\]]+|\[[^\]]*\]`)
 
 // causeIndex is an index in the path a cause names.
 var causeIndex = regexp.MustCompile(`\[[^\]]*\]`)
+
+// parentOf returns the path above the last field of the path of a cause.
+func parentOf(field string) string {
+	return field[:max(0, strings.LastIndexByte(field, '.'))]
+}
 
 // splitCause splits the field of a cause at its last index: the path of the
 // list, and the field inside its entry. Indexes in the list path stay as
@@ -430,18 +507,18 @@ func (s site) answer(cause metav1.StatusCause, field []string) [][]string {
 	var out [][]string
 	for _, e := range s.entries() {
 		stands := value(e.live, field)
+		stays := e.rendered == nil && e.live != nil && itself(e.held)
 		switch cause.Type {
 		case metav1.CauseTypeFieldValueDuplicate:
-			ours, _ := s.rendered.([]any) //nolint:errcheck // a list that is not rendered collides with nothing
-			if e.rendered == nil && slices.ContainsFunc(ours, func(o any) bool { return duplicates(o, e.live, field) }) {
+			if stays && s.collides(e, field) {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueRequired:
-			if e.rendered == nil && e.live != nil && stands == nil {
+			if stays && stands == nil {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueNotFound:
-			if e.rendered == nil && names(cause.Message, stands) {
+			if stays && names(cause.Message, stands) {
 				out = append(out, e.at)
 			}
 		case metav1.CauseTypeFieldValueInvalid, metav1.CauseTypeForbidden:
@@ -453,6 +530,10 @@ func (s site) answer(cause metav1.StatusCause, field []string) [][]string {
 	return out
 }
 
+// moreThanOneField is in the message about a field whose own fields exclude
+// each other, such as the source of a variable.
+const moreThanOneField = "more than one field"
+
 // otherField is the field that the API server names as the one that excludes
 // the refused one, such as value for the valueFrom of a variable.
 var otherField = regexp.MustCompile("`([A-Za-z]+)`")
@@ -462,14 +543,24 @@ var otherField = regexp.MustCompile("`([A-Za-z]+)`")
 // that only one is allowed. It returns nothing either when the render has none
 // of them, or more than one.
 func (e site) excluded(message string, field []string) [][]string {
-	for _, name := range field[:len(field)-1] {
+	above := field[:len(field)-1]
+	var candidates []string
+	other := otherField.FindStringSubmatch(message)
+	switch {
+	case other != nil:
+		candidates = []string{field[len(field)-1], other[1]}
+	case strings.Contains(message, moreThanOneField):
+		// The refused field itself has the ones that exclude each other.
+		above = field
+	case !strings.Contains(message, "more than 1"):
+		return nil
+	}
+	for _, name := range above {
 		e = e.child("f:"+name, value(e.live, []string{name}), value(e.rendered, []string{name}))
 	}
-	var candidates []string
-	if other := otherField.FindStringSubmatch(message); other != nil {
-		candidates = []string{field[len(field)-1], other[1]}
-	} else if strings.Contains(message, "more than 1") {
-		// The kinds of a volume or a probe are its fields that are objects.
+	if other == nil {
+		// The kinds of a volume, a probe or a source are the fields that are
+		// objects.
 		for _, v := range []any{e.live, e.rendered} {
 			fields, _ := v.(map[string]any) //nolint:errcheck // nothing there has no fields
 			for name, below := range fields {
@@ -479,13 +570,18 @@ func (e site) excluded(message string, field []string) [][]string {
 			}
 		}
 	}
+	// An empty text excludes nothing.
+	set := func(v any, name string) bool {
+		v = value(v, []string{name})
+		return v != nil && v != ""
+	}
 	slices.Sort(candidates)
 	rendered := 0
 	var out [][]string
 	for _, name := range slices.Compact(candidates) {
-		if value(e.rendered, []string{name}) != nil {
+		if set(e.rendered, name) {
 			rendered++
-		} else if _, held := e.held["f:"+name]; held {
+		} else if _, held := e.held["f:"+name]; held && value(e.rendered, []string{name}) == nil && set(e.live, name) {
 			out = append(out, append(slices.Clone(e.at), "f:"+name))
 		}
 	}
@@ -549,10 +645,18 @@ func same(a, b any) bool {
 	return errX == nil && errY == nil && string(x) == string(y)
 }
 
-// holds reports whether a field set has something at path.
+// holds reports whether a field set has what stands at path: a field, also when
+// it has only something below it, or a list entry itself.
 func holds(set map[string]any, path []string) bool {
-	_, ok := value(set, path).(map[string]any)
-	return ok
+	below, ok := value(set, path).(map[string]any)
+	return ok && (listKeys(path[len(path)-1]) == nil || itself(below))
+}
+
+// itself reports whether the holder of the fields below a list entry has the
+// entry too. The API server removes an entry of which others hold only fields.
+func itself(below map[string]any) bool {
+	_, ok := below["."]
+	return ok || len(below) == 0
 }
 
 // cut removes what stands at path from the field set, and returns it as a

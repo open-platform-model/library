@@ -31,6 +31,13 @@ const (
 	hookNotAllowed   = "render-sets-hook-in-init-container"
 	causeForbidden   = metav1.CauseType("FieldValueForbidden")
 	moreThanOneProbe = "Forbidden: may not specify more than 1 handler type"
+
+	emptyVariable     = "empty-variable-beside-refused-one"
+	configMapVariable = "variable-moved-to-config-map"
+	probeDetail       = "probe-detail-changed-render-has-another-kind"
+	volumeDetail      = "volume-detail-changed-render-has-another-source"
+	volumeByHand      = "volume-source-changed-mounts-by-hand"
+	twoServicePorts   = "service-two-ports-one-node-port-kept"
 )
 
 // inShop is something in the container shop.
@@ -112,6 +119,18 @@ func TestTakeOverRefusedFields(t *testing.T) {
 		{"a probe kind, the answer names the one by hand, the period by hand stays", tcpProbe, []taken{{"kubectl-patch", update, inShop("f:livenessProbe f:tcpSocket", ".livenessProbe.tcpSocket")}}},
 		{"a probe kind, the answer names the rendered one, the period by hand stays", httpProbe, []taken{{"kubectl-patch", update, inShop("f:livenessProbe f:httpGet", ".livenessProbe.httpGet")}}},
 		{"a Service port that kept its fixed node port", nodePortKept, []taken{{"kubectl-patch", update, servicePort(8080)}}},
+		{"two Service ports of which one kept its fixed node port", twoServicePorts, []taken{
+			{"kubectl-patch", update, servicePort(8080)},
+			{"kubectl-patch", update, servicePort(8081)},
+		}},
+		{"a fixed node port, the render has one port and no name for it", "node-port-render-without-name-alone", []taken{{"kubectl-patch", update, servicePort(8080)}}},
+		{"a variable moved from a Secret to a ConfigMap", configMapVariable, []taken{{"kubectl-patch", update, listEntry{
+			variableField("PASSWORD", "valueFrom").path + " f:configMapKeyRef", variableField("PASSWORD", "valueFrom").field + ".configMapKeyRef",
+		}}}},
+		{"a variable, another one that is empty in the render keeps its Secret", emptyVariable, []taken{{"kubectl-patch", update, variableField("MODE", "valueFrom")}}},
+		{"a detail of a probe, the render has another kind", probeDetail, []taken{{"kubectl-patch", update, inShop("f:livenessProbe f:httpGet", ".livenessProbe.httpGet")}}},
+		{"a detail of a volume, the render has another source", volumeDetail, []taken{{"kubectl-patch", update, volumeSource("data", "secret")}}},
+		{"a volume source, mounts of it by hand in an init container and a container by hand stay", volumeByHand, []taken{{"kubectl-patch", update, volumeSource("data", "persistentVolumeClaim")}}},
 		{"a port and a variable at once", portAndVariable, []taken{
 			{"kubectl-patch", update, containerPort("shop", 8080, "TCP")},
 			{"kubectl-set", update, variableField("PASSWORD", "valueFrom")},
@@ -236,11 +255,34 @@ func TestTakeOverRefusedFieldsNoAction(t *testing.T) {
 		// The render itself has the mistake, so the apply stays refused.
 		{"the render has a probe without a kind, beside a container by hand", namelessPort, record("render-lacks-probe-kind")},
 		{"the render has an empty claim name, beside a volume by hand", namelessPort, record("render-lacks-claim-name")},
+		{"the render mounts a missing volume that has the name of the container", nodePortKept, record("render-mounts-missing-volume-named-like-container")},
+		{"the render has a wrong port in the kind that kubectl gave another probe", probeDetail, record("two-probes-changed-render-has-wrong-port")},
+		{"the render has the probe of another container incomplete", probeDetail, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			setCauses(t, in, append(causesOf(t, in),
+				cause(metav1.CauseTypeFieldValueInvalid, "spec.template.spec.containers[1].livenessProbe.httpGet.port", "Invalid value: 0"))...)
+		}},
+		{"the render has two probe kinds in another container", probeDetail, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			setCauses(t, in, append(causesOf(t, in),
+				cause(causeForbidden, "spec.template.spec.containers[1].livenessProbe.tcpSocket", moreThanOneProbe))...)
+		}},
+		{"the render repeats a port name beside the node port", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, []any{
+				map[string]any{"name": "http", "port": int64(9090), "nodePort": int64(30080)},
+				map[string]any{"name": "web", "port": int64(81)},
+				map[string]any{"name": "web", "port": int64(82)},
+			}, "spec", "ports"))
+		}},
 		{"the render uses a node port twice", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
 			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, []any{
 				map[string]any{"name": "http", "port": int64(80), "nodePort": int64(30080)},
 				map[string]any{"name": "web", "port": int64(81), "nodePort": int64(30080)},
 			}, "spec", "ports"))
+		}},
+		{"the render has no name for its port, beside a port by hand that stays", nodePortKept, record("node-port-render-without-name-beside-port-by-hand")},
+		{"the render lacks the name of one of its ports", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {
+			ports, _, err := unstructured.NestedSlice(in.Rendered.Object, "spec", "ports")
+			require.NoError(t, err)
+			require.NoError(t, unstructured.SetNestedSlice(in.Rendered.Object, append(ports, map[string]any{"port": int64(70)}), "spec", "ports"))
 		}},
 		{"another program holds the port with the node port", nodePortKept, otherProgram("kubectl-patch")},
 		{"another internal error", nodePortKept, func(t *testing.T, in *fieldowner.TakeoverInput) {

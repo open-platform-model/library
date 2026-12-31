@@ -281,6 +281,10 @@ func TestTakeOverRefused(t *testing.T) {
 		{"a Service port that only the CLI holds", "service-port-cli-only", nobody, taken{"opm-cli", apply, servicePort(80)}},
 		{"a runtime is taken from when no function is passed", "container-port-controller-only", nil, taken{"opm-controller", apply, containerPort("shop", 80, "TCP")}},
 		{"kubectl changed an object of the controller", "container-port-controller-then-patched", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
+		{"another program holds a field of a second port that the render replaces too", "container-port-beside-field-of-other-program", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
+		{"a rendered port keeps the host address that kubectl set on it", "host-address-set-on-rendered-port", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 81, "TCP")}},
+		{"kubectl set a host address on another rendered port, its own port with that address stays", "host-address-set-on-another-port", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
+		{"the render has another host address than kubectl set, a port with that one stays", "host-address-set-render-has-another", fieldowner.Kubectl, taken{"kubectl-patch", update, containerPort("shop", 8080, "TCP")}},
 		{"another program, when every manager is allowed", "container-port-other-program", anyone, taken{"some-ui", update, containerPort("shop", 8080, "TCP")}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -317,12 +321,13 @@ func TestTakeOverRefused(t *testing.T) {
 		assertTakeover(t, in, taken{"kubectl-patch", update, containerPort("shop", 80, "UDP")})
 	})
 
-	t.Run("a manager that holds one field of the entry holds the entry", func(t *testing.T) {
-		in := refused(t, "container-port-rolled-back")
-		editEntry(t, &in, "kubectl", func(m *metav1.ManagedFieldsEntry) {
+	t.Run("a manager that holds only a field of the entry does not hold the entry", func(t *testing.T) {
+		in := refused(t, patched)
+		editManaged(&in, alsoHeldBy("some-ui"))
+		editEntry(t, &in, "some-ui", func(m *metav1.ManagedFieldsEntry) {
 			replaceFields(t, m, `{".":{},"f:containerPort":{},"f:name":{},"f:protocol":{}}`, `{"f:hostPort":{}}`)
 		})
-		assertTakeover(t, in, taken{"kubectl", update, containerPort("shop", 80, "TCP")})
+		assertTakeover(t, in, byPatch)
 	})
 
 	t.Run("the owner keeps a list it applied empty", func(t *testing.T) {
@@ -510,6 +515,9 @@ func TestTakeOverRefusedNoAction(t *testing.T) {
 			setContainers(t, in.Rendered, append(containersOf(t, in.Rendered),
 				map[string]any{"name": "side", "image": "busybox", "ports": []any{port("http", 81), port("http", 82)}}))
 			setCauses(t, in, duplicate("spec.template.spec.containers[0].ports[1].name"), duplicate("spec.template.spec.containers[1].ports[1].name"))
+		}},
+		{"a container by hand has the host port, beside a port that the apply removes", func(t *testing.T, in *fieldowner.TakeoverInput) {
+			*in = refused(t, "renamed-port-beside-host-port-of-other-container")
 		}},
 		{"the render lacks the image", func(t *testing.T, in *fieldowner.TakeoverInput) {
 			*in = refused(t, "render-lacks-image")

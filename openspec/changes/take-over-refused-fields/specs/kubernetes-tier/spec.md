@@ -13,6 +13,16 @@ When the API server refused an apply because two ports of a Service need a name,
 - **WHEN** `kubectl` changed the port of a Service whose node port the render sets, and the apply was refused because the node port is there twice
 - **THEN** the patch moves the port that `kubectl` holds to the applying manager
 
+#### Scenario: Two Service ports, one with a fixed node port
+
+- **WHEN** `kubectl` changed two ports of a Service, the render sets the node port of one of them, and the answer names only that node port
+- **THEN** one patch moves both ports, unless the render repeats the name of a port itself
+
+#### Scenario: A node port twice, and a rendered port without a name
+
+- **WHEN** the answer names a node port that is there twice, the port of the render has no name, and another port that was added by hand stays
+- **THEN** there is no takeover
+
 #### Scenario: A required value that the render lacks
 
 - **WHEN** the render has a probe without a kind, and a container was added by hand
@@ -30,7 +40,7 @@ When the API server refused an apply because two ports of a Service need a name,
 - **THEN** there is no takeover, because the apply would stay refused
 
 ### Requirement: A refused apply takes over a field that excludes a rendered one
-When the API server refused an apply because an entry that the render has holds two fields of which only one is allowed, the package SHALL take over the one that the render does not set, and nothing else of that entry.
+When the API server refused an apply because an entry that the render has, or the source of a variable in it, holds two fields of which only one is allowed, the package SHALL take over the one that the render does not set, and nothing else of that entry. An empty text excludes nothing.
 
 #### Scenario: A variable that was pointed to a Secret
 
@@ -38,10 +48,26 @@ When the API server refused an apply because an entry that the render has holds 
 - **THEN** the patch moves only the field that `kubectl` set
 - **AND** another variable added by hand stays with its manager
 
+#### Scenario: A variable that is empty in the render
+
+- **WHEN** `kubectl` set a source for a variable whose rendered value is empty, and another variable is refused
+- **THEN** the source of the empty one stays with `kubectl`, because the API server allows it
+
+#### Scenario: A variable that was moved to another source
+
+- **WHEN** the render reads a variable from a Secret and `kubectl` made it read a ConfigMap
+- **THEN** the patch moves only the ConfigMap source
+
 #### Scenario: A volume with another source
 
 - **WHEN** `kubectl` gave a rendered volume another kind of source, whichever of the two the answer names
-- **THEN** the patch moves only that source, also when the answer says too that the mount finds no volume
+- **THEN** the patch moves only that source, also when the answer says too that a mount finds no volume
+- **AND** each mount of that volume that was added by hand stays, in whatever container it is
+
+#### Scenario: A detail of a volume or a probe
+
+- **WHEN** `kubectl` changed only a detail of a volume source or a probe kind, and the render has another one
+- **THEN** the patch moves the old one, also when the answer says too that it is incomplete
 
 #### Scenario: A probe of another kind
 
