@@ -1,0 +1,130 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-31T15:18:29Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-31T15:18:29Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":8080,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:port": {},
+                  "f:protocol": {}
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-31T15:18:29Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":8080,\"protocol\":\"TCP\"}": {
+                  "f:targetPort": {}
+                }
+              }
+            }
+          },
+          "manager": "some-ui",
+          "operation": "Update",
+          "time": "2026-12-31T15:18:29Z"
+        }
+      ],
+      "name": "a",
+      "namespace": "default",
+      "resourceVersion": "222",
+      "uid": "b8afe812-0e65-4bb1-8870-bc802509da08"
+    },
+    "spec": {
+      "clusterIP": "10.0.17.29",
+      "clusterIPs": [
+        "10.0.17.29"
+      ],
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "protocol": "TCP",
+          "targetPort": 9000
+        }
+      ],
+      "selector": {
+        "app": "a"
+      },
+      "sessionAffinity": "None",
+      "type": "ClusterIP"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Service \"a\" is invalid: spec.ports[1].name: Duplicate value: \"http\"",
+    "reason": "Invalid",
+    "details": {
+      "name": "a",
+      "kind": "Service",
+      "causes": [
+        {
+          "reason": "FieldValueDuplicate",
+          "message": "Duplicate value: \"http\"",
+          "field": "spec.ports[1].name"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "a",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "port": 9090,
+          "targetPort": 80
+        }
+      ],
+      "selector": {
+        "app": "a"
+      }
+    }
+  }
+}

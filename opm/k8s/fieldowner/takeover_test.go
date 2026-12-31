@@ -323,13 +323,24 @@ func TestTakeOverRefused(t *testing.T) {
 		assertTakeover(t, in, taken{"kubectl-patch", update, containerPort("shop", 80, "UDP")})
 	})
 
-	t.Run("a manager that holds only a field of the entry does not hold the entry", func(t *testing.T) {
-		in := refused(t, patched)
-		editManaged(&in, alsoHeldBy("some-ui"))
-		editEntry(t, &in, "some-ui", func(m *metav1.ManagedFieldsEntry) {
-			replaceFields(t, m, `{".":{},"f:containerPort":{},"f:name":{},"f:protocol":{}}`, `{"f:hostPort":{}}`)
+	for name, tt := range map[string]struct {
+		recorded string
+		entry    listEntry
+	}{
+		"a container port": {"container-port-with-field-of-other-program", containerPort("shop", 8080, "TCP")},
+		"a Service port":   {"service-port-with-field-of-other-program", servicePort(8080)},
+	} {
+		t.Run("every manager is allowed, and one that holds only a field of "+name+" is named", func(t *testing.T) {
+			in := refused(t, tt.recorded)
+			in.From = anyone
+			assertTakeover(t, in, taken{"kubectl-patch", update, tt.entry}, taken{"some-ui", update, tt.entry})
 		})
-		assertTakeover(t, in, byPatch)
+	}
+
+	t.Run("another command of kubectl holds only a field of the entry", func(t *testing.T) {
+		in := refused(t, "container-port-with-field-of-other-program")
+		editEntry(t, &in, "some-ui", func(m *metav1.ManagedFieldsEntry) { m.Manager = "kubectl-edit" })
+		assertTakeover(t, in, byPatch, taken{"kubectl-edit", update, containerPort("shop", 8080, "TCP")})
 	})
 
 	t.Run("another program that holds the name of a second port too does not hold that port", func(t *testing.T) {
@@ -496,6 +507,12 @@ func TestTakeOverRefusedNoAction(t *testing.T) {
 		}},
 		{"another program holds the port beside kubectl", func(_ *testing.T, in *fieldowner.TakeoverInput) {
 			editManaged(in, alsoHeldBy("some-ui"))
+		}},
+		{"another program holds only a field of the container port", func(t *testing.T, in *fieldowner.TakeoverInput) {
+			*in = refused(t, "container-port-with-field-of-other-program")
+		}},
+		{"another program holds only a field of the Service port", func(t *testing.T, in *fieldowner.TakeoverInput) {
+			*in = refused(t, "service-port-with-field-of-other-program")
 		}},
 		{"a runtime that is not passed holds the port", func(t *testing.T, in *fieldowner.TakeoverInput) {
 			*in = refused(t, "container-port-controller-only")

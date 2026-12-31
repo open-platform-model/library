@@ -46,7 +46,7 @@ type Takeover struct {
 
 // TakenField is one list entry, or one field of it, that a takeover takes from a field manager.
 type TakenField struct {
-	// Manager is the field manager that held the entry.
+	// Manager is the field manager that held the entry, or a field in it.
 	Manager string
 	// Field is the path of what was held, list keys in brackets, such as
 	// .spec.ports[port=80,protocol="TCP"].
@@ -72,10 +72,10 @@ type TakenField struct {
 //
 // It returns false when the takeover would not help: a cause of the refusal
 // has another reason, the render makes the same mistake itself, or a manager
-// that may not be taken from holds the entry too. To name that manager in a
-// message, call it again with a From that allows every manager. It also
-// returns false when the ownership cannot be read or was written at another
-// API version.
+// that may not be taken from holds the entry too, or only a field in it, which
+// would go away with it. To name that manager in a message, call it again with
+// a From that allows every manager. It also returns false when the ownership
+// cannot be read or was written at another API version.
 //
 // Pass every error that the API server answered with, and not only that of an
 // invalid object: a node port that is there twice is an internal error.
@@ -83,7 +83,8 @@ type TakenField struct {
 // The frontend sends the patch as a JSON merge patch, asks the API server for
 // a dry run again, and applies. On a conflict it reads the object again and
 // repeats the dry run. The patch changes no value: when the second dry run is
-// refused, the object runs on as it was.
+// refused, the object runs on as it was. The ownership stays moved, and the
+// next apply that goes through removes what was taken.
 func TakeOverRefused(in TakeoverInput) (Takeover, bool) {
 	causes := refusalCauses(in.Refusal)
 	if len(causes) == 0 || !in.judgeable() || in.Live.GetResourceVersion() == "" ||
@@ -664,11 +665,11 @@ func same(a, b any) bool {
 	return errX == nil && errY == nil && string(x) == string(y)
 }
 
-// holds reports whether a field set has what stands at path: a field, also when
-// it has only something below it, or a list entry itself.
+// holds reports whether a field set has what stands at path, or something below
+// it, which goes away too.
 func holds(set map[string]any, path []string) bool {
-	below, ok := value(set, path).(map[string]any)
-	return ok && (listKeys(path[len(path)-1]) == nil || itself(below))
+	_, ok := value(set, path).(map[string]any)
+	return ok
 }
 
 // itself reports whether the holder of the fields below a list entry has the
