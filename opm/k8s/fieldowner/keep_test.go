@@ -1,10 +1,12 @@
 package fieldowner_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/library/opm/k8s/fieldowner"
@@ -97,6 +99,51 @@ func TestKeepSetByHand(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, live, tt.live, "the live object is not modified")
 			assert.Equal(t, rendered, tt.rendered, "the rendered object is not modified")
+		})
+	}
+}
+
+// TestKeepSetByHand_StaysThroughATakeover has one kubectl command that changed
+// a port and set the mark, so that one field manager holds both. The module
+// says "false". The takeover moves the port and not the mark, or the next
+// apply would take the mark for one of the runtimes' own and take it off.
+func TestKeepSetByHand_StaysThroughATakeover(t *testing.T) {
+	for _, name := range []string{"service-port-patched", patched} {
+		t.Run(name, func(t *testing.T) {
+			in := refused(t, name)
+			in.Live.SetAnnotations(map[string]string{keepKey: "true"})
+			in.Rendered.SetAnnotations(map[string]string{keepKey: "false"})
+			managed := in.Live.GetManagedFields()
+			held := false
+			for i, m := range managed {
+				if m.Manager != "kubectl-patch" {
+					continue
+				}
+				var fields map[string]any
+				require.NoError(t, json.Unmarshal(m.FieldsV1.GetRawBytes(), &fields))
+				fields["f:metadata"] = map[string]any{"f:annotations": map[string]any{"f:" + keepKey: map[string]any{}}}
+				raw, err := json.Marshal(fields)
+				require.NoError(t, err)
+				managed[i].FieldsV1 = metav1.NewFieldsV1(string(raw))
+				held = true
+			}
+			require.True(t, held, "kubectl-patch holds the changed port")
+			in.Live.SetManagedFields(managed)
+			require.True(t, fieldowner.KeepSetByHand(in.Input), "before the takeover")
+
+			got, ok := fieldowner.TakeOverRefused(in)
+			require.True(t, ok, "the port is taken")
+			for _, f := range got.Fields {
+				assert.NotContains(t, f.Field, "annotations")
+			}
+			var patch struct {
+				Metadata struct {
+					ManagedFields []metav1.ManagedFieldsEntry `json:"managedFields"`
+				} `json:"metadata"`
+			}
+			require.NoError(t, json.Unmarshal(got.Patch, &patch))
+			in.Live.SetManagedFields(patch.Metadata.ManagedFields)
+			assert.True(t, fieldowner.KeepSetByHand(in.Input), "after the takeover")
 		})
 	}
 }
