@@ -7,7 +7,7 @@
 ## What Changes
 
 - `health.Failed` says whether Kubernetes reports that an object has failed for good, and why: a Job that ended in failure, or a Deployment past its progress deadline. Everything else that is not healthy is "not yet".
-- `health.Evaluate` answers `NotReady` for a custom resource whose status is about an earlier generation than the object has.
+- `health.Evaluate` answers `NotReady` for an object whose status is about an earlier generation than the object has. This holds for every kind without a rule of its own: custom resources, and also kinds such as a ReplicaSet, a HorizontalPodAutoscaler or a Pod.
 
 Out of scope: typical signs of trouble, such as a pod that crashes again and again. An app that crashes twice until its database is up is not broken. A custom resource with neither a `Ready` condition nor an observed generation still counts as applied.
 
@@ -24,7 +24,7 @@ None.
 
 ### Modified Capabilities
 
-- `kubernetes-tier`: the verdict on a failed object, and the rule for custom resources.
+- `kubernetes-tier`: the verdict on a failed object, and the rule for kinds without a rule of their own.
 
 ## Enhancement
 
@@ -33,4 +33,4 @@ None.
 ## Impact
 
 - Package: `opm/k8s/health`. Consumers: the CLI and the controller.
-- SemVer: MINOR. Names are added, none is removed or changed. A custom resource can read `NotReady` for a while where it read `Ready` or `Applied`.
+- SemVer: MINOR. Names are added, none is removed or changed. An object of a kind without a rule of its own can read `NotReady` for a while where it read `Ready` or `Applied`.

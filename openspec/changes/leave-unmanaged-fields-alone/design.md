@@ -56,5 +56,5 @@ A few maps are owned as a whole, such as a node selector. When another program h
 
 ### What counts as a difference
 
-**Decision**: A value that the API server filled in and no manager holds is none, and neither is another way to write the same quantity under `limits`, `requests` or `sizeLimit`.
+**Decision**: A value that the API server filled in and no manager holds is none, and neither is another way to write the same quantity under `limits`, `requests`, `sizeLimit`, `hard` or `capacity`.
 **Rationale**: Otherwise OPM would name a whole block, such as `.resources`, on each apply for ever.

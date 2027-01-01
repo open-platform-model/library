@@ -179,7 +179,7 @@ The annotation a user sets on a live object, with an instance UUID as value, to 
 _Avoid_: Takeover flag, claim label
 
 **Unmanaged field**:
-A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster.
+A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster. Only when the module drops the list entry around it does the field go with the entry.
 _Avoid_: Ignored field, drift exception
 
 **Disk guard**:

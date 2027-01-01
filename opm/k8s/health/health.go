@@ -24,7 +24,8 @@ const (
 	Missing Status = "Missing"
 	// Applied means the resource exists on the cluster and has no
 	// readiness concept (RBAC, identity, config, networking objects, custom
-	// resources that report no Ready condition). It says the object was
+	// resources that report no Ready condition). An object whose status is
+	// about an earlier generation is NotReady instead. It says the object was
 	// applied, nothing more, and counts as healthy.
 	Applied Status = "Applied"
 	// Bound means a PersistentVolumeClaim is bound to a PersistentVolume.
@@ -310,7 +311,8 @@ func evaluateJobHealth(resource *unstructured.Unstructured) Status {
 	return NotReady
 }
 
-// evaluateCustomHealth checks for a Ready condition on custom resources.
+// evaluateCustomHealth checks for a Ready condition on every kind without a rule
+// of its own: custom resources, and kinds such as a ReplicaSet or a Pod.
 // If no Ready condition exists, treats the resource as passive (Applied).
 // A status that says it is about an earlier generation is NotReady either way.
 func evaluateCustomHealth(resource *unstructured.Unstructured) Status {

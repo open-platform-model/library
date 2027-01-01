@@ -158,6 +158,14 @@ A finding quotes a value that the user wrote, as a literal at the field, only wh
 
 While a module or catalog is built, the constants of its own code are shown. A field in `debugValues` shows no value, but a value of `debugValues` that the module's own code reads, or unifies into `#config`, is part of that code and can be shown: it is the author's own file. In every other case the finding names the type and not the value (`got a string, want int`): a render, a package that does not build for another reason than its values, the build of a module or catalog, a group of fields or a list, a conflict that the merge of values sources reports before the schema is applied, and any error that does not come from the kernel. Constants and bounds that stand in the schema of the field are shown, and the names of fields and keys are always shown, also one that a module builds from a secret value. Where a group of fields is wanted and the schema declares them, the finding names up to four (`values.image: got a string, want a group of fields: repository, tag, digest`); it names none for a secret.
 
+## Upgrading to the release after 1.6.1
+
+No Go API changes or goes away. A frontend that targets Kubernetes should check:
+
+- New: `fieldowner.KeepUnmanaged` leaves the fields alone that an object names in the annotation `opmodel.dev/unmanaged-fields`. Call it for each object before the other questions of `fieldowner`, and pass its `Apply` on to them as `Rendered`. Apply `Apply` in place of the render, with the resource version of the live object that you read. After a conflict read the object again, and begin again from the render, not from an earlier `Apply`. Show `NotFound` and `Differs` to the user: they hold names of fields and never a value.
+- New: `health.Failed` says whether Kubernetes reports that an object failed for good, with `ReasonJobFailed` or `ReasonProgressDeadlineExceeded`. Use it to end a wait early. Read the object after the apply: an older one can still tell of the version before. `Evaluate` goes on answering `NotReady` for such an object.
+- `health.Evaluate` now answers `NotReady` for an object of a kind without a rule of its own, such as a custom resource, while its `status.observedGeneration` or that of its `Ready` condition is an earlier one. Before, it answered `Ready` or `Applied`. A wait can take longer, and ends when the controller of that object has seen the change.
+
 ## Upgrading to 1.6.1
 
 No Go API changes or goes away. A frontend that targets Kubernetes should check:

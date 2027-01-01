@@ -9,8 +9,9 @@
 // with a ready count and a total. [Failed] tells an object that Kubernetes gave
 // up on, such as a Job that ended in failure, from one that is not ready yet,
 // and [ProgressDeadlineExceeded] a stalled Deployment rollout from one still in
-// progress. A custom resource whose status is about an earlier generation is
-// not ready.
+// progress. An object of a kind without a rule of its own, such as a custom
+// resource or a ReplicaSet, is not ready while its status is about an earlier
+// generation.
 //
 // The package is pure. It reads no cluster, waits for nothing and polls
 // nothing: the caller fetches each live object with its own client and passes
@@ -26,8 +27,8 @@ package health
 // Maintainer note, kept out of the package doc because it publishes into the
 // Library reference: the evaluator was ported from the cli's
 // internal/kubernetes/health.go at cli commit bd4d1a7c under ADR-011, with its
-// status strings unchanged and its rules, except that a custom resource is also
-// held against its generation. Once the cli has deleted its copy, this
+// status strings unchanged and its rules, except that an object of a kind
+// without a rule of its own is also held against its generation. Once the cli has deleted its copy, this
 // package is the only home of those rules and strings, and a fix lands here
 // alone; until then, a fix to either copy is ported to the other by hand. The
 // status strings are the cli's `opm instance status -o json|yaml` output, so

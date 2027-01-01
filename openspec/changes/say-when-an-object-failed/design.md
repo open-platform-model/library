@@ -15,7 +15,7 @@
 
 ### What says that a status is about an earlier generation
 
-**Context**: Custom resources record the generation that their controller saw in `status.observedGeneration`, in the condition, in both or nowhere.
+**Context**: Kinds without a rule of their own, custom resources above all, record the generation that their controller saw in `status.observedGeneration`, in the condition, in both or nowhere.
 **Decision**: Each of the two counts when it is there and smaller than `metadata.generation`. In the conditions, only the one of `Ready` counts. The rule holds also without a `Ready` condition. Where neither is there, the object is judged as before.
 **Rationale**: A status that says itself that it is old proves nothing. One that says nothing cannot be held against its controller.
 

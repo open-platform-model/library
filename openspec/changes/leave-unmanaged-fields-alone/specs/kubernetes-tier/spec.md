@@ -84,7 +84,7 @@ The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, o
 - **THEN** the object to apply has the live value of that key under `data` and the key no longer under `stringData`
 
 ### Requirement: A field that another program holds is left out
-The object to apply SHALL lack a named field, or the part of it, that a field manager other than the passed ones and those of `kubectl` holds, and SHALL keep the keys that name a list entry. Where the managed fields cannot be read, the object to apply SHALL have the live value.
+The object to apply SHALL lack a named field, or the part of it, that a field manager other than the passed ones and those of `kubectl` holds, and SHALL keep the keys that name a list entry. A named key of a map that is owned as a whole SHALL keep its live value when the render has another key of that map. Where the managed fields cannot be read, the object to apply SHALL have the live value.
 
 #### Scenario: The other program applies again
 
@@ -100,6 +100,11 @@ The object to apply SHALL lack a named field, or the part of it, that a field ma
 
 - **WHEN** another program applied a node selector, a line names one key of it, and the render has no other key
 - **THEN** the object to apply has no node selector
+
+#### Scenario: The render has another key of that map
+
+- **WHEN** another program applied a node selector, a line names one key of it, and the render has another key
+- **THEN** the object to apply has the named key with its live value beside the other key
 
 #### Scenario: The ownership is not known
 
@@ -138,7 +143,7 @@ The verdict SHALL return each line, as it was written, that names no field of th
 - **THEN** the line is returned as not found, and the object to apply is as rendered
 
 ### Requirement: The fields that differ are named without a value
-The verdict SHALL return each named field whose live value is not the one of the render, once, in the form of Kubernetes, and never a value. A value that the API server filled in and that no manager holds SHALL be no difference.
+The verdict SHALL return each named field whose live value is not the one of the render, once, in the form of Kubernetes, and never a value. A value that the API server filled in and that no manager holds SHALL be no difference, and neither SHALL an amount that is written in another way.
 
 #### Scenario: One of two fields differs
 
@@ -148,6 +153,11 @@ The verdict SHALL return each named field whose live value is not the one of the
 #### Scenario: Kubernetes filled in a default
 
 - **WHEN** a line names a port whose protocol the render leaves out
+- **THEN** it is not returned as different
+
+#### Scenario: The same amount in other words
+
+- **WHEN** a line names a CPU request that is `1` in the live object and `1000m` in the render
 - **THEN** it is not returned as different
 
 ### Requirement: OPM writes no mark that the module does not set

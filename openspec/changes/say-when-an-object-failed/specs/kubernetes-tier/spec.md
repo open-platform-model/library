@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Readiness statuses and evaluation rules are the cli's
-A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, except that an object of a kind without a rule of its own is also held against its generation. Source: enhancement 0012; ADR-013, decision f5.
+A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, except that an object of a kind without a rule of its own is also held against its generation. Source: enhancement 0012 (the fenced Kubernetes tier); ADR-013, decision f5.
 
 #### Scenario: The status strings match the cli's output
 
@@ -12,7 +12,7 @@ A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`,
 
 ### Requirement: Any other kind reports its Ready condition
 Any kind that no other requirement judges SHALL be `NotReady` when its status is about an earlier generation (Requirement: A status about an earlier generation is not ready). Otherwise it SHALL be `Ready` when its `Ready` condition is `True`, `NotReady` when that condition has any other status, and `Applied` when it has no `Ready` condition.
-**Source**: enhancement 0012; ADR-013, decision f5.
+**Source**: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module"); ADR-013, decision f5.
 
 #### Scenario: A custom resource without a Ready condition counts as applied
 
