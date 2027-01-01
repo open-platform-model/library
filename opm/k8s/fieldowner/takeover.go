@@ -499,7 +499,7 @@ func (s site) entries() []site {
 	var out []site
 	for _, key := range slices.Sorted(maps.Keys(s.held)) {
 		if listKeys(key) != nil {
-			out = append(out, s.child(key, find(is, key), find(ours, key)))
+			out = append(out, s.child(key, entryOf(is, key), entryOf(ours, key)))
 		}
 	}
 	return out
@@ -611,29 +611,6 @@ func (e site) excluded(message string, field []string) [][]string {
 	return out
 }
 
-// find returns the entry of list that a managed-fields key names, or nil. A
-// protocol that is not set is TCP, the only list key the API server defaults.
-func find(list []any, key string) any {
-	want := listKeys(key)
-	if len(want) == 0 {
-		return nil
-	}
-	for _, e := range list {
-		match := true
-		for k, v := range want {
-			have := value(e, []string{k})
-			if k == "protocol" {
-				have = protocol(e)
-			}
-			match = match && same(have, v)
-		}
-		if match {
-			return e
-		}
-	}
-	return nil
-}
-
 // listKeys reads a managed-fields key of the form k:{...}, and returns nil for
 // every other one.
 func listKeys(key string) map[string]any {
@@ -720,6 +697,10 @@ func merge(to, from map[string]any) {
 func fieldPath(path []string) string {
 	var b strings.Builder
 	for _, p := range path {
+		if v, ok := strings.CutPrefix(p, "v:"); ok {
+			b.WriteString("[=" + v + "]")
+			continue
+		}
 		keys := listKeys(p)
 		if keys == nil {
 			b.WriteString("." + strings.TrimPrefix(p, "f:"))

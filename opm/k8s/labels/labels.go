@@ -67,7 +67,9 @@ const (
 	AnnotationAdopt = "opmodel.dev/adopt"
 
 	// AnnotationUnmanagedFields names fields of its object that OPM leaves
-	// alone, one in each line.
+	// alone, one in each line and written as the API server writes them in a
+	// conflict, such as .spec.replicas. OPM never writes one that the module
+	// does not set.
 	AnnotationUnmanagedFields = "opmodel.dev/unmanaged-fields"
 )
 

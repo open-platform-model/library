@@ -363,6 +363,11 @@ func TestKeepUnmanaged(t *testing.T) {
 
 func TestKeepUnmanagedEmptyList(t *testing.T) {
 	absent := func(in fieldowner.Input) { unstructured.RemoveNestedField(in.Live.Object, "spec", "parts") }
+	// The render states both keys: nothing in the live object would say which
+	// zone an entry without one has.
+	stated := func(in fieldowner.Input) {
+		in.Rendered.Object["spec"].(map[string]any)["parts"].([]any)[0].(map[string]any)["zone"] = "main"
+	}
 	for _, tt := range []struct {
 		name  string
 		alter func(fieldowner.Input)
@@ -370,8 +375,8 @@ func TestKeepUnmanagedEmptyList(t *testing.T) {
 	}{
 		{"the list is empty", nil, ".spec.parts"},
 		{"the list is absent", absent, ".spec.parts"},
-		{"an entry of the empty list", nil, `.spec.parts[name="x",zone="main"]`},
-		{"an entry of the absent list", absent, `.spec.parts[name="x",zone="main"]`},
+		{"an entry of the empty list", stated, `.spec.parts[name="x",zone="main"]`},
+		{"an entry of the absent list", func(in fieldowner.Input) { absent(in); stated(in) }, `.spec.parts[name="x",zone="main"]`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			in, _ := unmanaged(t, emptyList)
@@ -386,6 +391,17 @@ func TestKeepUnmanagedEmptyList(t *testing.T) {
 			assert.Empty(t, got.NotFound)
 		})
 	}
+}
+
+// TestKeepUnmanagedKeyNotKnown holds that an entry without one of its keys is
+// not guessed at when no field set says what the API server fills in.
+func TestKeepUnmanagedKeyNotKnown(t *testing.T) {
+	line := `.spec.parts[name="x",zone="main"]`
+	in, _ := unmanaged(t, emptyList)
+	annotate(in.Live, line)
+	got := keep(t, in)
+	assertApplies(t, in.Rendered, got.Apply)
+	assert.Equal(t, []string{line}, got.NotFound)
 }
 
 func TestKeepUnmanagedOwnershipNotKnown(t *testing.T) {

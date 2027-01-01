@@ -178,6 +178,10 @@ _Avoid_: Permission, policy check
 The annotation a user sets on a live object, with an instance UUID as value, to let that instance apply over an object it does not own.
 _Avoid_: Takeover flag, claim label
 
+**Unmanaged field**:
+A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster.
+_Avoid_: Ignored field, drift exception
+
 **Disk guard**:
 The pure rule in `opm/k8s/disks` that refuses, before the first write, a new version whose StatefulSet would mount another claim than the one that holds the data. It returns one **move** for each such volume.
 _Avoid_: Data policy, volume check
