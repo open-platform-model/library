@@ -178,6 +178,10 @@ _Avoid_: Permission, policy check
 The annotation a user sets on a live object, with an instance UUID as value, to let that instance apply over an object it does not own.
 _Avoid_: Takeover flag, claim label
 
+**Keep annotation**:
+The annotation a module author or a user sets on an object so that OPM does not delete it. An object that it holds is **marked to stay**, and is still the instance's own.
+_Avoid_: Delete protection, resource policy, pin
+
 **Namespace mark**:
 One of the two annotations a user sets on a Kubernetes Namespace, `opmodel.dev/suspend` and `opmodel.dev/prune`, to suspend its apps or to say whether their objects are deleted.
 _Avoid_: Namespace label, policy, tenant setting

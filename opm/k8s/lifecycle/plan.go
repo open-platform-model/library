@@ -47,7 +47,8 @@ type DeletionPlan struct {
 // each live object's UUID label; empty disables that comparison. It is also
 // compared with the live adopt annotation ([ownership.CanDelete]): an
 // annotation naming another instance skips the step as adopted-elsewhere,
-// and with an empty ownerUUID every non-blank annotation does.
+// and with an empty ownerUUID every non-blank annotation does. An object of the
+// instance that the keep annotation holds is skipped as marked-keep.
 func NewDeletionPlan(entries []inventory.Entry, policy Policy, ownerUUID string) DeletionPlan {
 	steps := make([]Step, len(entries))
 	for i, e := range entries {

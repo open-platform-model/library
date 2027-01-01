@@ -649,12 +649,12 @@ The aggregate of a list of statuses and a count of tracked objects that have no 
 - **THEN** it reports true for the first and false for the second, and `Evaluate` reports `NotReady` for both
 
 ### Requirement: The ownership verdicts are pure functions of explicit inputs
-The library SHALL provide `opm/k8s/ownership` with a per-object delete verdict and a per-object apply verdict, as pure functions of explicit inputs. Each reason SHALL be a string equal to the contract literal for it. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply"), ADR-008, ADR-011.
+The library SHALL provide `opm/k8s/ownership` with a per-object delete verdict and a per-object apply verdict, as pure functions of explicit inputs. Each reason SHALL be a string equal to the contract literal for it, and the literal of a kept object is `marked-keep`. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply"), ADR-008, ADR-011.
 
 #### Scenario: Reasons are the contract's literals
 
 - **WHEN** a test reads the skip and refusal reason constants
-- **THEN** the skip reasons are `safety-excluded`, `already-absent`, `not-opm-managed`, `owner-mismatch` and `adopted-elsewhere`
+- **THEN** the skip reasons are `safety-excluded`, `already-absent`, `not-opm-managed`, `owner-mismatch`, `adopted-elsewhere` and `marked-keep`
 - **AND** the refusal reasons are `terminating`, `foreign-object`, `other-instance` and `adopted-elsewhere`
 
 ### Requirement: The ownership package performs no I/O and never modifies the live object
@@ -679,7 +679,7 @@ Each input (Requirement: The ownership verdicts are pure functions of explicit i
 - **THEN** the input names it by group, kind, namespace and name and carries the live object as the frontend read it with its own client, absent when the read found nothing, together with the judging instance's UUID
 
 ### Requirement: The delete verdict decides in a fixed order
-The delete verdict SHALL decide in the order that scenario "The delete verdict order" lists and stop at the first match: skip as `safety-excluded`, `already-absent`, `not-opm-managed`, `owner-mismatch` or `adopted-elsewhere`, otherwise proceed. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
+The delete verdict SHALL decide in the order that scenario "The delete verdict order" lists and stop at the first match: skip as `safety-excluded`, `already-absent`, `not-opm-managed`, `owner-mismatch`, `adopted-elsewhere` or `marked-keep`, otherwise proceed. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
 
 #### Scenario: A protected kind is skipped without a live read
 
@@ -709,14 +709,20 @@ The delete verdict SHALL decide in the order that scenario "The delete verdict o
 - **AND** it skips as `not-opm-managed` when the live managed-by label is not an OPM runtime's value
 - **AND** it skips as `owner-mismatch` when the live UUID label and the instance's UUID are both non-empty and differ
 - **AND** it skips as `adopted-elsewhere` when the live adopt annotation, compared with surrounding whitespace trimmed, is non-blank and differs from the instance's UUID
+- **AND** it skips as `marked-keep` when the live keep annotation is there with a value other than `false` and the live object has no deletion timestamp
 - **AND** otherwise it proceeds
+
+#### Scenario: An earlier reason wins over the mark
+
+- **WHEN** a live object carries `opmodel.dev/keep` with the value `true`, and it is a CustomResourceDefinition, or its managed-by label is `helm`, or its UUID label names another instance, or its adopt annotation names another instance
+- **THEN** the verdict skips as `safety-excluded`, `not-opm-managed`, `owner-mismatch` or `adopted-elsewhere`, and never as `marked-keep`
 
 ### Requirement: Empty UUIDs and blank annotations pass the delete verdict
 An empty UUID on either side SHALL pass the owner comparison. A blank adopt annotation SHALL pass the adoption comparison, and with an empty instance UUID any non-blank adopt annotation SHALL count as another instance's, since an empty UUID can never be the one an annotation names. Source: enhancement 0012 ("The library owns the whole deletion sequence but only the per-object verdict and the order for apply").
 
 #### Scenario: An empty UUID on either side passes
 
-- **WHEN** the live Deployment is OPM-managed, carries no adopt annotation, and either its UUID label or the instance UUID is empty
+- **WHEN** the live Deployment is OPM-managed, carries no adopt annotation and no keep annotation, and either its UUID label or the instance UUID is empty
 - **THEN** the verdict proceeds
 
 #### Scenario: An empty instance UUID skips an annotated object
@@ -734,7 +740,7 @@ The owner comparison and the adoption comparison are those of requirement "Empty
 
 #### Scenario: An annotation naming this instance changes nothing on delete
 
-- **WHEN** the live Deployment is OPM-managed, carries UUID label `u-9`, and its adopt annotation is `u-9`, for instance UUID `u-9`
+- **WHEN** the live Deployment is OPM-managed, carries UUID label `u-9` and no keep annotation, and its adopt annotation is `u-9`, for instance UUID `u-9`
 - **THEN** the verdict proceeds
 
 ### Requirement: A prune or an instance deletion leaves an object handed to another instance
@@ -1095,7 +1101,7 @@ Every step that is not safety-excluded SHALL be read before it is judged, and th
 
 #### Scenario: An owned object is read, then deleted with Foreground propagation
 
-- **WHEN** a Deployment step is read and the live object is OPM-managed, carries the plan's instance UUID and has UID `u1`
+- **WHEN** a Deployment step is read and the live object is OPM-managed, carries the plan's instance UUID and no adopt or keep annotation, and has UID `u1`
 - **THEN** the next action deletes that Deployment with Foreground propagation and a precondition on UID `u1`
 
 #### Scenario: A foreign object is skipped with the verdict's reason
@@ -1544,7 +1550,7 @@ A failure (Requirement: One export returns each rendered object's JSON, decoded 
 - **THEN** the export fails with an error that names its position, and does not panic
 
 ### Requirement: The field owner verdicts read the managed fields and perform nothing
-`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object, and it SHALL give no action when the managed fields of the live object are absent or cannot be read, when the object does not exist, or when it is being deleted.
+`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object, and it SHALL give no action when the managed fields of the live object are absent or cannot be read, when the object does not exist, or when it is being deleted. The one exception is `fieldowner.KeepSetByHand`: a mark whose owner is not known counts as set by hand.
 
 #### Scenario: Unreadable ownership gives no action
 
@@ -1741,3 +1747,345 @@ The claim that holds the data SHALL be the one the live StatefulSet uses for the
 - **WHEN** the claim that holds the data does not carry the instance label
 - **THEN** the message names it and gives no command that deletes it
 - **AND** where it says that the StatefulSet can be deleted, it says that the data stays on that claim and the app starts without it
+
+### Requirement: A refused apply takes over the list entry in its way
+When the API server refused an apply because of a duplicate value in a list with keys, `opm/k8s/fieldowner` SHALL return a patch that moves the ownership of each colliding entry into the Apply entry of the applying manager, creating that entry when it is absent. The package SHALL also return the manager and the path of each entry it takes.
+
+#### Scenario: A port changed with kubectl
+
+- **WHEN** `kubectl edit` changed the port `http` of a container or of a Service, and the apply of another port of that name was refused
+- **THEN** the patch moves the port that `kubectl-edit` holds to the applying manager
+- **AND** the result names `kubectl-edit` and the path of the port
+
+#### Scenario: Additions by hand stay
+
+- **WHEN** a second port with a name of its own, a variable and a container were also added with `kubectl`
+- **THEN** the managers that added them still hold them
+
+### Requirement: Only an entry that the apply cannot remove collides
+An entry SHALL count as colliding when the render does not have it, when something else than the Apply entry of the applying manager holds the entry itself, and when it has the refused field, also after the apply, at the value of a rendered entry of the same list. For a host port or a node port, the protocol and the host address after the apply SHALL be the same too.
+
+#### Scenario: One host port for two protocols
+
+- **WHEN** the render or `kubectl` has a TCP and a UDP port with the same host port, and the container port of the TCP one was changed with `kubectl`
+- **THEN** the patch moves only the port that collides
+
+#### Scenario: The next version changes a second port itself
+
+- **WHEN** `kubectl` changed one port, and the render has new numbers for that port and for another one that nobody changed
+- **THEN** the patch moves only the port that `kubectl` holds
+
+#### Scenario: Another program holds a field of a second port
+
+- **WHEN** `kubectl` changed one port, another program set a field of a second port, and the render has new numbers for both
+- **THEN** the patch moves the port that `kubectl` holds, because the apply removes the other one by itself
+
+#### Scenario: Only the applying program holds the name
+
+- **WHEN** `kubectl` holds a second port without its name, the applying program holds that name, and the render gives the name to another port
+- **THEN** the second port stays with `kubectl`, because the apply removes the name by itself
+
+#### Scenario: A container added by hand has the host port
+
+- **WHEN** a container added by hand has a host port that the next version wants for a container of the render
+- **THEN** there is no takeover
+
+#### Scenario: The other runtime holds the port
+
+- **WHEN** only the other OPM runtime holds the port, and the applying one has no managed-fields entry
+- **THEN** the patch gives the applying manager an Apply entry with that port, whatever managers the caller allows
+
+### Requirement: The takeover patch holds only for the object that was read
+The patch SHALL be a JSON merge patch of `metadata.managedFields` that carries the resource version and the uid of the live object. It SHALL change no other field, and the same input SHALL give the same patch.
+
+#### Scenario: Only the ownership moves
+
+- **WHEN** a takeover is returned
+- **THEN** the patch holds the managed fields, the resource version and the uid, and nothing else
+
+### Requirement: A takeover is refused where it would not help
+The package SHALL take entries only from the managers the caller passes as OPM runtimes and from those the caller's function allows. It SHALL give no action when the package has no answer to a cause of the refusal, when the answer names more places than the package found entries for, when the render repeats the value itself, or when a manager that is not allowed holds what would be taken too.
+
+#### Scenario: Another program changed the port
+
+- **WHEN** a manager that is not allowed holds the colliding port, alone or beside `kubectl`
+- **THEN** there is no takeover
+- **AND** the same call with a function that allows every manager names that manager
+
+#### Scenario: The module has the mistake
+
+- **WHEN** the render itself has two ports of the same name, or a second cause of the refusal is another mistake in the render than a missing name of a Service port
+- **THEN** there is no takeover
+
+#### Scenario: Another program holds only a field of the entry
+
+- **WHEN** `kubectl` holds the colliding port itself, and a manager that is not allowed holds only a field of it, such as the host port
+- **THEN** there is no takeover, because the field would go away with the port
+- **AND** the same call with a function that allows every manager names that manager
+
+#### Scenario: A mistake that shows only in the next dry run
+
+- **WHEN** the API server would refuse the apply for something that it checks after the refusal it gave, or the render has a Service port without a name beside its other ports
+- **THEN** the takeover can be given although the apply stays refused
+- **AND** the ownership has moved, and no value has changed
+
+### Requirement: A takeover needs a refusal and an ownership it can read
+The package SHALL give no takeover when the error is not a refusal that it knows, when the managed fields cannot be read, when the applying manager or the holder of a colliding entry wrote at another API version, or when the object does not exist or is being deleted.
+
+#### Scenario: Another API version
+
+- **WHEN** the colliding entry was written at another API version than the one that is applied
+- **THEN** there is no takeover
+
+#### Scenario: Another error
+
+- **WHEN** the apply failed with a conflict
+- **THEN** there is no takeover
+
+### Requirement: The managers of kubectl are recognised
+The package SHALL report a field manager name as one of `kubectl` when it is `kubectl` or begins with `kubectl-`.
+
+#### Scenario: Names of kubectl commands
+
+- **WHEN** the name is `kubectl`, `kubectl-edit` or `kubectl-client-side-apply`
+- **THEN** it is recognised
+- **AND** `kubectlx` and `my-kubectl` are not
+
+### Requirement: A refused apply takes over a Service port or a mount that the render replaced
+When the API server refused an apply because two ports of a Service need a name, because two ports of a Service have one node port, or because a list entry names something that does not exist, `opm/k8s/fieldowner` SHALL take over the held entries to which that applies, that the render does not have, and that stand in a list or a container of the render. It SHALL give no takeover for any other required value.
+
+#### Scenario: Two Service ports without a name
+
+- **WHEN** `kubectl` changed the only port of a Service, which has no name, and the apply of another port was refused because both need one
+- **THEN** the patch moves the port that `kubectl` holds to the applying manager
+
+#### Scenario: A fixed node port
+
+- **WHEN** `kubectl` changed the port of a Service whose node port the render sets, and the apply was refused because the node port is there twice
+- **THEN** the patch moves the port that `kubectl` holds to the applying manager
+
+#### Scenario: Two Service ports, one with a fixed node port
+
+- **WHEN** `kubectl` changed two ports of a Service, the render sets the node port of one of them, and the answer names only that node port
+- **THEN** one patch moves both ports, unless the render repeats the name of a port itself
+
+#### Scenario: A node port twice, and a rendered port without a name
+
+- **WHEN** the answer names a node port that is there twice, the port of the render has no name, and another port that was added by hand stays
+- **THEN** there is no takeover
+
+#### Scenario: The host network beside host ports by hand
+
+- **WHEN** the render has the host network and `kubectl` set a host port that is not the container port
+- **THEN** there is no takeover, because the answer names only one of the wrong ports
+
+#### Scenario: A required value that the render lacks
+
+- **WHEN** the render has a probe without a kind, and a container was added by hand
+- **THEN** there is no takeover, and the container stays
+
+#### Scenario: A mount without its volume
+
+- **WHEN** `kubectl` changed the path of a mount, and the next version has neither the mount nor its volume
+- **THEN** the patch moves that mount
+- **AND** a volume and a mount that were added by hand stay with their manager
+
+#### Scenario: A container added by hand mounts the volume
+
+- **WHEN** a container that was added by hand mounts the volume that the next version drops, alone or beside a mount that was changed in a container of the render
+- **THEN** there is no takeover, because the apply would stay refused
+
+### Requirement: A refused apply takes over a field that excludes a rendered one
+When the API server refused an apply because an entry that the render has, or the source of a variable in it, holds two fields of which only one is allowed, the package SHALL take over the one that the render does not set, and nothing else of that entry. An empty text excludes nothing.
+
+#### Scenario: A variable that was pointed to a Secret
+
+- **WHEN** the render sets a value and `kubectl` set a source for the same variable, or the other way round
+- **THEN** the patch moves only the field that `kubectl` set
+- **AND** another variable added by hand stays with its manager
+
+#### Scenario: A variable that is empty in the render
+
+- **WHEN** `kubectl` set a source for a variable whose rendered value is empty, and another variable is refused
+- **THEN** the source of the empty one stays with `kubectl`, because the API server allows it
+
+#### Scenario: A variable that was moved to another source
+
+- **WHEN** the render reads a variable from a Secret and `kubectl` made it read a ConfigMap
+- **THEN** the patch moves only the ConfigMap source
+
+#### Scenario: A volume with another source
+
+- **WHEN** `kubectl` gave a rendered volume another kind of source, whichever of the two the answer names
+- **THEN** the patch moves only that source, also when the answer says too that a mount finds no volume
+- **AND** each mount of that volume that was added by hand stays, in whatever container it is
+
+#### Scenario: A detail of a volume or a probe
+
+- **WHEN** `kubectl` changed only a detail of a volume source or a probe kind, and the render has another one
+- **THEN** the patch moves the old one, also when the answer says too that it is incomplete
+
+#### Scenario: A probe of another kind
+
+- **WHEN** `kubectl` gave a rendered probe another kind, whichever of the two the answer names
+- **THEN** the patch moves only that kind, and another field of the probe set by hand stays with its manager
+
+#### Scenario: Two refusals at once
+
+- **WHEN** the port and a variable of one object were both changed, and the answer names both
+- **THEN** one patch moves both
+
+### Requirement: A value that can be meant is not taken over
+The package SHALL give no takeover for a refusal that no single field explains, and for a field that the render may not have.
+
+#### Scenario: A limit below the request
+
+- **WHEN** a memory limit set by hand is below the request of the render
+- **THEN** there is no takeover
+
+#### Scenario: A field that is not allowed there
+
+- **WHEN** the render sets a hook in an init container, which Kubernetes forbids, and `kubectl` changed other fields of that container
+- **THEN** there is no takeover
+
+### Requirement: The keep annotation key is fixed in the label vocabulary
+`opm/k8s/labels` SHALL declare the keep annotation key `opmodel.dev/keep`. The author of a module or a user sets it on an object, and OPM then does not delete that object. No function in the library SHALL set it on an object, and the package documentation SHALL say so.
+
+#### Scenario: The keep key is the fixed literal
+
+- **WHEN** a test reads the keep annotation constant
+- **THEN** it equals `opmodel.dev/keep`
+
+#### Scenario: No library code sets the keep annotation
+
+- **WHEN** every non-test Go file under `opm/` is parsed
+- **THEN** no file outside `opm/k8s/labels` spells the literal `opmodel.dev/keep`
+- **AND** no file outside `opm/k8s/labels`, `opm/k8s/ownership` and `opm/k8s/fieldowner`, which only read the key, refers to the keep annotation constant
+
+### Requirement: A mark other than false holds the object
+`ownership.MarkedKeep` SHALL report, from the annotations of an object, whether the keep annotation holds the object: it is there and its value is not exactly `false`. A value that is not allowed SHALL hold the object too, because an object that stayed by mistake can be deleted later and a deleted one does not come back.
+
+#### Scenario: The allowed values
+
+- **WHEN** the annotation is `true`
+- **THEN** the object is marked to stay
+- **AND** with the value `false`, with no keep annotation, or with no annotations at all, it is not
+
+#### Scenario: Any other value keeps the object
+
+- **WHEN** the annotation is the empty string, `yes`, `ture`, `True`, `False`, `FALSE` or `false` with a space around it
+- **THEN** the object is marked to stay
+
+### Requirement: A value of the mark that is not allowed is returned as written
+`ownership.InvalidKeep` SHALL return the value of the keep annotation as written, and true, when the annotation is there with a value that is neither `true` nor `false`. Otherwise it SHALL return the empty string and false. It SHALL compare the value exactly, in small letters and with no whitespace trimmed.
+
+#### Scenario: A value that is not allowed is reported
+
+- **WHEN** the annotation is the empty string, `yes`, `ture`, `True`, `False`, `FALSE` or `false` with a space around it
+- **THEN** the value is returned exactly as written, and reported as invalid
+
+#### Scenario: An allowed value is not reported
+
+- **WHEN** the annotation is `true` or `false`, or there is no keep annotation, or there are no annotations at all
+- **THEN** the empty string is returned, and nothing is reported as invalid
+
+### Requirement: The delete verdict leaves a marked object in place
+The delete verdict SHALL skip an object that is the instance's own and that the keep annotation holds, as `marked-keep`, whatever the kind of the object. Its message SHALL name the object and the annotation key. An object that is being deleted already SHALL proceed with the mark as without it, because nothing can stop that delete.
+
+#### Scenario: A marked object stays
+
+- **WHEN** the live `Cluster` `guestbook-db` of the group `postgresql.cnpg.io` in the namespace `club` belongs to the instance and carries `opmodel.dev/keep` with the value `true`
+- **THEN** the verdict skips as `marked-keep` with the message `Cluster/club/guestbook-db is marked with opmodel.dev/keep; left in place`
+- **AND** it carries no UID and no resourceVersion, and yields no DELETE precondition
+
+#### Scenario: The mark counts for every kind
+
+- **WHEN** the marked object of the instance is a Secret, a PersistentVolumeClaim, a Job or a Deployment
+- **THEN** the verdict skips as `marked-keep`
+
+#### Scenario: A value that is not allowed keeps the object
+
+- **WHEN** the keep annotation of the instance's own object is `ture`
+- **THEN** the verdict skips as `marked-keep`
+
+#### Scenario: An empty instance UUID does not lift the mark
+
+- **WHEN** the object is OPM-managed, carries the keep annotation `true` and no adopt annotation, and the instance UUID is empty
+- **THEN** the verdict skips as `marked-keep`
+
+#### Scenario: The value false is no mark
+
+- **WHEN** the keep annotation of the instance's own object is `false`
+- **THEN** the verdict proceeds and carries the UID and the resourceVersion of the live object
+
+#### Scenario: A marked object that is being deleted proceeds
+
+- **WHEN** the instance's own object carries the keep annotation `true` and a deletion timestamp
+- **THEN** the verdict proceeds
+
+### Requirement: A delete verdict tells whether the object is the instance's own
+`DeleteVerdict.Owned` SHALL report true when the verdict proceeds or skips as `marked-keep`, and false for every other skip. A frontend that asks the delete verdict only whether an object is the instance's own reads this answer, so a marked object does not count as somebody else's.
+
+#### Scenario: Owned for each reason
+
+- **WHEN** a test asks `Owned` of a verdict for each reason
+- **THEN** it is true for a verdict that proceeds and for `marked-keep`
+- **AND** it is false for `safety-excluded`, `already-absent`, `not-opm-managed`, `owner-mismatch` and `adopted-elsewhere`
+
+### Requirement: A deletion plan with a marked object completes
+The deletion transition SHALL report a marked object as skipped with the reason `marked-keep` and the message of the delete verdict, SHALL name no delete for it, and SHALL go on with the next step. A plan whose steps were deleted or skipped for this reason SHALL count as complete for the hold verdict.
+
+#### Scenario: One marked object in a plan
+
+- **WHEN** a plan that prunes holds a Deployment, a marked `Cluster` and a Secret of the instance, and it is advanced to its end with each object read as live and each delete successful
+- **THEN** the Deployment and the Secret are recorded as deleted, and the `Cluster` as skipped with `marked-keep`
+- **AND** no delete is named for the `Cluster`
+- **AND** the hold verdict releases with reason `cleanup-complete`
+
+#### Scenario: The reason in JSON
+
+- **WHEN** a state with the outcome of a marked object is written to JSON
+- **THEN** the `skip` field of that outcome is `marked-keep`
+
+### Requirement: A mark that a user set by hand wins over another value from the module
+`fieldowner.KeepSetByHand` SHALL report true when the keep annotation holds the live object, the rendered object carries the annotation with another value, and not only the passed field managers hold it. It makes no difference whether the rendered value holds the object too. The frontend then leaves the annotation out of what it applies, so only a user takes such a mark off.
+
+#### Scenario: A mark set with kubectl stays
+
+- **WHEN** the rendered object carries `opmodel.dev/keep` with the value `false`, and the live object carries it with the value `true`, held by `kubectl-annotate`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: A module with a wrong value does not take the mark over
+
+- **WHEN** the rendered value is `False` or `yes`, and the live value is `true`, held by `kubectl-annotate`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: The same value is shared
+
+- **WHEN** the rendered value and the live value are both `true`, and the live value is held by `kubectl-annotate`
+- **THEN** the mark is not reported as set by hand
+
+#### Scenario: A wrong value that a user set stays too
+
+- **WHEN** the rendered value is `false` or `true`, and the live value is `ture`, held by `kubectl-edit`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: A mark of an earlier version of the module may go
+
+- **WHEN** the rendered value is `false`, and the live value is `true`, held only by the field manager of the cli or of the controller
+- **THEN** the mark is not reported as set by hand
+
+#### Scenario: A user and a runtime hold the same mark
+
+- **WHEN** the rendered value is `false`, and the live value `true` is held by the field manager of the controller and by `kubectl`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: An owner that is not known counts as a user
+
+- **WHEN** the rendered value is `false`, the live value is `true`, and the live object has no managed fields that can be read, or none of them holds the annotation
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: Nothing to protect
+
+- **WHEN** the rendered object carries no keep annotation, or the same value as the live object, or the live object is not marked, does not exist, or is being deleted
+- **THEN** the mark is not reported as set by hand
