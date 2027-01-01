@@ -69,9 +69,12 @@ type Revision struct {
 // Else the newest entry takes the render digest and the catalogs of next, and
 // its times stay.
 //
-// The oldest entries above limit are dropped, but never the newest entry, which
-// says what runs, or the last one before it that was seen healthy, which is the
-// one to go back to. With a limit of 0 or less the list is empty.
+// The oldest entries above limit are dropped, and those that make the values of
+// the list larger than 256 KiB. Never dropped are the newest entry, which says
+// what runs, and the one that [LastHealthy] chooses, or, when there is none, the
+// last one before the newest that was seen healthy. When the values of these two
+// do not fit together, the newest one has none and is [TooLarge]. With a limit
+// of 0 or less the list is empty.
 func Add(list []Revision, next Revision, limit int) []Revision {
 	if limit <= 0 {
 		return []Revision{}
@@ -102,43 +105,101 @@ func MarkHealthy(list []Revision, at time.Time) []Revision {
 	return out
 }
 
-// LastHealthy returns where a way back without a number goes, and the entries
-// between that one and the newest, which it passes over, newest first.
+// LastHealthy returns where a way back without a number goes: the newest entry
+// that was seen healthy, without the newest entry, which says what runs,
+// without every other entry of that same version, and without the versions that
+// somebody went back from. skipped are the entries between the two, newest
+// first. Without such an entry ok is false, and skipped holds every entry but
+// the newest.
 func LastHealthy(list []Revision) (target Revision, skipped []Revision, ok bool) {
-	return Revision{}, nil, false
+	at := lastHealthy(list)
+	for i := len(list) - 2; i > at; i-- {
+		skipped = append(skipped, list[i])
+	}
+	if at < 0 {
+		return Revision{}, skipped, false
+	}
+	return list[at], skipped, true
 }
 
-// trim drops the oldest entries above the limit. The list has an entry, and
-// the limit is at least 1.
-func trim(list []Revision, limit int) []Revision {
-	first := len(list) - limit
-	if first <= 0 {
-		return list
+// lastHealthy is the index of what LastHealthy chooses, or -1.
+func lastHealthy(list []Revision) int {
+	newest := len(list) - 1
+	for i := newest - 1; i >= 0; i-- {
+		if !list[i].HealthyAt.IsZero() && !SameVersion(list[i], list[newest]) && !left(list, i) {
+			return i
+		}
 	}
-	keep := list[first:]
-	// The last healthy entry before the newest stays, also when it is too old.
-	for i := len(list) - 2; i >= 0; i-- {
-		if list[i].HealthyAt.IsZero() {
+	return -1
+}
+
+// left reports whether somebody went back from the version of an entry: of the
+// entries of that version before the newest one, the last has a way back right
+// after it. Whoever applied it again after that wanted it.
+func left(list []Revision, at int) bool {
+	for i := len(list) - 2; i >= at; i-- {
+		if i == at || SameVersion(list[i], list[at]) {
+			next := &list[i+1]
+			// An entry between the two can have been dropped.
+			return next.RestoredFrom != 0 && next.Number == list[i].Number+1
+		}
+	}
+	return false
+}
+
+// maxValues is how many bytes the values of a list may have together. A record
+// can have about 1.4 MB, with the values of today and the inventory in it.
+const maxValues = 256 << 10
+
+// trim drops the oldest entries above the limit, and those whose values do not
+// fit. Two stay always: the newest entry, and the one to go back to. When these
+// do not fit together, the newest one loses its values. The list is a copy, it
+// has an entry, and the limit is at least 1.
+func trim(list []Revision, limit int) []Revision {
+	stays, newest := lastHealthy(list), len(list)-1
+	for i := newest - 1; stays < 0 && i >= 0; i-- {
+		if !list[i].HealthyAt.IsZero() {
+			stays = i
+		}
+	}
+
+	size := len(list[newest].Values)
+	if stays >= 0 {
+		size += len(list[stays].Values)
+	}
+	if size > maxValues {
+		list[newest].Values, list[newest].Restore, list[newest].PackageFields = nil, TooLarge, nil
+	}
+
+	size = 0
+	for i := range list {
+		size += len(list[i].Values)
+	}
+	over := len(list) - limit
+	kept := make([]Revision, 0, len(list))
+	for i := range list {
+		if i != stays && i != newest && (over > 0 || size > maxValues) {
+			over--
+			size -= len(list[i].Values)
 			continue
 		}
-		if i >= first {
-			return keep
-		}
-		// It takes the place of the oldest entry that would stay, when that is
-		// not the newest.
-		if len(keep) > 1 {
-			keep = keep[1:]
-		}
-		return append([]Revision{list[i]}, keep...)
+		kept = append(kept, list[i])
 	}
-	return keep
+	return kept
 }
 
 // SameVersion reports whether both name the same module, version and values.
 // Values are compared by meaning: no values, null and an empty object are the
-// same, and so are two spellings of one number.
+// same, and so are two spellings of one number. An entry that is [TooLarge] has
+// no values, and is compared by its render digest.
 func SameVersion(a, b Revision) bool {
-	return a.ModulePath == b.ModulePath && a.ModuleVersion == b.ModuleVersion && sameValues(a.Values, b.Values)
+	if a.ModulePath != b.ModulePath || a.ModuleVersion != b.ModuleVersion {
+		return false
+	}
+	if a.Restore == TooLarge || b.Restore == TooLarge {
+		return a.RenderDigest != "" && a.RenderDigest == b.RenderDigest
+	}
+	return sameValues(a.Values, b.Values)
 }
 
 // sameValues compares two JSON objects by meaning. No values, null and an
