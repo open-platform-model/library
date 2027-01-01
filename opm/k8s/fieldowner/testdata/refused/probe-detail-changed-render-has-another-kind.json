@@ -1,0 +1,188 @@
+{
+  "live": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "creationTimestamp": "2026-12-31T12:20:59Z",
+      "generation": 2,
+      "managedFields": [
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {},
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:livenessProbe": {
+                        "f:httpGet": {
+                          "f:port": {}
+                        }
+                      },
+                      "f:name": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-31T12:20:59Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      "f:livenessProbe": {
+                        "f:httpGet": {
+                          "f:path": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-31T12:20:59Z"
+        }
+      ],
+      "name": "a",
+      "namespace": "default",
+      "resourceVersion": "223",
+      "uid": "391b571d-a0f8-4b76-bd75-a4026b06449f"
+    },
+    "spec": {
+      "progressDeadlineSeconds": 600,
+      "replicas": 1,
+      "revisionHistoryLimit": 10,
+      "selector": {
+        "matchLabels": {
+          "app": "a"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": "25%",
+          "maxUnavailable": "25%"
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "a"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "imagePullPolicy": "IfNotPresent",
+              "livenessProbe": {
+                "failureThreshold": 3,
+                "httpGet": {
+                  "path": "/b",
+                  "port": 80,
+                  "scheme": "HTTP"
+                },
+                "periodSeconds": 10,
+                "successThreshold": 1,
+                "timeoutSeconds": 1
+              },
+              "name": "shop",
+              "resources": {},
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {},
+          "terminationGracePeriodSeconds": 30
+        }
+      }
+    },
+    "status": {}
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Deployment.apps \"a\" is invalid: [spec.template.spec.containers[0].livenessProbe.httpGet.port: Invalid value: 0: must be between 1 and 65535, inclusive, spec.template.spec.containers[0].livenessProbe.tcpSocket: Forbidden: may not specify more than 1 handler type]",
+    "reason": "Invalid",
+    "details": {
+      "name": "a",
+      "group": "apps",
+      "kind": "Deployment",
+      "causes": [
+        {
+          "reason": "FieldValueInvalid",
+          "message": "Invalid value: 0: must be between 1 and 65535, inclusive",
+          "field": "spec.template.spec.containers[0].livenessProbe.httpGet.port"
+        },
+        {
+          "reason": "FieldValueForbidden",
+          "message": "Forbidden: may not specify more than 1 handler type",
+          "field": "spec.template.spec.containers[0].livenessProbe.tcpSocket"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "a",
+      "namespace": "default"
+    },
+    "spec": {
+      "selector": {
+        "matchLabels": {
+          "app": "a"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "a"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "livenessProbe": {
+                "tcpSocket": {
+                  "port": 80
+                }
+              },
+              "name": "shop"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

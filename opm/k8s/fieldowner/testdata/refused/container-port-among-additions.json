@@ -1,0 +1,277 @@
+{
+  "live": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "creationTimestamp": "2026-12-30T11:16:35Z",
+      "generation": 4,
+      "managedFields": [
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {},
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:name": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-30T11:16:35Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"debug\"}": {
+                      ".": {},
+                      "f:image": {},
+                      "f:imagePullPolicy": {},
+                      "f:name": {},
+                      "f:ports": {
+                        ".": {},
+                        "k:{\"containerPort\":7000,\"protocol\":\"TCP\"}": {
+                          ".": {},
+                          "f:containerPort": {},
+                          "f:name": {},
+                          "f:protocol": {}
+                        }
+                      },
+                      "f:resources": {},
+                      "f:terminationMessagePath": {},
+                      "f:terminationMessagePolicy": {}
+                    },
+                    "k:{\"name\":\"shop\"}": {
+                      "f:ports": {
+                        "k:{\"containerPort\":8080,\"protocol\":\"TCP\"}": {
+                          ".": {},
+                          "f:containerPort": {},
+                          "f:name": {},
+                          "f:protocol": {}
+                        },
+                        "k:{\"containerPort\":9100,\"protocol\":\"TCP\"}": {
+                          ".": {},
+                          "f:containerPort": {},
+                          "f:name": {},
+                          "f:protocol": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-30T11:16:35Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:metadata": {
+                  "f:annotations": {
+                    ".": {},
+                    "f:kubectl.kubernetes.io/restartedAt": {}
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-rollout",
+          "operation": "Update",
+          "time": "2026-12-30T11:16:35Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:template": {
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      "f:env": {
+                        ".": {},
+                        "k:{\"name\":\"EXTRA\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "manager": "kubectl-set",
+          "operation": "Update",
+          "time": "2026-12-30T11:16:35Z"
+        }
+      ],
+      "name": "c",
+      "namespace": "default",
+      "resourceVersion": "221",
+      "uid": "01323bfd-459a-4cf2-924e-694078f6ba07"
+    },
+    "spec": {
+      "progressDeadlineSeconds": 600,
+      "replicas": 1,
+      "revisionHistoryLimit": 10,
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": "25%",
+          "maxUnavailable": "25%"
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "annotations": {
+            "kubectl.kubernetes.io/restartedAt": "2026-12-30T12:16:35+01:00"
+          },
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "env": [
+                {
+                  "name": "EXTRA",
+                  "value": "1"
+                }
+              ],
+              "image": "nginx:1",
+              "imagePullPolicy": "IfNotPresent",
+              "name": "shop",
+              "ports": [
+                {
+                  "containerPort": 8080,
+                  "name": "http",
+                  "protocol": "TCP"
+                },
+                {
+                  "containerPort": 9100,
+                  "name": "metrics",
+                  "protocol": "TCP"
+                }
+              ],
+              "resources": {},
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            },
+            {
+              "image": "busybox",
+              "imagePullPolicy": "Always",
+              "name": "debug",
+              "ports": [
+                {
+                  "containerPort": 7000,
+                  "name": "http",
+                  "protocol": "TCP"
+                }
+              ],
+              "resources": {},
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {},
+          "terminationGracePeriodSeconds": 30
+        }
+      }
+    },
+    "status": {}
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "Deployment.apps \"c\" is invalid: spec.template.spec.containers[0].ports[2].name: Duplicate value: \"http\"",
+    "reason": "Invalid",
+    "details": {
+      "name": "c",
+      "group": "apps",
+      "kind": "Deployment",
+      "causes": [
+        {
+          "reason": "FieldValueDuplicate",
+          "message": "Duplicate value: \"http\"",
+          "field": "spec.template.spec.containers[0].ports[2].name"
+        }
+      ]
+    },
+    "code": 422
+  },
+  "rendered": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "c",
+      "namespace": "default"
+    },
+    "spec": {
+      "selector": {
+        "matchLabels": {
+          "app": "shop"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "shop"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "image": "nginx:1",
+              "name": "shop",
+              "ports": [
+                {
+                  "containerPort": 80,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

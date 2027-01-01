@@ -1,0 +1,127 @@
+{
+  "live": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "creationTimestamp": "2026-12-31T12:20:59Z",
+      "managedFields": [
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:selector": {},
+              "f:type": {}
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2026-12-31T12:20:59Z"
+        },
+        {
+          "apiVersion": "v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:ports": {
+                "k:{\"port\":8080,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:nodePort": {},
+                  "f:port": {},
+                  "f:protocol": {},
+                  "f:targetPort": {}
+                },
+                "k:{\"port\":8081,\"protocol\":\"TCP\"}": {
+                  ".": {},
+                  "f:name": {},
+                  "f:nodePort": {},
+                  "f:port": {},
+                  "f:protocol": {},
+                  "f:targetPort": {}
+                }
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2026-12-31T12:20:59Z"
+        }
+      ],
+      "name": "a",
+      "namespace": "default",
+      "resourceVersion": "238",
+      "uid": "31343e2b-83d0-4cc3-a214-97fa9a72c27b"
+    },
+    "spec": {
+      "clusterIP": "10.0.179.162",
+      "clusterIPs": [
+        "10.0.179.162"
+      ],
+      "externalTrafficPolicy": "Cluster",
+      "internalTrafficPolicy": "Cluster",
+      "ipFamilies": [
+        "IPv4"
+      ],
+      "ipFamilyPolicy": "SingleStack",
+      "ports": [
+        {
+          "name": "http",
+          "nodePort": 30061,
+          "port": 8080,
+          "protocol": "TCP",
+          "targetPort": 80
+        },
+        {
+          "name": "admin",
+          "nodePort": 31929,
+          "port": 8081,
+          "protocol": "TCP",
+          "targetPort": 81
+        }
+      ],
+      "selector": {
+        "app": "a"
+      },
+      "sessionAffinity": "None",
+      "type": "NodePort"
+    },
+    "status": {
+      "loadBalancer": {}
+    }
+  },
+  "owner": "opm-cli",
+  "refusal": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "message": "duplicate nodePort: {TCP 30061}",
+    "code": 500
+  },
+  "rendered": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "a",
+      "namespace": "default"
+    },
+    "spec": {
+      "ports": [
+        {
+          "name": "http",
+          "nodePort": 30061,
+          "port": 9090
+        },
+        {
+          "name": "admin",
+          "port": 9091
+        }
+      ],
+      "selector": {
+        "app": "a"
+      },
+      "type": "NodePort"
+    }
+  }
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/open-platform-model/library/compare/v1.6.0...v1.6.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **k8s:** let an apply through that is refused because of a changed list entry ([#327](https://github.com/open-platform-model/library/issues/327)) ([1f8036b](https://github.com/open-platform-model/library/commit/1f8036ba81126e3bc430fe21b573de28c82e9163))
+
 ## [1.6.0](https://github.com/open-platform-model/library/compare/v1.5.0...v1.6.0) (2026-12-26)
 
 
