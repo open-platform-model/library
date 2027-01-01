@@ -11,7 +11,7 @@ A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`,
 - **THEN** the seven constants are `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`
 
 ### Requirement: Any other kind reports its Ready condition
-Any kind that no other requirement judges SHALL be `NotReady` when its status is about an earlier generation (Requirement: A status about an earlier generation is not ready). Otherwise it SHALL be `Ready` when its `Ready` condition is `True`, `NotReady` when that condition has any other status, and `Applied` when it has no `Ready` condition.
+Any kind that no other requirement judges SHALL be `NotReady` when its status is about an earlier generation (Requirements: A status about an earlier generation is not ready, and An object without a Ready condition waits for one report about its generation). Otherwise it SHALL be `Ready` when its `Ready` condition is `True`, `NotReady` when that condition has any other status, and `Applied` when it has no `Ready` condition.
 **Source**: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module"); ADR-013, decision f5.
 
 #### Scenario: A custom resource without a Ready condition counts as applied
@@ -22,7 +22,7 @@ Any kind that no other requirement judges SHALL be `NotReady` when its status is
 ## ADDED Requirements
 
 ### Requirement: A status about an earlier generation is not ready
-The status of an object of a kind without a rule of its own SHALL be about an earlier generation when `status.observedGeneration`, or the `observedGeneration` of its `Ready` condition, is greater than zero and smaller than `metadata.generation`. Without a `Ready` condition it SHALL also be when every generation that `status` and the conditions under `status.conditions` and `status.parents` name is an earlier one. Zero and an absent field SHALL say nothing.
+The status of an object of a kind without a rule of its own SHALL be about an earlier generation when `status.observedGeneration`, or the `observedGeneration` of its `Ready` condition, is greater than zero and smaller than `metadata.generation`. Zero and an absent field SHALL say nothing.
 
 #### Scenario: The status is about an earlier generation
 
@@ -39,6 +39,9 @@ The status of an object of a kind without a rule of its own SHALL be about an ea
 - **WHEN** a custom resource has the `Ready` condition `True` and an observed generation of 0, or none
 - **THEN** its status is `Ready`
 
+### Requirement: An object without a Ready condition waits for one report about its generation
+An object of a kind without a rule of its own and without a `Ready` condition SHALL be `NotReady` while every generation that `status` and the conditions under `status.conditions` and `status.parents` name is an earlier one. Zero and an absent field SHALL say nothing. This SHALL NOT hold for a `CustomResourceDefinition` of Kubernetes.
+
 #### Scenario: A gateway program has not read a changed route
 
 - **WHEN** a route at generation 2 has conditions under `status.parents`, and all of them observed generation 1
@@ -47,6 +50,11 @@ The status of an object of a kind without a rule of its own SHALL be about an ea
 #### Scenario: One of two gateway programs has read the route
 
 - **WHEN** a route at generation 2 has the conditions of two parents, and those of one observed generation 2
+- **THEN** its status is `Applied`
+
+#### Scenario: A definition after a storage migration
+
+- **WHEN** a `CustomResourceDefinition` of `apiextensions.k8s.io` has changed, and only the condition of its last storage migration names a generation, an earlier one
 - **THEN** its status is `Applied`
 
 #### Scenario: No condition names a generation

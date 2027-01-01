@@ -350,11 +350,19 @@ func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
 			return NotReady
 		}
 	}
-	if everyReportEarlier(status, resource) {
+	if !isDefinition(resource) && everyReportEarlier(status, resource) {
 		return NotReady
 	}
 	// No Ready condition: treat as passive
 	return Applied
+}
+
+// isDefinition reports whether resource is a custom resource definition. The
+// conditions that say whether it is served name no generation. The one that a
+// storage migration leaves behind does, and nothing brings it up to date.
+func isDefinition(resource *unstructured.Unstructured) bool {
+	gvk := resource.GroupVersionKind()
+	return gvk.Group == "apiextensions.k8s.io" && gvk.Kind == "CustomResourceDefinition"
 }
 
 // everyReportEarlier reports whether a generation is named in the status, its

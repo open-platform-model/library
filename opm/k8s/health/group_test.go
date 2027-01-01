@@ -13,7 +13,7 @@ func TestEvaluate_ForeignGroup(t *testing.T) {
 	kinds := []string{
 		"serving.knative.dev/v1 Service", "projectcalico.org/v3 NetworkPolicy", "batch.volcano.sh/v1alpha1 Job",
 		"example.com/v1 Deployment", "example.com/v1 StatefulSet", "example.com/v1 DaemonSet", "example.com/v1 CronJob",
-		"example.com/v1 PersistentVolumeClaim", "jobset.x-k8s.io/v1 Secret", "notk8s.io/v1 Ingress", "k8s.io.example.com/v1 Role",
+		"example.com/v1 PersistentVolumeClaim", "jobset.x-k8s.io/v1 Secret", "notk8s.io/v1 Ingress", "k8s.io.example.com/v1 Role", "a.k8s.io.example.com/v1 Service",
 	}
 	for _, name := range kinds {
 		version, kind := split(name)

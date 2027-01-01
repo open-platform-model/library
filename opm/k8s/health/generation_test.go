@@ -69,6 +69,8 @@ func TestEvaluate_CustomGeneration(t *testing.T) {
 		{"every parent is behind", parents(conditions(seen("Accepted", "True", 2)), conditions(seen("Accepted", "True", 1))), NotReady},
 		{"one parent has read it", parents(conditions(seen("Accepted", "True", 2)), conditions(seen("Accepted", "True", 3))), Applied},
 		{"one parent names no generation and the other is behind", parents(conditions(cond("Accepted", "True")), conditions(seen("Accepted", "True", 2))), NotReady},
+		{"a parent has an old and a current condition", parents(conditions(seen("Accepted", "True", 2), seen("ResolvedRefs", "True", 3))), Applied},
+		{"a Ready condition without a generation counts, whatever another says", conditions(seen("Synced", "True", 2), cond("Ready", "True")), Ready},
 		{"the parents name no generation", parents(conditions(cond("Accepted", "True"))), Applied},
 		{"what stands there is no condition", map[string]any{"conditions": "x", "parents": []any{"x", map[string]any{"conditions": []any{"x"}}}}, Applied},
 		{"no status", nil, Applied},
@@ -104,4 +106,14 @@ func TestEvaluate_GatewayRecorded(t *testing.T) {
 	} {
 		assert.Equal(t, expected, Evaluate(recorded(t, name)), name)
 	}
+}
+
+// A storage migration leaves a condition about an earlier generation on a
+// definition, and nothing brings it up to date.
+func TestEvaluate_DefinitionAfterAMigration(t *testing.T) {
+	migrated := cond("StorageMigrating", "False")
+	migrated["observedGeneration"] = int64(2)
+	status := conditions(cond("NamesAccepted", "True"), cond("Established", "True"), migrated)
+	assert.Equal(t, Applied, Evaluate(object("apiextensions.k8s.io/v1", "CustomResourceDefinition", 3, status)))
+	assert.Equal(t, NotReady, Evaluate(object("example.com/v1", "CustomResourceDefinition", 3, status)), "a foreign kind of that name")
 }
