@@ -2,7 +2,7 @@
 
 ### Requirement: The marks of a namespace are fixed in the label vocabulary
 
-`opm/k8s/labels` SHALL declare two annotation keys that a user sets on a Kubernetes Namespace: `opmodel.dev/suspend`, which holds every app of the namespace as it is, and `opmodel.dev/prune`, which says whether OPM deletes the objects of the apps in it. No function in the library SHALL set either of them on an object.
+`opm/k8s/labels` SHALL declare two annotation keys that a user sets on a Kubernetes Namespace: `opmodel.dev/suspend`, which holds every app of the namespace that the controller manages as it is, and `opmodel.dev/prune`, which says whether the controller deletes the objects of those apps. No function in the library SHALL set either of them on an object.
 
 #### Scenario: The keys are the fixed literals
 

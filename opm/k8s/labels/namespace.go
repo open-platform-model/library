@@ -4,13 +4,13 @@ package labels
 // Namespace; no OPM runtime writes them. The allowed values are "true" and
 // "false".
 const (
-	// AnnotationSuspend holds the apps of the namespace as they are while its
-	// value is "true". [SuspendMark] reads it.
+	// AnnotationSuspend holds the apps of the namespace as they are, those that
+	// the controller manages. [SuspendMark] reads it.
 	AnnotationSuspend = "opmodel.dev/suspend"
 
-	// AnnotationPrune says whether OPM deletes the objects of the apps of the
-	// namespace, when an app is deleted and when a new version no longer has
-	// them. [PruneMark] reads it.
+	// AnnotationPrune says whether the controller deletes the objects of the
+	// apps that it manages in the namespace, when an app is deleted and when a
+	// new version no longer has them. [PruneMark] reads it.
 	AnnotationPrune = "opmodel.dev/prune"
 )
 
