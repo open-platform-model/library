@@ -1,0 +1,113 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "annotations": {
+      "example.com/a": "module",
+      "example.com/a.b": "module"
+    },
+    "creationTimestamp": "2027-01-01T04:56:53Z",
+    "finalizers": [
+      "example.com/module"
+    ],
+    "generation": 2,
+    "labels": {
+      "app": "web"
+    },
+    "name": "web",
+    "namespace": "default",
+    "resourceVersion": "220",
+    "uid": "a9f41f28-8515-4cd1-b9d7-384cea60f093"
+  },
+  "spec": {
+    "progressDeadlineSeconds": 600,
+    "replicas": 3,
+    "revisionHistoryLimit": 10,
+    "selector": {
+      "matchLabels": {
+        "app": "web"
+      }
+    },
+    "strategy": {
+      "rollingUpdate": {
+        "maxSurge": "25%",
+        "maxUnavailable": "25%"
+      },
+      "type": "RollingUpdate"
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "web"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "env": [
+              {
+                "name": "A",
+                "value": "module"
+              },
+              {
+                "name": "C",
+                "value": "module"
+              }
+            ],
+            "image": "shop:2",
+            "imagePullPolicy": "IfNotPresent",
+            "name": "shop",
+            "ports": [
+              {
+                "containerPort": 80,
+                "name": "http",
+                "protocol": "TCP"
+              }
+            ],
+            "resources": {
+              "limits": {
+                "cpu": "1",
+                "memory": "1Gi"
+              }
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File"
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "nodeSelector": {
+          "disk": "ssd",
+          "zone": "a"
+        },
+        "restartPolicy": "Always",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "terminationGracePeriodSeconds": 30
+      }
+    }
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "2027-01-01T04:56:53Z",
+        "lastUpdateTime": "2027-01-01T04:56:53Z",
+        "message": "Deployment does not have minimum availability.",
+        "reason": "MinimumReplicasUnavailable",
+        "status": "False",
+        "type": "Available"
+      },
+      {
+        "lastTransitionTime": "2027-01-01T04:56:53Z",
+        "lastUpdateTime": "2027-01-01T04:56:53Z",
+        "message": "ReplicaSet \"web-1\" has timed out progressing.",
+        "reason": "ProgressDeadlineExceeded",
+        "status": "False",
+        "type": "Progressing"
+      }
+    ],
+    "observedGeneration": 1,
+    "replicas": 3,
+    "unavailableReplicas": 3,
+    "updatedReplicas": 3
+  }
+}
