@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/open-platform-model/library/compare/v1.6.1...v1.7.0) (2027-01-01)
+
+
+### Features
+
+* **k8s:** keep an object that is marked with opmodel.dev/keep ([#328](https://github.com/open-platform-model/library/issues/328)) ([2345345](https://github.com/open-platform-model/library/commit/2345345a93c9e8b0b282fcb1a18471c1e118c1fb))
+
 ## [1.6.1](https://github.com/open-platform-model/library/compare/v1.6.0...v1.6.1) (2026-12-31)
 
 
