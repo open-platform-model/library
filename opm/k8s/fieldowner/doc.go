@@ -24,7 +24,7 @@
 // so that an object handed from one runtime to another is judged the same.
 //
 // [KeepSetByHand] judges the keep annotation in the same way: whether an apply
-// would take off a mark that a user set, because the module writes the value
-// "false". It is the one verdict that does not need an owner it can read: a
+// would take over a mark that a user set, because the module writes another
+// value, such as "false". It is the one verdict that does not need an owner it can read: a
 // mark counts as set by hand unless only the OPM runtimes hold it.
 package fieldowner

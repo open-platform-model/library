@@ -99,17 +99,27 @@ The deletion transition SHALL report a marked object as skipped with the reason 
 - **WHEN** a state with the outcome of a marked object is written to JSON
 - **THEN** the `skip` field of that outcome is `marked-keep`
 
-### Requirement: A mark that a user set by hand wins over a module that says false
-When the rendered object carries the keep annotation with the value `false`, and the keep annotation holds the live object, `fieldowner.KeepSetByHand` SHALL report true unless only the passed field managers hold the annotation. The frontend then leaves the annotation out of what it applies, so only a user takes such a mark off. A mark that only OPM runtimes hold came from an earlier version of the module, and a new version may take it off.
+### Requirement: A mark that a user set by hand wins over another value from the module
+`fieldowner.KeepSetByHand` SHALL report true when the keep annotation holds the live object, the rendered object carries the annotation with another value, and not only the passed field managers hold it. It makes no difference whether the rendered value holds the object too. The frontend then leaves the annotation out of what it applies, so only a user takes such a mark off.
 
 #### Scenario: A mark set with kubectl stays
 
 - **WHEN** the rendered object carries `opmodel.dev/keep` with the value `false`, and the live object carries it with the value `true`, held by `kubectl-annotate`
 - **THEN** the mark is reported as set by hand
 
+#### Scenario: A module with a wrong value does not take the mark over
+
+- **WHEN** the rendered value is `False` or `yes`, and the live value is `true`, held by `kubectl-annotate`
+- **THEN** the mark is reported as set by hand
+
+#### Scenario: The same value is shared
+
+- **WHEN** the rendered value and the live value are both `true`, and the live value is held by `kubectl-annotate`
+- **THEN** the mark is not reported as set by hand
+
 #### Scenario: A wrong value that a user set stays too
 
-- **WHEN** the rendered value is `false`, and the live value is `ture`, held by `kubectl-edit`
+- **WHEN** the rendered value is `false` or `true`, and the live value is `ture`, held by `kubectl-edit`
 - **THEN** the mark is reported as set by hand
 
 #### Scenario: A mark of an earlier version of the module may go
@@ -129,7 +139,7 @@ When the rendered object carries the keep annotation with the value `false`, and
 
 #### Scenario: Nothing to protect
 
-- **WHEN** the rendered object carries no keep annotation, or one that holds the object, or the live object is not marked, does not exist, or is being deleted
+- **WHEN** the rendered object carries no keep annotation, or the same value as the live object, or the live object is not marked, does not exist, or is being deleted
 - **THEN** the mark is not reported as set by hand
 
 ## MODIFIED Requirements

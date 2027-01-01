@@ -5,12 +5,17 @@ import (
 	"github.com/open-platform-model/library/opm/k8s/ownership"
 )
 
-// KeepSetByHand reports whether the apply of Rendered would take off a mark
-// that a user set by hand: Rendered carries [labels.AnnotationKeep] with a
-// value that does not hold the object, the annotation of the live object holds
-// it, and it is not only the OPM runtimes that hold the annotation. The caller
-// then leaves the annotation out of what it applies, so that only a user takes
-// the mark off.
+// KeepSetByHand reports whether the apply of Rendered would take over a mark
+// that a user set by hand: Rendered carries [labels.AnnotationKeep] with
+// another value than the live object, the live value holds the object, and it
+// is not only the OPM runtimes that hold the annotation. The caller then
+// leaves the annotation out of what it applies, so that only a user takes the
+// mark off.
+//
+// It makes no difference whether the rendered value holds the object too. An
+// apply that changes the value takes the annotation from the user, and a later
+// version of the module could then take the mark off. An apply of the same
+// value takes nothing: the API server records both as owners.
 //
 // A mark that only the OPM runtimes hold came from an earlier version of the
 // module, and a new version may take it off. When the managed fields do not say
@@ -20,11 +25,12 @@ func KeepSetByHand(in Input) bool {
 	if !in.judgeable() {
 		return false
 	}
-	rendered := in.Rendered.GetAnnotations()
-	if _, set := rendered[labels.AnnotationKeep]; !set || ownership.MarkedKeep(rendered) {
+	value, set := in.Rendered.GetAnnotations()[labels.AnnotationKeep]
+	live := in.Live.GetAnnotations()
+	if !set || !ownership.MarkedKeep(live) || value == live[labels.AnnotationKeep] {
 		return false
 	}
-	return ownership.MarkedKeep(in.Live.GetAnnotations()) && !onlyOursHoldKeep(in)
+	return !onlyOursHoldKeep(in)
 }
 
 // onlyOursHoldKeep reports whether an OPM runtime holds the keep annotation of
