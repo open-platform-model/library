@@ -162,6 +162,7 @@ func TestAdd_ValuesAreComparedByMeaning(t *testing.T) {
 					want = []int64{1}
 				}
 				assert.Equal(t, want, numbers(got), "%s, then %s", pair[0], pair[1])
+				assert.Equal(t, tc.same, revisions.SameVersion(had, withValues(shop(7, 80), pair[1])), "%s and %s", pair[0], pair[1])
 			}
 		})
 	}

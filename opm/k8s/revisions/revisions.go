@@ -1,7 +1,11 @@
 package revisions
 
 import (
+	"bytes"
 	"encoding/json"
+	"math"
+	"reflect"
+	"slices"
 	"time"
 )
 
@@ -69,13 +73,124 @@ type Revision struct {
 // says what runs, or the last one before it that was seen healthy, which is the
 // one to go back to. With a limit of 0 or less the list is empty.
 func Add(list []Revision, next Revision, limit int) []Revision {
-	_, _ = next, limit
-	return list
+	if limit <= 0 {
+		return []Revision{}
+	}
+	out := slices.Clone(list)
+	if n := len(out); n > 0 && SameVersion(out[n-1], next) {
+		out[n-1].RenderDigest = next.RenderDigest
+		out[n-1].Catalogs = next.Catalogs
+	} else {
+		next.Number = 1
+		if n > 0 {
+			next.Number = out[n-1].Number + 1
+		}
+		out = append(out, next)
+	}
+	return trim(out, limit)
 }
 
 // MarkHealthy returns the list after its newest entry was seen healthy at the
 // given time. A time that stands there already stays.
 func MarkHealthy(list []Revision, at time.Time) []Revision {
-	_ = at
-	return list
+	n := len(list)
+	if n == 0 || !list[n-1].HealthyAt.IsZero() {
+		return list
+	}
+	out := slices.Clone(list)
+	out[n-1].HealthyAt = at
+	return out
+}
+
+// trim drops the oldest entries above the limit. The list has an entry, and
+// the limit is at least 1.
+func trim(list []Revision, limit int) []Revision {
+	first := len(list) - limit
+	if first <= 0 {
+		return list
+	}
+	keep := list[first:]
+	// The last healthy entry before the newest stays, also when it is too old.
+	for i := len(list) - 2; i >= 0; i-- {
+		if list[i].HealthyAt.IsZero() {
+			continue
+		}
+		if i >= first {
+			return keep
+		}
+		// It takes the place of the oldest entry that would stay, when that is
+		// not the newest.
+		if len(keep) > 1 {
+			keep = keep[1:]
+		}
+		return append([]Revision{list[i]}, keep...)
+	}
+	return keep
+}
+
+// SameVersion reports whether both name the same module, version and values.
+// Values are compared by meaning: no values, null and an empty object are the
+// same, and so are two spellings of one number.
+func SameVersion(a, b Revision) bool {
+	return a.ModulePath == b.ModulePath && a.ModuleVersion == b.ModuleVersion && sameValues(a.Values, b.Values)
+}
+
+// sameValues compares two JSON objects by meaning. No values, null and an
+// empty object are the same.
+func sameValues(a, b json.RawMessage) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
+	x, okX := meaning(a)
+	y, okY := meaning(b)
+	// What cannot be read is the same only as the same bytes.
+	return okX && okY && reflect.DeepEqual(x, y)
+}
+
+// meaning decodes the values of an instance into something to compare.
+func meaning(values json.RawMessage) (any, bool) {
+	if len(bytes.TrimSpace(values)) == 0 {
+		return map[string]any{}, true
+	}
+	d := json.NewDecoder(bytes.NewReader(values))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		return nil, false
+	}
+	if v == nil {
+		return map[string]any{}, true
+	}
+	return sameNumbers(v), true
+}
+
+// sameNumbers gives each number one spelling. It reads them as the API server
+// does, a whole number as an int64 and another one as a float64, because what
+// is compared comes back from there.
+func sameNumbers(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		for k := range v {
+			v[k] = sameNumbers(v[k])
+		}
+	case []any:
+		for i := range v {
+			v[i] = sameNumbers(v[i])
+		}
+	case json.Number:
+		if i, err := v.Int64(); err == nil {
+			return i
+		}
+		f, err := v.Float64()
+		if err != nil {
+			return v
+		}
+		// Up to here a float64 holds each whole number.
+		const exact = 1 << 53
+		if f == math.Trunc(f) && math.Abs(f) <= exact {
+			return int64(f)
+		}
+		return f
+	}
+	return v
 }
