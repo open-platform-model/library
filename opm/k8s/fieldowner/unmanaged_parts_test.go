@@ -7,6 +7,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/library/opm/k8s/fieldowner"
+	"github.com/open-platform-model/library/opm/k8s/labels"
 )
 
 // doc is an object of a kind of the core group.
@@ -330,6 +331,39 @@ func TestKeepUnmanagedLeavesTheKeepMarkToTheUser(t *testing.T) {
 			}
 			assert.NotContains(t, in.Rendered.GetAnnotations(), "opmodel.dev/keep", "%q %v", module, named)
 			assert.Equal(t, "m", at(t, in.Rendered, "spec", "subdomain"))
+		}
+	}
+}
+
+// A Namespace is an object of the app, a user set both namespace marks on it by
+// hand, and the annotation names them or all annotations: OPM writes neither
+// mark, whatever the module says, so they stay with the user and go on counting.
+func TestKeepUnmanagedLeavesTheNamespaceMarksToTheUser(t *testing.T) {
+	const marks = `"opmodel.dev/prune":"false","opmodel.dev/suspend":"true"`
+	for _, module := range []string{"", `"opmodel.dev/prune":"true","opmodel.dev/suspend":"false"`} {
+		for _, known := range []bool{true, false} {
+			if module != "" && !known {
+				continue // with no owner known, a mark of the module has the live value
+			}
+			for _, named := range [][]string{
+				{".metadata.annotations.opmodel.dev/prune", ".metadata.annotations.opmodel.dev/suspend"},
+				{".metadata.annotations"},
+			} {
+				in := held(t, doc("Namespace", `"metadata":{"name":"shop","annotations":{`+marks+`}}`),
+					doc("Namespace", `"metadata":{"name":"shop","annotations":{`+module+`}}`),
+					hand(`{"f:metadata":{"f:annotations":{"f:opmodel.dev/prune":{},"f:opmodel.dev/suspend":{}}}}`))
+				if !known {
+					in.Live.SetManagedFields(nil)
+				}
+				annotate(in.Live, named...)
+				sent := keep(t, in).Apply.GetAnnotations()
+				assert.False(t, labels.PruneMark(sent).Set, "%q %v %v", module, known, named)
+				assert.False(t, labels.SuspendMark(sent).Set, "%q %v %v", module, known, named)
+
+				live := in.Live.GetAnnotations()
+				assert.Equal(t, labels.NamespaceMark{Set: true, Written: "false"}, labels.PruneMark(live))
+				assert.Equal(t, labels.NamespaceMark{Set: true, Value: true, Written: "true"}, labels.SuspendMark(live))
+			}
 		}
 	}
 }
