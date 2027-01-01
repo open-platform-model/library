@@ -99,6 +99,7 @@ func TestFailed_NothingElse(t *testing.T) {
 		obj  *unstructured.Unstructured
 	}{
 		{"a Job of another API group", object("batch.example.com/v1", "Job", 1, conditions(cond("Failed", "True")))},
+		{"another kind of the group batch", object("batch/v1", "CronJob", 1, conditions(cond("Failed", "True")))},
 		{"a Deployment still rolling out", object("apps/v1", "Deployment", 1, map[string]any{"observedGeneration": int64(1), "conditions": []any{cond("Available", "False"), cond("Progressing", "True")}})},
 		{"a Deployment that cannot create pods", object("apps/v1", "Deployment", 1, map[string]any{"observedGeneration": int64(1), "conditions": []any{cond("ReplicaFailure", "True")}})},
 		{"a Deployment with a Failed condition", object("apps/v1", "Deployment", 1, map[string]any{"observedGeneration": int64(1), "conditions": []any{cond("Failed", "True")}})},
