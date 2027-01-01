@@ -1,0 +1,45 @@
+{
+  "apiVersion": "v1",
+  "data": {
+    "a": "1"
+  },
+  "kind": "ConfigMap",
+  "metadata": {
+    "annotations": {
+      "opmodel.dev/keep": "true"
+    },
+    "creationTimestamp": "2026-12-30T18:12:19Z",
+    "managedFields": [
+      {
+        "apiVersion": "v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:data": {
+            "f:a": {}
+          }
+        },
+        "manager": "opm-controller",
+        "operation": "Apply",
+        "time": "2026-12-30T18:12:19Z"
+      },
+      {
+        "apiVersion": "v1",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:metadata": {
+            "f:annotations": {
+              "f:opmodel.dev/keep": {}
+            }
+          }
+        },
+        "manager": "kubectl-annotate",
+        "operation": "Update",
+        "time": "2026-12-30T18:12:19Z"
+      }
+    ],
+    "name": "hand",
+    "namespace": "fieldowner",
+    "resourceVersion": "10358",
+    "uid": "96a18d68-52b1-4566-b43d-fdf993ca2899"
+  }
+}
