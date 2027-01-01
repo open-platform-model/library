@@ -15,7 +15,9 @@ import (
 // It makes no difference whether the rendered value holds the object too. An
 // apply that changes the value takes the annotation from the user, and a later
 // version of the module could then take the mark off. An apply of the same
-// value takes nothing: the API server records both as owners.
+// value takes nothing: the API server records both as owners. A wrong rendered
+// value is still the module's fault to correct, so the caller reports it
+// ([ownership.InvalidKeep] of Rendered) also when it leaves the annotation out.
 //
 // A mark that only the OPM runtimes hold came from an earlier version of the
 // module, and a new version may take it off. When the managed fields do not say
