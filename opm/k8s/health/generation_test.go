@@ -30,6 +30,14 @@ func TestEvaluate_CustomGeneration(t *testing.T) {
 		}
 		return s
 	}
+	// parents is the status of a route, with one list of conditions for each gateway.
+	parents := func(list ...map[string]any) map[string]any {
+		var all []any
+		for _, p := range list {
+			all = append(all, p)
+		}
+		return map[string]any{"parents": all}
+	}
 	tests := []struct {
 		name     string
 		status   map[string]any
@@ -53,7 +61,16 @@ func TestEvaluate_CustomGeneration(t *testing.T) {
 		{"not ready in this generation", status(3, seen("Ready", "False", 3)), NotReady},
 		{"this generation without a Ready condition", status(3), Applied},
 		{"never filled, without a Ready condition", status(0), Applied},
-		{"another condition is behind, without a Ready condition", conditions(seen("Synced", "True", 2)), Applied},
+		{"no generation is named, without a Ready condition", conditions(cond("Synced", "True")), Applied},
+		{"every report is behind, without a Ready condition", conditions(seen("Synced", "True", 2), seen("Accepted", "False", 1), cond("Bound", "True")), NotReady},
+		{"one report is about this generation", conditions(seen("Synced", "True", 2), seen("Accepted", "False", 3)), Applied},
+		{"the status is about this generation and a condition is behind", status(3, seen("Synced", "True", 2)), Applied},
+		{"a condition is never filled and another is behind", conditions(seen("Synced", "True", 0), seen("Accepted", "True", 2)), NotReady},
+		{"every parent is behind", parents(conditions(seen("Accepted", "True", 2)), conditions(seen("Accepted", "True", 1))), NotReady},
+		{"one parent has read it", parents(conditions(seen("Accepted", "True", 2)), conditions(seen("Accepted", "True", 3))), Applied},
+		{"one parent names no generation and the other is behind", parents(conditions(cond("Accepted", "True")), conditions(seen("Accepted", "True", 2))), NotReady},
+		{"the parents name no generation", parents(conditions(cond("Accepted", "True"))), Applied},
+		{"what stands there is no condition", map[string]any{"conditions": "x", "parents": []any{"x", map[string]any{"conditions": []any{"x"}}}}, Applied},
 		{"no status", nil, Applied},
 	}
 	for _, tc := range tests {
@@ -74,4 +91,17 @@ func TestEvaluate_GenerationLeavesOtherKindsAlone(t *testing.T) {
 	old := map[string]any{"observedGeneration": int64(2)}
 	assert.Equal(t, Applied, Evaluate(object("policy/v1", "PodDisruptionBudget", 3, old)))
 	assert.Equal(t, Applied, Evaluate(object("batch/v1", "CronJob", 3, old)))
+}
+
+// The statuses are the ones that Traefik 3.8.3 wrote on an API server 1.38.
+func TestEvaluate_GatewayRecorded(t *testing.T) {
+	for name, expected := range map[string]Status{
+		"gateway-new":          Applied, // the definition fills in conditions that name no generation
+		"gateway-changed":      NotReady,
+		"gateway-read-again":   Applied,
+		"httproute-changed":    NotReady,
+		"httproute-read-again": Applied,
+	} {
+		assert.Equal(t, expected, Evaluate(recorded(t, name)), name)
+	}
 }

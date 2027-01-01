@@ -1,0 +1,48 @@
+{
+  "apiVersion": "gateway.networking.k8s.io/v1",
+  "kind": "Gateway",
+  "metadata": {
+    "annotations": {
+      "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"gateway.networking.k8s.io/v1\",\"kind\":\"Gateway\",\"metadata\":{\"annotations\":{},\"name\":\"web\",\"namespace\":\"default\"},\"spec\":{\"gatewayClassName\":\"traefik\",\"listeners\":[{\"name\":\"http\",\"port\":18080,\"protocol\":\"HTTP\"}]}}\n"
+    },
+    "creationTimestamp": "2027-01-01T11:43:36Z",
+    "generation": 1,
+    "name": "web",
+    "namespace": "default",
+    "resourceVersion": "262",
+    "uid": "66eb0770-9344-4164-84d5-d9223251a611"
+  },
+  "spec": {
+    "gatewayClassName": "traefik",
+    "listeners": [
+      {
+        "allowedRoutes": {
+          "namespaces": {
+            "from": "Same"
+          }
+        },
+        "name": "http",
+        "port": 18080,
+        "protocol": "HTTP"
+      }
+    ]
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "1970-01-01T00:00:00Z",
+        "message": "Waiting for controller",
+        "reason": "Pending",
+        "status": "Unknown",
+        "type": "Accepted"
+      },
+      {
+        "lastTransitionTime": "1970-01-01T00:00:00Z",
+        "message": "Waiting for controller",
+        "reason": "Pending",
+        "status": "Unknown",
+        "type": "Programmed"
+      }
+    ]
+  }
+}

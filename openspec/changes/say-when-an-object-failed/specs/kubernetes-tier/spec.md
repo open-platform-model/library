@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Readiness statuses and evaluation rules are the cli's
-A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, except that an object of a kind without a rule of its own is also held against its generation. Source: enhancement 0012 (the fenced Kubernetes tier); ADR-013, decision f5.
+A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, except that the API group and the generation count too. Source: enhancement 0012 (the fenced Kubernetes tier); ADR-013, decision f5.
 
 #### Scenario: The status strings match the cli's output
 
@@ -22,7 +22,7 @@ Any kind that no other requirement judges SHALL be `NotReady` when its status is
 ## ADDED Requirements
 
 ### Requirement: A status about an earlier generation is not ready
-The status of an object of a kind without a rule of its own SHALL be about an earlier generation when `status.observedGeneration`, or the `observedGeneration` of its `Ready` condition, is greater than zero and smaller than `metadata.generation`. Zero and an absent field SHALL say nothing.
+The status of an object of a kind without a rule of its own SHALL be about an earlier generation when `status.observedGeneration`, or the `observedGeneration` of its `Ready` condition, is greater than zero and smaller than `metadata.generation`. Without a `Ready` condition it SHALL also be when every generation that `status` and the conditions under `status.conditions` and `status.parents` name is an earlier one. Zero and an absent field SHALL say nothing.
 
 #### Scenario: The status is about an earlier generation
 
@@ -38,6 +38,34 @@ The status of an object of a kind without a rule of its own SHALL be about an ea
 
 - **WHEN** a custom resource has the `Ready` condition `True` and an observed generation of 0, or none
 - **THEN** its status is `Ready`
+
+#### Scenario: A gateway program has not read a changed route
+
+- **WHEN** a route at generation 2 has conditions under `status.parents`, and all of them observed generation 1
+- **THEN** its status is `NotReady`
+
+#### Scenario: One of two gateway programs has read the route
+
+- **WHEN** a route at generation 2 has the conditions of two parents, and those of one observed generation 2
+- **THEN** its status is `Applied`
+
+#### Scenario: No condition names a generation
+
+- **WHEN** an object has no `Ready` condition, and its conditions name no generation
+- **THEN** its status is `Applied`
+
+### Requirement: A kind of another API group has no rule of Kubernetes
+A rule for a kind of Kubernetes SHALL count only for an object of the core group, of a group whose name has no dot, or of a group whose name ends in `.k8s.io`. An object of every other group SHALL be judged as a kind without a rule of its own, also when its kind has a name that Kubernetes uses, and `ProgressDeadlineExceeded` SHALL report nothing for it.
+
+#### Scenario: A Knative service is not ready
+
+- **WHEN** a `Service` of the group `serving.knative.dev` has the `Ready` condition `False`
+- **THEN** its status is `NotReady`
+
+#### Scenario: An old group of Kubernetes
+
+- **WHEN** a `Deployment` of the group `extensions` or an `Ingress` of the group `networking.k8s.io` is evaluated
+- **THEN** the rule for that kind counts
 
 ### Requirement: An object has failed only when Kubernetes says so
 `opm/k8s/health` SHALL report through `Failed` whether Kubernetes says that an object has failed for good, with the reason. The reason SHALL be `JobFailed` for a Job of the group `batch` that has the condition `Failed` with status `True` and is not `Complete`, and `ProgressDeadlineExceeded` for a Deployment that the function of that name reports. For every other object it SHALL report no failure and no reason. The status of a failed object SHALL stay `NotReady`.

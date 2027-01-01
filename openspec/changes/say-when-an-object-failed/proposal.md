@@ -7,7 +7,8 @@
 ## What Changes
 
 - `health.Failed` says whether Kubernetes reports that an object has failed for good, and why: a Job that ended in failure, or a Deployment past its progress deadline. Everything else that is not healthy is "not yet".
-- `health.Evaluate` answers `NotReady` for an object whose status is about an earlier generation than the object has. This holds for every kind without a rule of its own: custom resources, and also kinds such as a ReplicaSet, a HorizontalPodAutoscaler or a Pod.
+- `health.Evaluate` answers `NotReady` for an object whose status is about an earlier generation than the object has. This holds for every kind without a rule of its own: custom resources, and also kinds such as a ReplicaSet, a HorizontalPodAutoscaler or a Pod. An object without a `Ready` condition, such as a route, is `NotReady` while every report on it that names a generation names an earlier one.
+- `health.Evaluate` and `health.ProgressDeadlineExceeded` look at the API group too: a kind of another group that shares its name with one of Kubernetes, such as the `Service` of Knative, is judged as a custom kind.
 
 Out of scope: typical signs of trouble, such as a pod that crashes again and again. An app that crashes twice until its database is up is not broken. A custom resource with neither a `Ready` condition nor an observed generation still counts as applied.
 
@@ -33,4 +34,4 @@ None.
 ## Impact
 
 - Package: `opm/k8s/health`. Consumers: the CLI and the controller.
-- SemVer: MINOR. Names are added, none is removed or changed. An object of a kind without a rule of its own can read `NotReady` for a while where it read `Ready` or `Applied`.
+- SemVer: MINOR. Names are added, none is removed or changed. An object of a kind without a rule of its own can read `NotReady` for a while where it read `Ready` or `Applied`. A kind that shares its name with one of Kubernetes can change from healthy to not healthy without a change of its own, because its `Ready` condition counts now.

@@ -1,0 +1,78 @@
+{
+  "apiVersion": "gateway.networking.k8s.io/v1",
+  "kind": "HTTPRoute",
+  "metadata": {
+    "annotations": {
+      "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"gateway.networking.k8s.io/v1\",\"kind\":\"HTTPRoute\",\"metadata\":{\"annotations\":{},\"name\":\"shop\",\"namespace\":\"default\"},\"spec\":{\"hostnames\":[\"old.example.com\"],\"parentRefs\":[{\"name\":\"web\"}],\"rules\":[{\"backendRefs\":[{\"name\":\"shop\",\"port\":80}]}]}}\n"
+    },
+    "creationTimestamp": "2027-01-01T11:43:36Z",
+    "generation": 2,
+    "name": "shop",
+    "namespace": "default",
+    "resourceVersion": "270",
+    "uid": "88a218ba-76bb-4059-9147-eb8048438eff"
+  },
+  "spec": {
+    "hostnames": [
+      "new.example.com"
+    ],
+    "parentRefs": [
+      {
+        "group": "gateway.networking.k8s.io",
+        "kind": "Gateway",
+        "name": "web"
+      }
+    ],
+    "rules": [
+      {
+        "backendRefs": [
+          {
+            "group": "",
+            "kind": "Service",
+            "name": "shop",
+            "port": 80,
+            "weight": 1
+          }
+        ],
+        "matches": [
+          {
+            "path": {
+              "type": "PathPrefix",
+              "value": "/"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "status": {
+    "parents": [
+      {
+        "conditions": [
+          {
+            "lastTransitionTime": "2027-01-01T11:43:38Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "Accepted",
+            "status": "True",
+            "type": "Accepted"
+          },
+          {
+            "lastTransitionTime": "2027-01-01T11:43:38Z",
+            "message": "Cannot load HTTPBackendRef default/shop: endpointslices not found",
+            "observedGeneration": 1,
+            "reason": "BackendNotFound",
+            "status": "False",
+            "type": "ResolvedRefs"
+          }
+        ],
+        "controllerName": "traefik.io/gateway-controller",
+        "parentRef": {
+          "group": "gateway.networking.k8s.io",
+          "kind": "Gateway",
+          "name": "web"
+        }
+      }
+    ]
+  }
+}
