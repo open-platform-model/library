@@ -102,7 +102,7 @@ func TestKeepUnmanagedDroppedEntry(t *testing.T) {
 		assert.Equal(t, []string{line}, got.Differs)
 	})
 
-	t.Run("an entry that is named as a whole stays, also when a frontend took it over", func(t *testing.T) {
+	t.Run("an entry whose every field is named stays, also when a frontend took it over", func(t *testing.T) {
 		in := held(t, pod(`{"name":"store","image":"store:2","env":[{"name":"EXTRA","value":"1"}]}`), pod(store),
 			manager{"opm-cli", "Apply", `{"f:spec":{"f:containers":{"k:{\"name\":\"store\"}":{".":{},"f:name":{},"f:image":{},"f:env":{"k:{\"name\":\"EXTRA\"}":{".":{},"f:name":{},"f:value":{}}}}}}}`})
 		annotate(in.Live, `.spec.containers[name="store"].env[name="EXTRA"].value`)
@@ -132,7 +132,9 @@ func TestKeepUnmanagedMapOfAnother(t *testing.T) {
 	t.Run("the named key has the live value when the module has another key", func(t *testing.T) {
 		in := held(t, live, render(`{"disk":"hdd","zone":"a"}`), rival)
 		annotate(in.Live, ".spec.nodeSelector.disk")
-		assert.Equal(t, map[string]any{"disk": "ssd", "zone": "a"}, at(t, keep(t, in).Apply, "spec", "nodeSelector"))
+		got := keep(t, in)
+		assert.Equal(t, map[string]any{"disk": "ssd", "zone": "a"}, at(t, got.Apply, "spec", "nodeSelector"))
+		assert.Equal(t, []string{".spec.nodeSelector.disk"}, got.Differs)
 	})
 }
 

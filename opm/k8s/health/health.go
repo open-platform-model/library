@@ -121,7 +121,7 @@ func Evaluate(resource *unstructured.Unstructured) Status {
 		return Applied
 	}
 
-	// Custom resources: check for Ready condition, fallback to passive
+	// Every other kind: its generation and its Ready condition, else passive
 	return evaluateCustomHealth(resource)
 }
 

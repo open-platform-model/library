@@ -332,9 +332,8 @@ func TestKeepUnmanaged(t *testing.T) {
 		// Sent without the key, the map of the other program would lose it.
 		selector, sent, err := unstructured.NestedStringMap(got.Apply.Object, "spec", "template", "spec", "nodeSelector")
 		require.NoError(t, err)
-		if sent {
-			assert.Equal(t, map[string]string{"disk": "hdd", "zone": "a"}, selector)
-		}
+		require.True(t, sent)
+		assert.Equal(t, map[string]string{"disk": "hdd", "zone": "a"}, selector)
 		assert.Equal(t, []string{inPod + ".nodeSelector.disk"}, got.Differs)
 	})
 

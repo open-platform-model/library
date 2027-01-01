@@ -79,15 +79,6 @@ func TestKeepUnmanagedKeepsTheKeysOfAnEntry(t *testing.T) {
 	assert.Contains(t, at(t, keep(t, in).Apply, "spec", "containers"), map[string]any{"name": "a", "args": []any{"hand"}})
 }
 
-// Another program applied the whole map, and the render has a key that no line names: the apply takes the map, so the named key goes along.
-func TestKeepUnmanagedTakesTheWholeMap(t *testing.T) {
-	in := held(t, `{"apiVersion":"v1","kind":"Pod","spec":{"nodeSelector":{"disk":"ssd","gpu":"yes"}}}`, `{"apiVersion":"v1","kind":"Pod","spec":{"nodeSelector":{"disk":"hdd","zone":"a"}}}`, rival(`{"f:spec":{"f:nodeSelector":{}}}`))
-	annotate(in.Live, ".spec.nodeSelector.disk")
-	got := keep(t, in)
-	assert.Equal(t, map[string]any{"disk": "ssd", "zone": "a"}, at(t, got.Apply, "spec", "nodeSelector"))
-	assert.Equal(t, []string{".spec.nodeSelector.disk"}, got.Differs)
-}
-
 // A named block with a value that Kubernetes filled in.
 func TestKeepUnmanagedSendsNoDefault(t *testing.T) {
 	in := held(t, cont(`,"resources":{"limits":{"cpu":"r"},"claims":[{"name":"x"}],"d":"default"}`), cont(""), opm(cset("")),
