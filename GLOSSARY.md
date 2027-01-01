@@ -182,6 +182,10 @@ _Avoid_: Takeover flag, claim label
 The annotation a module author or a user sets on an object so that OPM does not delete it. An object that it holds is **marked to stay**, and is still the instance's own.
 _Avoid_: Delete protection, resource policy, pin
 
+**Namespace mark**:
+One of the two annotations a user sets on a Kubernetes Namespace, `opmodel.dev/suspend` and `opmodel.dev/prune`, to suspend its apps or to say whether their objects are deleted.
+_Avoid_: Namespace label, policy, tenant setting
+
 **Unmanaged field**:
 A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster. Only when the module drops the list entry around it does the field go with the entry.
 _Avoid_: Ignored field, drift exception

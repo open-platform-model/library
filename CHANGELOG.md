@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/open-platform-model/library/compare/v1.7.0...v1.8.0) (2027-01-01)
+
+
+### Features
+
+* **k8s:** read the suspend and prune marks of a namespace ([#329](https://github.com/open-platform-model/library/issues/329)) ([8762c00](https://github.com/open-platform-model/library/commit/8762c0009a7ac47d921705a068d44d55a5b7c742))
+
 ## [1.7.0](https://github.com/open-platform-model/library/compare/v1.6.1...v1.7.0) (2027-01-01)
 
 
