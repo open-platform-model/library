@@ -6,13 +6,12 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/open-platform-model/library/opm/k8s/labels"
 )
 
 // TestNoLibraryCodeSetsTheAdoptAnnotation keeps the library from writing the
@@ -21,11 +20,35 @@ import (
 // its literal or refers to [labels.AnnotationAdopt]. Only a user writes the
 // annotation (enhancement 0012).
 func TestNoLibraryCodeSetsTheAdoptAnnotation(t *testing.T) {
+	requireNoMention(t, "opmodel.dev/adopt", "AnnotationAdopt", filepath.Join("k8s", "ownership"))
+}
+
+// TestNoLibraryCodeSetsANamespaceMark keeps the library from writing the two
+// marks of a Namespace. Outside this package, which declares and reads them,
+// no non-test file under opm/ spells one of the literals or refers to one of
+// the constants. Only a user writes the marks.
+func TestNoLibraryCodeSetsANamespaceMark(t *testing.T) {
+	t.Run("suspend", func(t *testing.T) {
+		requireNoMention(t, "opmodel.dev/suspend", "AnnotationSuspend")
+	})
+	t.Run("prune", func(t *testing.T) {
+		requireNoMention(t, "opmodel.dev/prune", "AnnotationPrune")
+	})
+}
+
+// requireNoMention fails when a non-test Go file under opm/, outside this
+// package, spells the annotation key in a string literal or refers to the
+// constant that declares it. The folders in readers, relative to opm/, may
+// refer to the constant but not spell the key.
+func requireNoMention(t *testing.T, key, constant string, readers ...string) {
+	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	require.NoError(t, err)
 	self, err := filepath.Abs(".")
 	require.NoError(t, err)
-	reader := filepath.Join(root, "k8s", "ownership")
+	for i, reader := range readers {
+		readers[i] = filepath.Join(root, reader)
+	}
 
 	var offences []string
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -56,12 +79,12 @@ func TestNoLibraryCodeSetsTheAdoptAnnotation(t *testing.T) {
 				if n.Kind != token.STRING {
 					return true
 				}
-				if v, uerr := strconv.Unquote(n.Value); uerr == nil && strings.Contains(v, labels.AnnotationAdopt) {
-					offences = append(offences, fset.Position(n.Pos()).String()+": spells the adopt annotation key")
+				if v, uerr := strconv.Unquote(n.Value); uerr == nil && strings.Contains(v, key) {
+					offences = append(offences, fset.Position(n.Pos()).String()+": spells "+key)
 				}
 			case *ast.SelectorExpr:
-				if dir != reader && n.Sel.Name == "AnnotationAdopt" {
-					offences = append(offences, fset.Position(n.Pos()).String()+": refers to labels.AnnotationAdopt")
+				if n.Sel.Name == constant && !slices.Contains(readers, dir) {
+					offences = append(offences, fset.Position(n.Pos()).String()+": refers to labels."+constant)
 				}
 			}
 			return true

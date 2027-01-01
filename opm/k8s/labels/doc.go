@@ -6,6 +6,11 @@
 // marks an object that OPM does not delete; the author of a module or a user
 // writes it. No OPM runtime writes either of them by itself.
 //
+// Two more annotations stand on a Namespace, [AnnotationSuspend] and
+// [AnnotationPrune], which only a user writes too. [SuspendMark] and
+// [PruneMark] say what their values mean, so that every frontend reads them
+// alike.
+//
 // The package names and recognises labels. It never stamps them on rendered
 // objects: core's CUE stamps those at render, where #runtimeName fills the
 // managed-by value for the runtime that renders (enhancement 0012). The only labels a
