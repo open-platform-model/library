@@ -1,0 +1,318 @@
+{
+  "live": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "annotations": {
+        "example.com/a": "module",
+        "example.com/a.b": "module"
+      },
+      "creationTimestamp": "2027-01-01T04:37:40Z",
+      "finalizers": [
+        "example.com/module"
+      ],
+      "generation": 1,
+      "labels": {
+        "app": "web"
+      },
+      "managedFields": [
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:metadata": {
+              "f:annotations": {
+                "f:example.com/a": {},
+                "f:example.com/a.b": {}
+              },
+              "f:finalizers": {
+                "v:\"example.com/module\"": {}
+              },
+              "f:labels": {
+                "f:app": {}
+              }
+            },
+            "f:spec": {
+              "f:replicas": {},
+              "f:selector": {},
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:env": {
+                        "k:{\"name\":\"A\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        },
+                        "k:{\"name\":\"C\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        }
+                      },
+                      "f:image": {},
+                      "f:name": {},
+                      "f:ports": {
+                        "k:{\"containerPort\":80,\"protocol\":\"TCP\"}": {
+                          ".": {},
+                          "f:containerPort": {},
+                          "f:name": {}
+                        }
+                      },
+                      "f:resources": {
+                        "f:limits": {
+                          "f:cpu": {},
+                          "f:memory": {}
+                        }
+                      }
+                    }
+                  },
+                  "f:nodeSelector": {}
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2027-01-01T04:37:40Z"
+        },
+        {
+          "apiVersion": "apps/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:metadata": {
+              "f:annotations": {
+                ".": {},
+                "f:example.com/a": {},
+                "f:example.com/a.b": {}
+              },
+              "f:finalizers": {
+                ".": {},
+                "v:\"example.com/module\"": {}
+              },
+              "f:labels": {
+                ".": {},
+                "f:app": {}
+              }
+            },
+            "f:spec": {
+              "f:progressDeadlineSeconds": {},
+              "f:replicas": {},
+              "f:revisionHistoryLimit": {},
+              "f:selector": {},
+              "f:strategy": {
+                "f:rollingUpdate": {
+                  ".": {},
+                  "f:maxSurge": {},
+                  "f:maxUnavailable": {}
+                },
+                "f:type": {}
+              },
+              "f:template": {
+                "f:metadata": {
+                  "f:labels": {
+                    ".": {},
+                    "f:app": {}
+                  }
+                },
+                "f:spec": {
+                  "f:containers": {
+                    "k:{\"name\":\"shop\"}": {
+                      ".": {},
+                      "f:env": {
+                        ".": {},
+                        "k:{\"name\":\"A\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        },
+                        "k:{\"name\":\"C\"}": {
+                          ".": {},
+                          "f:name": {},
+                          "f:value": {}
+                        }
+                      },
+                      "f:image": {},
+                      "f:imagePullPolicy": {},
+                      "f:name": {},
+                      "f:ports": {
+                        ".": {},
+                        "k:{\"containerPort\":80,\"protocol\":\"TCP\"}": {
+                          ".": {},
+                          "f:containerPort": {},
+                          "f:name": {},
+                          "f:protocol": {}
+                        }
+                      },
+                      "f:resources": {
+                        ".": {},
+                        "f:limits": {}
+                      },
+                      "f:terminationMessagePath": {},
+                      "f:terminationMessagePolicy": {}
+                    }
+                  },
+                  "f:dnsPolicy": {},
+                  "f:nodeSelector": {},
+                  "f:restartPolicy": {},
+                  "f:schedulerName": {},
+                  "f:securityContext": {},
+                  "f:terminationGracePeriodSeconds": {}
+                }
+              }
+            }
+          },
+          "manager": "before-first-apply",
+          "operation": "Update",
+          "time": "2027-01-01T04:37:40Z"
+        }
+      ],
+      "name": "web",
+      "namespace": "default",
+      "resourceVersion": "245",
+      "uid": "a731f7ef-749a-4926-8a0f-73b6b7004277"
+    },
+    "spec": {
+      "progressDeadlineSeconds": 600,
+      "replicas": 3,
+      "revisionHistoryLimit": 10,
+      "selector": {
+        "matchLabels": {
+          "app": "web"
+        }
+      },
+      "strategy": {
+        "rollingUpdate": {
+          "maxSurge": "25%",
+          "maxUnavailable": "25%"
+        },
+        "type": "RollingUpdate"
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "web"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "env": [
+                {
+                  "name": "A",
+                  "value": "module"
+                },
+                {
+                  "name": "C",
+                  "value": "module"
+                }
+              ],
+              "image": "shop:1",
+              "imagePullPolicy": "IfNotPresent",
+              "name": "shop",
+              "ports": [
+                {
+                  "containerPort": 80,
+                  "name": "http",
+                  "protocol": "TCP"
+                }
+              ],
+              "resources": {
+                "limits": {
+                  "cpu": "1",
+                  "memory": "1Gi"
+                }
+              },
+              "terminationMessagePath": "/dev/termination-log",
+              "terminationMessagePolicy": "File"
+            }
+          ],
+          "dnsPolicy": "ClusterFirst",
+          "nodeSelector": {
+            "disk": "ssd",
+            "zone": "a"
+          },
+          "restartPolicy": "Always",
+          "schedulerName": "default-scheduler",
+          "securityContext": {},
+          "terminationGracePeriodSeconds": 30
+        }
+      }
+    },
+    "status": {}
+  },
+  "rendered": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "annotations": {
+        "example.com/a": "module",
+        "example.com/a.b": "module"
+      },
+      "finalizers": [
+        "example.com/module"
+      ],
+      "labels": {
+        "app": "web"
+      },
+      "name": "web",
+      "namespace": "default"
+    },
+    "spec": {
+      "replicas": 3,
+      "selector": {
+        "matchLabels": {
+          "app": "web"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "web"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "env": [
+                {
+                  "name": "A",
+                  "value": "module"
+                },
+                {
+                  "name": "C",
+                  "value": "module"
+                }
+              ],
+              "image": "shop:1",
+              "name": "shop",
+              "ports": [
+                {
+                  "containerPort": 80,
+                  "name": "http"
+                }
+              ],
+              "resources": {
+                "limits": {
+                  "cpu": "1000m",
+                  "memory": "1024Mi"
+                }
+              }
+            }
+          ],
+          "nodeSelector": {
+            "disk": "ssd",
+            "zone": "a"
+          }
+        }
+      }
+    }
+  }
+}

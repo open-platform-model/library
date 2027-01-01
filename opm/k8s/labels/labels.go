@@ -65,6 +65,10 @@ const (
 	// [ModuleInstanceUUID] value. No OPM runtime writes it; a user writes it
 	// by hand (enhancement 0012).
 	AnnotationAdopt = "opmodel.dev/adopt"
+
+	// AnnotationUnmanagedFields names fields of its object that OPM leaves
+	// alone, one in each line.
+	AnnotationUnmanagedFields = "opmodel.dev/unmanaged-fields"
 )
 
 // IsOPMManagedBy reports whether a managed-by label value identifies an OPM
