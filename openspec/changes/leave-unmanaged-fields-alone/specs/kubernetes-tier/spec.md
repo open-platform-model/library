@@ -13,7 +13,7 @@
 ## ADDED Requirements
 
 ### Requirement: An object names the fields that OPM leaves alone
-The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, one in each line. `opm/k8s/labels` SHALL hold its key. When the render has the annotation, also an empty one, its value SHALL count, and else the value of the live object.
+The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, one in each line. `opm/k8s/labels` SHALL hold its key. When the render has the annotation, also an empty one, its value SHALL count, and else the value of the live object, unless only the passed field managers hold the annotation there.
 
 #### Scenario: The annotation stands on the live object
 
@@ -24,6 +24,11 @@ The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, o
 
 - **WHEN** the render and the live object have different annotations
 - **THEN** only the fields that the render names are left alone
+
+#### Scenario: The module drops its annotation
+
+- **WHEN** the render has no annotation, and only an OPM manager holds the one of the live object
+- **THEN** what to apply is the rendered object itself
 
 #### Scenario: Nothing is named
 

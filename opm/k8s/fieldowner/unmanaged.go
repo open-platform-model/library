@@ -36,7 +36,8 @@ type Unmanaged struct {
 // KeepUnmanaged returns what to apply when the annotation
 // [labels.AnnotationUnmanagedFields] names fields: in.Rendered with the value
 // of in.Live in each of them. The annotation of the rendered object counts,
-// and when it has none the one of the live object. Each line names one field
+// and when it has none the one of the live object, unless only in.Managers hold
+// it: it then came from an earlier render and goes now. Each line names one field
 // in the form that the API server writes in a conflict, such as
 // .spec.template.spec.containers[name="shop"].image.
 //
@@ -53,6 +54,10 @@ type Unmanaged struct {
 //
 // A key of a Secret is meant under data and under stringData alike. Its live
 // value is in data of the result, and the key is no longer in stringData.
+//
+// The values are those of the moment in.Live was read. Set the resource version
+// of in.Live on Apply, and a write in between is answered with a conflict
+// instead of being put back; then read and ask again.
 //
 // Call it before the other verdicts of this package, and give them Apply as
 // their rendered object. Without a live object, or with one that is being
@@ -74,6 +79,7 @@ func KeepUnmanaged(in Input) Unmanaged {
 
 	k := newKeeper(in)
 	var paths [][]string
+	seen := map[string]bool{}
 	for _, line := range lines {
 		path, ok := k.field(line)
 		if !ok {
@@ -81,9 +87,10 @@ func KeepUnmanaged(in Input) Unmanaged {
 			continue
 		}
 		name := fieldPath(path)
-		if slices.ContainsFunc(paths, func(p []string) bool { return fieldPath(p) == name }) {
+		if seen[name] {
 			continue
 		}
+		seen[name] = true
 		paths = append(paths, path)
 		if k.differs(path) {
 			out.Differs = append(out.Differs, name)
@@ -115,16 +122,39 @@ func KeepUnmanaged(in Input) Unmanaged {
 // empty ones.
 func unmanagedLines(in Input) []string {
 	mark, set := in.Rendered.GetAnnotations()[labels.AnnotationUnmanagedFields]
-	if !set {
+	if !set && !droppedByModule(in) {
 		mark = in.Live.GetAnnotations()[labels.AnnotationUnmanagedFields]
 	}
 	var lines []string
+	seen := map[string]bool{}
 	for line := range strings.Lines(mark) {
-		if line = strings.TrimSpace(line); line != "" && !slices.Contains(lines, line) {
+		if line = strings.TrimSpace(line); line != "" && !seen[line] {
+			seen[line] = true
 			lines = append(lines, line)
 		}
 	}
 	return lines
+}
+
+// droppedByModule reports whether only the OPM runtimes hold the annotation of
+// the live object. It then came from an earlier version of the module, and goes
+// with the apply of a render that has none.
+func droppedByModule(in Input) bool {
+	all, ok := entries(in.Live)
+	if !ok {
+		return false
+	}
+	held := false
+	for _, e := range all {
+		if !e.has("metadata", "annotations", labels.AnnotationUnmanagedFields) {
+			continue
+		}
+		if !in.ours(e.manager) {
+			return false
+		}
+		held = true
+	}
+	return held
 }
 
 // keeper holds what the lines of one object are judged by. A path in it has
@@ -177,6 +207,7 @@ func newKeeper(in Input) *keeper {
 			delete(e.fields, "f:stringData")
 			merge(e.fields, map[string]any{"f:data": stored})
 		}
+		e.fields = uniform(e.fields)
 		merge(k.held, runtime.DeepCopyJSON(e.fields))
 		if !in.ours(e.manager) {
 			merge(k.foreign, runtime.DeepCopyJSON(e.fields))
@@ -253,11 +284,18 @@ func restoreStringData(secret, rendered map[string]any, paths [][]string) {
 	written, _ := rendered["stringData"].(map[string]any) //nolint:errcheck // an absent field has no keys
 	data, _ := secret["data"].(map[string]any)            //nolint:errcheck // as above
 	before, _ := rendered["data"].(map[string]any)        //nolint:errcheck // as above
+	named := map[string]bool{}
+	for _, p := range paths {
+		if p[0] == "f:data" && len(p) == 1 {
+			return
+		}
+		if p[0] == "f:data" {
+			named[p[1]] = true
+		}
+	}
 	rest := map[string]any{}
 	for name, v := range written {
-		if slices.ContainsFunc(paths, func(p []string) bool {
-			return p[0] == "f:data" && (len(p) == 1 || p[1] == "f:"+name)
-		}) {
+		if named["f:"+name] {
 			continue
 		}
 		rest[name] = v
@@ -333,13 +371,14 @@ func (k *keeper) read(text string, at []string, live, rendered any) [][]string {
 	}
 	is, _ := live.(map[string]any)       //nolint:errcheck // anything else has no fields
 	ours, _ := rendered.(map[string]any) //nolint:errcheck // as above
-	names := slices.AppendSeq(slices.Collect(maps.Keys(is)), maps.Keys(ours))
-	slices.Sort(names)
 	var out [][]string
-	for _, name := range slices.Compact(names) {
-		after, ok := strings.CutPrefix(text, name)
-		if ok && name != "" && (after == "" || after[0] == '.' || after[0] == '[') {
-			out = append(out, k.read(after, append(slices.Clone(at), "f:"+name), is[name], ours[name])...)
+	for i := 1; i <= len(text); i++ {
+		if i < len(text) && text[i] != '.' && text[i] != '[' {
+			continue
+		}
+		name := text[:i]
+		if is[name] != nil || ours[name] != nil {
+			out = append(out, k.read(text[i:], append(slices.Clone(at), "f:"+name), is[name], ours[name])...)
 		}
 	}
 	return out
@@ -510,8 +549,9 @@ func (k *keeper) fits(entry, keys map[string]any) bool {
 // entriesOf returns the entries of list that a key of managed fields names.
 func entriesOf(list []any, key string) []any {
 	var out []any
+	named := matcher(key)
 	for _, e := range list {
-		if matches(e, key) {
+		if named(e) {
 			out = append(out, e)
 		}
 	}
@@ -527,56 +567,85 @@ func entryOf(list []any, key string) any {
 }
 
 func indexOf(list []any, key string) int {
-	return slices.IndexFunc(list, func(e any) bool { return matches(e, key) })
+	return slices.IndexFunc(list, matcher(key))
 }
 
-// matches reports whether a key of managed fields names the entry e. A protocol
-// that is not set is TCP, the only list key the API server defaults in its own
-// kinds.
-func matches(e any, key string) bool {
+// matcher returns what tells whether a key of managed fields names an entry. A
+// protocol that is not set is TCP, the only list key the API server defaults in
+// its own kinds.
+func matcher(key string) func(e any) bool {
 	if raw, ok := strings.CutPrefix(key, "v:"); ok {
 		var v any
-		return json.Unmarshal([]byte(raw), &v) == nil && same(e, v)
+		if json.Unmarshal([]byte(raw), &v) != nil {
+			return func(any) bool { return false }
+		}
+		return func(e any) bool { return same(e, v) }
 	}
 	want := listKeys(key)
-	for name, v := range want {
-		have := value(e, []string{name})
-		if name == "protocol" {
-			have = protocol(e)
+	return func(e any) bool {
+		entry, _ := e.(map[string]any) //nolint:errcheck // what is no object has no keys
+		for name, v := range want {
+			have := entry[name]
+			if name == "protocol" {
+				have = protocol(e)
+			}
+			if !same(have, v) {
+				return false
+			}
 		}
-		if !same(have, v) {
-			return false
-		}
+		return len(want) > 0
 	}
-	return len(want) > 0
 }
 
-// heldKey returns the key under which a field set has the list entry e.
+// heldKey returns the key under which a field set has the list entry e. All keys
+// of one list have the same names, so one of them tells which.
 func heldKey(set map[string]any, e any) (string, bool) {
-	for _, key := range slices.Sorted(maps.Keys(set)) {
-		if matches(e, key) {
-			return key, true
+	for key := range set {
+		var own string
+		if names := listKeys(key); names != nil {
+			for name := range names {
+				if names[name] = value(e, []string{name}); name == "protocol" {
+					names[name] = protocol(e)
+				}
+			}
+			own = entryKey("k:", names)
+		} else if strings.HasPrefix(key, "v:") {
+			own = entryKey("v:", e)
+		} else {
+			continue
 		}
+		_, ok := set[own]
+		return own, ok
 	}
 	return "", false
+}
+
+// uniform writes the keys of list entries in a field set as entryKey does, so
+// that one can be looked up.
+func uniform(set map[string]any) map[string]any {
+	out := make(map[string]any, len(set))
+	for key, v := range set {
+		if keys := listKeys(key); keys != nil {
+			key = entryKey("k:", keys)
+		} else if raw, ok := strings.CutPrefix(key, "v:"); ok {
+			var v any
+			if json.Unmarshal([]byte(raw), &v) == nil {
+				key = entryKey("v:", v)
+			}
+		}
+		if next, ok := v.(map[string]any); ok {
+			v = uniform(next)
+		}
+		out[key] = v
+	}
+	return out
 }
 
 // below returns the field set one key further down, and nil when nothing is
 // held there.
 func below(set map[string]any, key string) map[string]any {
-	next, ok := set[key].(map[string]any)
-	if ok {
-		return next
-	}
-	if keys := listKeys(key); keys != nil {
-		for other, next := range set {
-			if same(listKeys(other), keys) {
-				found, _ := next.(map[string]any) //nolint:errcheck // a field set has only field sets
-				return found
-			}
-		}
-	}
-	return nil
+	next, _ := set[key].(map[string]any) //nolint:errcheck // a field set has only field sets
+	return next
 }
 
 func setAt(set map[string]any, path []string) map[string]any {

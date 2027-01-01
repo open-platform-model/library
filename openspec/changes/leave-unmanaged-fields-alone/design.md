@@ -15,6 +15,8 @@ Server-side apply makes the applying manager own each field that it sends, and r
 
 Two holders do not count as another program. A field manager of `kubectl` is one that a frontend takes over when it undoes hand edits, and a field that was left out would then go away. The manager `before-first-apply` stands for the time before server-side apply, and frontends clean it up. For annotations that begin with `opmodel.dev/`, `kubectl` does count: a frontend never takes them over, and OPM writes none that the module does not set.
 
+**Limit**: When the other program lets go of the field, the value goes with it, and it falls back to the default of Kubernetes. The next apply of OPM takes that for the value of the cluster. Whoever removes such a program takes the line away first.
+
 ### A field is written by name
 
 **Context**: A position such as `containers[0]` names the wrong container as soon as another one is put in front.
@@ -33,7 +35,7 @@ A key with dots cannot be split from its text alone. The keys that are in the li
 ### Fields that depend on each other
 
 **Context**: Every field that is not named is as rendered. So a named field can meet a rendered one that Kubernetes does not allow beside it: the value of a variable that the module takes from a Secret, or the update strategy `Recreate` beside the settings of a rolling update.
-**Limit**: The apply is refused and names both. Naming the whole, such as `.spec.strategy` or the variable, repairs it.
+**Limit**: The apply is refused and names both. When a frontend undoes hand edits, a variable can also end up empty, because the source that was set by hand goes and its named value is not there. The verdict names the field as different in each case. Naming the whole, such as `.spec.strategy` or the variable, repairs it.
 
 A few maps are owned as a whole, such as a node selector. When another program holds one, a line names one key and the module renders a second one, sending the map takes it from that program. Naming the whole map avoids it, and that is also what Kubernetes prints in a conflict.
 

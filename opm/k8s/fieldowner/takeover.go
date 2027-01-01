@@ -637,6 +637,10 @@ func same(a, b any) bool {
 	if a == nil || b == nil {
 		return false
 	}
+	if x, ok := a.(string); ok {
+		y, ok := b.(string)
+		return ok && x == y
+	}
 	x, errX := json.Marshal(a)
 	y, errY := json.Marshal(b)
 	return errX == nil && errY == nil && string(x) == string(y)

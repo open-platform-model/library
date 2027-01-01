@@ -26,6 +26,6 @@ Security: whoever may change an object can already change each of its fields, so
 
 **Negative:** A new version of a module does not reach such a field. The verdict names each one that differs, and a frontend has to show that.
 
-**Trade-off:** When Kubernetes requires a field that the live object lacks, the apply is refused until the line is taken away. The library knows no schema, so it cannot tell. The same happens when a named field and a rendered one exclude each other, such as the value and the source of a variable. Naming the whole variable repairs that.
+**Trade-off:** When Kubernetes requires a field that the live object lacks, the apply is refused until the line is taken away. The library knows no schema, so it cannot tell. The same happens when a named field and a rendered one exclude each other, such as the value and the source of a variable. Without a refusal such a variable can also end up empty after an undo. Naming the whole variable repairs both. When another program held a named field and lets go of it, the value goes too, and OPM does not bring back the one of the module until the line is gone.
 
-**Operational:** A frontend calls `KeepUnmanaged` before the other verdicts of the package and gives them its result as the rendered object. When it makes an object anew, it applies the render itself.
+**Operational:** A frontend calls `KeepUnmanaged` before the other verdicts of the package and gives them its result as the rendered object. It sets the resource version that it read on what it applies, so that a change in between is not put back. When it makes an object anew, it applies the render itself.

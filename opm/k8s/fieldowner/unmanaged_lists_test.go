@@ -148,3 +148,27 @@ func TestKeepUnmanagedProtocolOfACustomKind(t *testing.T) {
 	assert.Equal(t, []any{map[string]any{"port": int64(53), "size": int64(5)}}, at(t, got.Apply, "spec", "ports"))
 	assert.Empty(t, got.NotFound)
 }
+
+// TestKeepUnmanagedModuleDropsTheAnnotation covers a render without the
+// annotation over a live object that has it.
+func TestKeepUnmanagedModuleDropsTheAnnotation(t *testing.T) {
+	live := `{"apiVersion":"v1","kind":"Pod","spec":{"hostname":"live"}}`
+	render := `{"apiVersion":"v1","kind":"Pod","spec":{"hostname":"module"}}`
+	mark := `"f:metadata":{"f:annotations":{"f:opmodel.dev/unmanaged-fields":{}}}`
+	module := manager{"opm-cli", "Apply", `{` + mark + `,"f:spec":{"f:hostname":{}}}`}
+	for _, tt := range []struct {
+		name string
+		more []manager
+		want string
+	}{
+		{"it came from an earlier version of the module", nil, "module"},
+		{"the other runtime holds it too", []manager{{"opm-controller", "Apply", `{` + mark + `}`}}, "module"},
+		{"a user set the same one", []manager{{"kubectl-annotate", "Update", `{` + mark + `}`}}, "live"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			in := held(t, live, render, append([]manager{module}, tt.more...)...)
+			annotate(in.Live, ".spec.hostname")
+			assert.Equal(t, tt.want, at(t, keep(t, in).Apply, "spec", "hostname"))
+		})
+	}
+}
