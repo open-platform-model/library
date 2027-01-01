@@ -134,8 +134,26 @@ func lastHealthy(list []Revision) int {
 }
 
 // LeftBehind reports the revision that somebody went back from, when next is
-// the same version and does not run already.
-func LeftBehind(list []Revision, next Revision) (left Revision, ok bool) {
+// that same version and is not the newest entry, which says what runs. It reports
+// none when the version was applied again after that.
+//
+// A version whose files set more than the values ([PackageFields]) is the same
+// only with the same render digest, because a change of such a field shows
+// nowhere else.
+func LeftBehind(list []Revision, next Revision) (behind Revision, ok bool) {
+	newest := len(list) - 1
+	if newest < 0 || SameVersion(list[newest], next) {
+		return Revision{}, false
+	}
+	for i := newest - 1; i >= 0; i-- {
+		if !SameVersion(list[i], next) {
+			continue
+		}
+		if !left(list, i) || list[i].Restore == PackageFields && list[i].RenderDigest != next.RenderDigest {
+			return Revision{}, false
+		}
+		return list[i], true
+	}
 	return Revision{}, false
 }
 
