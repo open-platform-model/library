@@ -48,6 +48,16 @@ The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, o
 - **WHEN** a line names a variable that `kubectl` added
 - **THEN** the object to apply has that variable with its live value
 
+#### Scenario: The place of an entry that was added by hand
+
+- **WHEN** a line names a container that `kubectl` put in front of the one of the module
+- **THEN** the object to apply has it in front too
+
+#### Scenario: The module drops the entry around a named field
+
+- **WHEN** a line names the image of a container that OPM alone holds and that a new version of the module no longer has
+- **THEN** the object to apply does not have that container, and the field is returned as different
+
 #### Scenario: A field that was removed by hand
 
 - **WHEN** the live object lacks a named field that the render has
@@ -80,6 +90,11 @@ The object to apply SHALL lack a named field, or the part of it, that a field ma
 
 - **WHEN** OPM alone held a named field, and another program takes it over between two applies
 - **THEN** the value of that program is there after each of the next two applies
+
+#### Scenario: One key of a map that is owned as a whole
+
+- **WHEN** another program applied a node selector, a line names one key of it, and the render has no other key
+- **THEN** the object to apply has no node selector
 
 #### Scenario: The ownership is not known
 

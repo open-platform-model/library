@@ -47,7 +47,9 @@ type Unmanaged struct {
 // not say who holds a field, it gets the live value.
 //
 // A field that the live object lacks is left out too. When the list entry
-// around it is not in the live object either, it is as rendered.
+// around it is not in the live object either, it is as rendered. An entry that
+// the render drops and that only in.Managers hold goes with its named field,
+// unless a line names the entry or all of its fields.
 //
 // A key of a Secret is meant under data and under stringData alike. Its live
 // value is in data of the result, and the key is no longer in stringData.
@@ -90,6 +92,7 @@ func KeepUnmanaged(in Input) Unmanaged {
 	if len(paths) == 0 {
 		return out
 	}
+	k.named = paths
 	var apply any = runtime.DeepCopyJSON(k.rendered)
 	for _, path := range paths {
 		apply = k.keep(apply, path)
@@ -131,13 +134,17 @@ type keeper struct {
 	live     map[string]any
 	rendered map[string]any // a copy, in which a Secret has data only
 	secret   bool
+	custom   bool // the kind comes from a CustomResourceDefinition
 	// held is what any manager holds, others what is left out of an apply.
 	held, others map[string]any
 	// known reports that held has everything that is held.
 	known bool
-	ours  map[string]any
+	// ours is what the OPM runtimes hold, foreign what anybody else does.
+	ours, foreign map[string]any
 	// filled are the list keys set in k.rendered that the render leaves out.
 	filled []filled
+	// named are the paths of all lines.
+	named [][]string
 }
 
 // filled names keys that were set in a rendered list entry to find it by.
@@ -152,7 +159,8 @@ func newKeeper(in Input) *keeper {
 		live:     in.Live.Object,
 		rendered: runtime.DeepCopyJSON(in.Rendered.Object),
 		secret:   gvk.Group == "" && gvk.Kind == "Secret",
-		held:     map[string]any{}, others: map[string]any{}, ours: map[string]any{},
+		custom:   strings.Contains(gvk.Group, ".") && !strings.HasSuffix(gvk.Group, ".k8s.io"),
+		held:     map[string]any{}, others: map[string]any{}, ours: map[string]any{}, foreign: map[string]any{},
 	}
 	if k.secret {
 		storeStringData(k.rendered)
@@ -170,6 +178,9 @@ func newKeeper(in Input) *keeper {
 			merge(e.fields, map[string]any{"f:data": stored})
 		}
 		merge(k.held, runtime.DeepCopyJSON(e.fields))
+		if !in.ours(e.manager) {
+			merge(k.foreign, runtime.DeepCopyJSON(e.fields))
+		}
 		switch {
 		case in.ours(e.manager):
 			merge(k.ours, e.fields)
@@ -445,12 +456,12 @@ func (k *keeper) complete(at []string, key string, rendered []any) (found, ok bo
 	want := listKeys(key)
 	for _, e := range rendered {
 		entry, isObject := e.(map[string]any)
-		if !isObject || want == nil || !fits(entry, want) {
+		if !isObject || want == nil || !k.fits(entry, want) {
 			continue
 		}
 		var candidates []string
 		for held := range setAt(k.ours, at) {
-			if keys := listKeys(held); keys != nil && fits(entry, keys) {
+			if keys := listKeys(held); keys != nil && k.fits(entry, keys) {
 				candidates = append(candidates, held)
 			}
 		}
@@ -478,11 +489,11 @@ func (k *keeper) complete(at []string, key string, rendered []any) (found, ok bo
 
 // fits reports whether the entry has no other value for any of the keys, and
 // has one of them.
-func fits(entry, keys map[string]any) bool {
+func (k *keeper) fits(entry, keys map[string]any) bool {
 	has := false
 	for name, v := range keys {
 		have := entry[name]
-		if name == "protocol" {
+		if name == "protocol" && !k.custom {
 			have = protocol(entry)
 		}
 		if have == nil {
@@ -591,7 +602,16 @@ func at(v any, path []string) any {
 // keep returns the object to apply with the field at path as the cluster has
 // it, or without it when it has none there or another program holds it.
 func (k *keeper) keep(apply any, path []string) any {
+	if k.names(path) {
+		return apply // the key of an entry is the same on both sides
+	}
 	live := at(k.live, path)
+	if live != nil && k.dropped(path) {
+		return apply
+	}
+	if whole := k.wholeOfOther(path); whole != nil {
+		return without(apply, whole)
+	}
 	if live == nil {
 		for i := 1; i < len(path)-1; i++ {
 			if !strings.HasPrefix(path[i], "f:") && at(k.live, path[:i+1]) == nil {
@@ -617,6 +637,69 @@ func (k *keeper) keep(apply any, path []string) any {
 		return without(apply, path)
 	}
 	return k.with(apply, path, 0, live)
+}
+
+// names reports whether path is a key of the list entry that it is in.
+func (k *keeper) names(path []string) bool {
+	if len(path) < 2 {
+		return false
+	}
+	name, ok := strings.CutPrefix(path[len(path)-1], "f:")
+	_, isKey := listKeys(path[len(path)-2])[name]
+	return ok && isKey
+}
+
+// dropped reports whether path is in a list entry that the render no longer
+// has and that only the OPM runtimes hold, and no line names the rest of it. It
+// goes as a whole: a container with nothing but its name and its image would be
+// another one.
+func (k *keeper) dropped(path []string) bool {
+	for i := 1; i < len(path)-1; i++ {
+		entry := path[:i+1]
+		if strings.HasPrefix(path[i], "f:") || at(k.rendered, entry) != nil {
+			continue
+		}
+		ours, foreign := setAt(k.ours, entry), setAt(k.foreign, entry)
+		if ours == nil || !itself(ours) || (foreign != nil && itself(foreign)) {
+			continue
+		}
+		for key := range ours {
+			field := append(slices.Clone(entry), key)
+			if key != "." && !k.names(field) && !slices.ContainsFunc(k.named, func(p []string) bool { return slices.Equal(p, field) }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// wholeOfOther returns the path of the map around path that another program
+// holds as a whole, such as a node selector, when the render has nothing else
+// in it. Sending one key would take all of it from that program.
+func (k *keeper) wholeOfOther(path []string) []string {
+	if !k.known || setAt(k.held, path) != nil {
+		return nil
+	}
+	for i := 1; i < len(path); i++ {
+		around := path[:i]
+		if set := setAt(k.others, around); set == nil || len(set) > 0 {
+			continue
+		}
+		rendered := at(k.rendered, around)
+		fields, isMap := rendered.(map[string]any)
+		if rendered != nil && !isMap {
+			return nil
+		}
+		for name := range fields {
+			if !slices.ContainsFunc(k.named, func(p []string) bool {
+				return slices.Equal(p, append(slices.Clone(around), "f:"+name))
+			}) {
+				return nil
+			}
+		}
+		return around
+	}
+	return nil
 }
 
 // leave returns what of the live value v is applied: not what others hold, and
@@ -709,13 +792,39 @@ func (k *keeper) with(node any, path []string, i int, v any) any {
 		return fields
 	}
 	list, _ := node.([]any) //nolint:errcheck // as above
-	at := indexOf(list, path[i])
-	if at < 0 {
-		list = append(list, k.newEntry(path[:i+1]))
-		at = len(list) - 1
+	index := indexOf(list, path[i])
+	if index < 0 {
+		index = k.place(list, path[:i+1])
+		list = slices.Insert(list, index, k.newEntry(path[:i+1]))
 	}
-	list[at] = k.with(list[at], path, i+1, v)
+	list[index] = k.with(list[index], path, i+1, v)
 	return list
+}
+
+// place returns where in list the live entry at path belongs: behind the entry
+// that it follows in the cluster, or else before the one that follows it. The
+// order counts, such as the one of init containers.
+func (k *keeper) place(list []any, path []string) int {
+	live, _ := at(k.live, path[:len(path)-1]).([]any) //nolint:errcheck // without a live list there is no order
+	index := indexOf(live, path[len(path)-1])
+	set := setAt(k.held, path[:len(path)-1])
+	in := func(e any) int {
+		if key, ok := heldKey(set, e); ok {
+			return indexOf(list, key)
+		}
+		return slices.IndexFunc(list, func(o any) bool { return same(o, e) })
+	}
+	for i := index - 1; i >= 0; i-- {
+		if j := in(live[i]); j >= 0 {
+			return j + 1
+		}
+	}
+	for i := index + 1; i > 0 && i < len(live); i++ {
+		if j := in(live[i]); j >= 0 {
+			return j
+		}
+	}
+	return len(list)
 }
 
 // newEntry returns the entry that the render does not have, with its keys
@@ -781,7 +890,7 @@ func (k *keeper) differs(path []string) bool {
 
 // quantities are the fields whose values are amounts, which can be written in
 // several ways.
-var quantities = map[string]bool{"f:limits": true, "f:requests": true, "f:sizeLimit": true}
+var quantities = map[string]bool{"f:limits": true, "f:requests": true, "f:sizeLimit": true, "f:hard": true, "f:capacity": true}
 
 // heldBelow is below for a field set that stands for all that is below it when
 // it is empty.

@@ -26,6 +26,6 @@ Security: whoever may change an object can already change each of its fields, so
 
 **Negative:** A new version of a module does not reach such a field. The verdict names each one that differs, and a frontend has to show that.
 
-**Trade-off:** When Kubernetes requires a field that the live object lacks, the apply is refused until the line is taken away. The library knows no schema, so it cannot tell.
+**Trade-off:** When Kubernetes requires a field that the live object lacks, the apply is refused until the line is taken away. The library knows no schema, so it cannot tell. The same happens when a named field and a rendered one exclude each other, such as the value and the source of a variable. Naming the whole variable repairs that.
 
 **Operational:** A frontend calls `KeepUnmanaged` before the other verdicts of the package and gives them its result as the rendered object. When it makes an object anew, it applies the render itself.

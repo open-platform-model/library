@@ -30,6 +30,18 @@ A key with dots cannot be split from its text alone. The keys that are in the li
 **Rationale**: The annotation says that the cluster decides. A new container without its image would be refused.
 **Limit**: When Kubernetes requires a field that the live object lacks, for example after a new version of a custom resource definition, the apply is refused and names the field. Taking the line away repairs it.
 
+### Fields that depend on each other
+
+**Context**: Every field that is not named is as rendered. So a named field can meet a rendered one that Kubernetes does not allow beside it: the value of a variable that the module takes from a Secret, or the update strategy `Recreate` beside the settings of a rolling update.
+**Limit**: The apply is refused and names both. Naming the whole, such as `.spec.strategy` or the variable, repairs it.
+
+A few maps are owned as a whole, such as a node selector. When another program holds one, a line names one key and the module renders a second one, sending the map takes it from that program. Naming the whole map avoids it, and that is also what Kubernetes prints in a conflict.
+
+### An entry that the module drops
+
+**Decision**: When a new version no longer has a container that only OPM holds, a line for its image does not keep it.
+**Rationale**: What would be left is a container with a name and an image, without its ports and limits. A line for the whole entry keeps it.
+
 ### Ownership that cannot be read
 
 **Decision**: The live value is sent. A managed-fields entry of another API version than the object is not used, because its paths can have other names.
