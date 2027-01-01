@@ -1,6 +1,8 @@
 package health
 
 import (
+	"strings"
+
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -81,9 +83,14 @@ var passiveKinds = map[string]bool{
 }
 
 // Evaluate determines the health status of a Kubernetes resource
-// based on its kind and status conditions. It judges the object it is given
-// and reads nothing else.
+// based on its kind, API group and status conditions. It judges the object it
+// is given and reads nothing else.
 func Evaluate(resource *unstructured.Unstructured) Status {
+	// A kind of another group can share its name with one of Kubernetes.
+	if !ofKubernetes(resource) {
+		return evaluateCustomHealth(resource)
+	}
+
 	kind := resource.GetKind()
 
 	// Deployment: rollout state, not just the Available condition
@@ -125,6 +132,15 @@ func Evaluate(resource *unstructured.Unstructured) Status {
 	return evaluateCustomHealth(resource)
 }
 
+// ofKubernetes reports whether the API group of resource is one of Kubernetes:
+// the core group, one without a dot such as apps, or one that ends in .k8s.io.
+// A custom resource definition cannot have a group without a dot, and the API
+// server protects that suffix.
+func ofKubernetes(resource *unstructured.Unstructured) bool {
+	group := resource.GroupVersionKind().Group
+	return !strings.Contains(group, ".") || strings.HasSuffix(group, ".k8s.io")
+}
+
 // IsHealthy returns true if the given health status represents a healthy state.
 // Healthy statuses are: Ready, Applied, Complete, Bound.
 // Every caller that decides "is this resource fine" goes through here.
@@ -161,9 +177,10 @@ func Aggregate(statuses []Status, unhealthy int) (status Status, ready, total in
 // [Evaluate] reports such a Deployment as NotReady, the same status as one
 // still rolling out; this predicate tells the two apart. A condition left
 // from an earlier rollout does not count until the controller has observed
-// the current generation. Every other kind reports false.
+// the current generation. Every other kind reports false, a Deployment of a
+// group that is not of Kubernetes included.
 func ProgressDeadlineExceeded(obj *unstructured.Unstructured) bool {
-	if obj.GetKind() != kindDeployment || !generationObserved(obj) {
+	if obj.GetKind() != kindDeployment || !ofKubernetes(obj) || !generationObserved(obj) {
 		return false
 	}
 	for _, c := range getConditions(obj) {
@@ -313,8 +330,9 @@ func evaluateJobHealth(resource *unstructured.Unstructured) Status {
 
 // evaluateCustomHealth checks for a Ready condition on every kind without a rule
 // of its own: custom resources, and kinds such as a ReplicaSet or a Pod.
-// If no Ready condition exists, treats the resource as passive (Applied).
-// A status that says it is about an earlier generation is NotReady either way.
+// A status that says it is about an earlier generation is NotReady. If no Ready
+// condition exists, the resource is NotReady while all its reports are about an
+// earlier generation, and passive (Applied) otherwise.
 func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
 	status, _, _ := unstructured.NestedMap(resource.Object, "status") //nolint:errcheck // an absent status says nothing
 	if observedEarlier(status, resource) {
@@ -332,8 +350,42 @@ func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
 			return NotReady
 		}
 	}
-	// No Ready condition — treat as passive
+	if everyReportEarlier(status, resource) {
+		return NotReady
+	}
+	// No Ready condition: treat as passive
 	return Applied
+}
+
+// everyReportEarlier reports whether a generation is named in the status, its
+// conditions or the conditions of its parents, and each one named is an earlier
+// one than the resource has. A route has a parent for each of its gateways. One
+// report about the current generation is enough, because some controllers leave
+// an old one behind for good.
+func everyReportEarlier(status map[string]interface{}, resource *unstructured.Unstructured) bool {
+	reports := append([]interface{}{status}, listIn(status, "conditions")...)
+	for _, parent := range listIn(status, "parents") {
+		reports = append(reports, listIn(parent, "conditions")...)
+	}
+	earlier := false
+	for _, raw := range reports {
+		report, _ := raw.(map[string]interface{})                                                    //nolint:errcheck // what is no object names no generation
+		if observed, _, _ := unstructured.NestedInt64(report, "observedGeneration"); observed <= 0 { //nolint:errcheck // what is no number says nothing
+			continue
+		}
+		if !observedEarlier(report, resource) {
+			return false
+		}
+		earlier = true
+	}
+	return earlier
+}
+
+// listIn returns the list that from has under name, nil when it has none.
+func listIn(from interface{}, name string) []interface{} {
+	object, _ := from.(map[string]interface{}) //nolint:errcheck // what is no object has no list
+	list, _ := object[name].([]interface{})    //nolint:errcheck // what is no list has no entry
+	return list
 }
 
 // observedEarlier reports whether the observedGeneration of a status or of a
