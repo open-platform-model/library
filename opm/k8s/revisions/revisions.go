@@ -102,6 +102,12 @@ func MarkHealthy(list []Revision, at time.Time) []Revision {
 	return out
 }
 
+// LastHealthy returns where a way back without a number goes, and the entries
+// between that one and the newest, which it passes over, newest first.
+func LastHealthy(list []Revision) (target Revision, skipped []Revision, ok bool) {
+	return Revision{}, nil, false
+}
+
 // trim drops the oldest entries above the limit. The list has an entry, and
 // the limit is at least 1.
 func trim(list []Revision, limit int) []Revision {
