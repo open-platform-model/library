@@ -87,7 +87,7 @@ var passiveKinds = map[string]bool{
 // is given and reads nothing else.
 func Evaluate(resource *unstructured.Unstructured) Status {
 	// A kind of another group can share its name with one of Kubernetes.
-	if !ofKubernetes(resource) {
+	if !ofKubernetes(resource) && !foreignRollout(resource) {
 		return evaluateCustomHealth(resource)
 	}
 
@@ -139,6 +139,40 @@ func Evaluate(resource *unstructured.Unstructured) Status {
 func ofKubernetes(resource *unstructured.Unstructured) bool {
 	group := resource.GroupVersionKind().Group
 	return !strings.Contains(group, ".") || strings.HasSuffix(group, ".k8s.io")
+}
+
+// rolloutFields are the status fields that only a rollout has. An API server
+// leaves out a count of zero, so one of them is enough.
+var rolloutFields = map[string][]string{
+	kindDeployment:  {"updatedReplicas", "unavailableReplicas"},
+	kindStatefulSet: {"updatedReplicas", "updateRevision"},
+	kindDaemonSet:   {"desiredNumberScheduled"},
+}
+
+// foreignRollout reports whether resource, of a group that is not of
+// Kubernetes, is a workload to judge by its rollout: it has no Ready condition,
+// and its status has a field of a rollout. An object without a status is one
+// too, because the program that looks after it has not seen it yet.
+func foreignRollout(resource *unstructured.Unstructured) bool {
+	fields, workload := rolloutFields[resource.GetKind()]
+	if !workload {
+		return false
+	}
+	for _, c := range getConditions(resource) {
+		if c.Type == conditionTypeReady {
+			return false
+		}
+	}
+	status, _, _ := unstructured.NestedMap(resource.Object, "status") //nolint:errcheck // what is no object is no status
+	if len(status) == 0 {
+		return true
+	}
+	for _, field := range fields {
+		if _, has := status[field]; has {
+			return true
+		}
+	}
+	return false
 }
 
 // IsHealthy returns true if the given health status represents a healthy state.

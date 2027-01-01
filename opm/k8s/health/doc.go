@@ -14,7 +14,8 @@
 // generation. Without a Ready condition, as for an HTTPRoute, that is while
 // every condition that names a generation names an earlier one. A kind whose API
 // group is not one of Kubernetes, such as the Service of Knative, is judged as a
-// custom resource, whatever its name.
+// custom resource, whatever its name. Only a workload without a Ready condition,
+// such as the StatefulSet of OpenKruise, is still judged by its rollout.
 //
 // The package is pure. It reads no cluster, waits for nothing and polls
 // nothing: the caller fetches each live object with its own client and passes

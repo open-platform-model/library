@@ -63,12 +63,33 @@ An object of a kind without a rule of its own and without a `Ready` condition SH
 - **THEN** its status is `Applied`
 
 ### Requirement: A kind of another API group has no rule of Kubernetes
-A rule for a kind of Kubernetes SHALL count only for an object of the core group, of a group whose name has no dot, or of a group whose name ends in `.k8s.io`. An object of every other group SHALL be judged as a kind without a rule of its own, also when its kind has a name that Kubernetes uses, and `ProgressDeadlineExceeded` SHALL report nothing for it.
+A rule for a kind of Kubernetes SHALL count only for an object of the core group, of a group whose name has no dot, or of a group whose name ends in `.k8s.io`. An object of every other group SHALL be judged as a kind without a rule of its own, also when its kind has a name that Kubernetes uses, save for a workload without a `Ready` condition, and `ProgressDeadlineExceeded` SHALL report nothing for it.
 
 #### Scenario: A Knative service is not ready
 
 - **WHEN** a `Service` of the group `serving.knative.dev` has the `Ready` condition `False`
 - **THEN** its status is `NotReady`
+
+### Requirement: A foreign workload without a Ready condition is judged by its rollout
+A `Deployment`, a `StatefulSet` or a `DaemonSet` of a group that is not of Kubernetes and without a `Ready` condition SHALL be judged by the rule of Kubernetes for that kind when its status has a field of a rollout, or when it has no status yet. Every other one SHALL be judged as a kind without a rule of its own.
+
+#### Scenario: The pods of an OpenKruise workload still start
+
+- **WHEN** a `StatefulSet` of `apps.kruise.io` reports fewer ready replicas than it wants
+- **THEN** its status is `NotReady`
+
+#### Scenario: A foreign workload has another status
+
+- **WHEN** a foreign `Deployment` has a status without a `Ready` condition and without a field of a rollout
+- **THEN** its status is `Applied`
+
+#### Scenario: A foreign workload has no status yet
+
+- **WHEN** a foreign `StatefulSet` was just made and has no status
+- **THEN** its status is `NotReady`
+
+### Requirement: The groups of Kubernetes keep their rules
+The rules for the kinds of Kubernetes SHALL count in each group and version that has had them.
 
 #### Scenario: An old group of Kubernetes
 
