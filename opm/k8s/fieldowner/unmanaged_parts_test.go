@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/library/opm/k8s/fieldowner"
 )
@@ -308,4 +309,27 @@ func TestKeepUnmanagedSecretKeyInDataAndStringData(t *testing.T) {
 	in := held(t, doc("Secret", `"data":{"p":"aGFuZA==","u":"bQ=="}`), doc("Secret", `"data":{"u":"eA=="},"stringData":{"u":"m","p":"m"}`), opm(`{"f:data":{"f:p":{},"f:u":{}}}`))
 	annotate(in.Live, ".data.p")
 	assert.Equal(t, map[string]any{"p": "aGFuZA==", "u": "eA=="}, keep(t, in).Apply.Object["data"])
+}
+
+// The keep annotation is named, a user set it by hand, and the module sets
+// another value or none: the mark stays with the user, and with the named
+// fields the other ones go back.
+func TestKeepUnmanagedLeavesTheKeepMarkToTheUser(t *testing.T) {
+	for _, module := range []string{"", `,"annotations":{"opmodel.dev/keep":"false"}`} {
+		for _, named := range [][]string{{".metadata.annotations.opmodel.dev/keep"}, {".metadata.annotations"}, {".spec.hostname"}} {
+			in := held(t, doc("Pod", `"metadata":{"annotations":{"opmodel.dev/keep":"true"}},"spec":{"hostname":"hand","subdomain":"hand"}`),
+				doc("Pod", `"metadata":{"name":"p"`+module+`},"spec":{"hostname":"m","subdomain":"m"}`),
+				opm(`{"f:spec":{"f:subdomain":{}}}`),
+				hand(`{"f:metadata":{"f:annotations":{"f:opmodel.dev/keep":{}}},"f:spec":{"f:hostname":{}}}`))
+			in.Rendered.SetName(in.Live.GetName())
+			annotate(in.Live, named...)
+			in.Rendered = keep(t, in).Apply
+			if fieldowner.KeepSetByHand(in) { // what a frontend does then
+				in.Rendered = in.Rendered.DeepCopy()
+				unstructured.RemoveNestedField(in.Rendered.Object, "metadata", "annotations", "opmodel.dev/keep")
+			}
+			assert.NotContains(t, in.Rendered.GetAnnotations(), "opmodel.dev/keep", "%q %v", module, named)
+			assert.Equal(t, "m", at(t, in.Rendered, "spec", "subdomain"))
+		}
+	}
 }

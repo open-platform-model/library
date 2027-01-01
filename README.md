@@ -48,10 +48,10 @@ opm/
   k8s/                    The Kubernetes tier beside the kernel (ADR-011): mandatory for a Kubernetes frontend, fenced by lint
     health/               Readiness: Evaluate (one fetched object to a Status), IsHealthy, Aggregate, Failed, ProgressDeadlineExceeded; pure, ported from the cli with its status strings
     inventory/            Entry + NewEntry, SameObject, the component-blind StaleSet, the canonical inventory Digest and the RenderDigest both runtimes compute equally
-    labels/               OPM label keys and values + IsOPMManagedBy, and the AnnotationAdopt and AnnotationUnmanagedFields keys; standard library only; names labels, never stamps them
+    labels/               OPM label keys and values + IsOPMManagedBy, and the AnnotationAdopt, AnnotationKeep and AnnotationUnmanagedFields keys; standard library only; names labels, never stamps them
     lifecycle/            The deletion protocol: NewDeletionPlan (descending kind weight, safety exclusions up front), Advance (one read, delete, skip or done per call, from a caller-owned JSON State) and MayReleaseHold, the hold verdict
     object/               Export (decodes each Compiled object's JSON once into the bytes, the object and the provenance), the kind-class Weight table, Sort, Stages, Duplicates + DuplicateIdentitiesError
-    ownership/            CanApply and CanDelete, the pure apply and delete ownership verdicts with their reasons, the opmodel.dev/adopt override and SafetyExcluded
+    ownership/            CanApply and CanDelete, the pure apply and delete ownership verdicts with their reasons, the opmodel.dev/adopt override, the opmodel.dev/keep mark (MarkedKeep, InvalidKeep) and SafetyExcluded
   internal/loader/        The kernel's one artifact loader: shape gate, LoadDir (the one build-and-gate step, directory or overlay), FetchArtifact (a published artifact by path@version: fetch, stage as an overlay, build through LoadDir like a directory artifact, gated to the shape the caller names) with FetchModule the #Module entry over it, adding the coordinate identity check
   internal/synth/         Instance synthesis from typed inputs, built inside the module's own staged tree
   internal/renderstage/   Single-build render staging: promoted cue.mod, skew, embedded render glue, one cue/load build

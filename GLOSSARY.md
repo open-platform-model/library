@@ -178,6 +178,10 @@ _Avoid_: Permission, policy check
 The annotation a user sets on a live object, with an instance UUID as value, to let that instance apply over an object it does not own.
 _Avoid_: Takeover flag, claim label
 
+**Keep annotation**:
+The annotation a module author or a user sets on an object so that OPM does not delete it. An object that it holds is **marked to stay**, and is still the instance's own.
+_Avoid_: Delete protection, resource policy, pin
+
 **Unmanaged field**:
 A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster. Only when the module drops the list entry around it does the field go with the entry.
 _Avoid_: Ignored field, drift exception

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The field owner verdicts read the managed fields and perform nothing
-`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object. It SHALL give no action when the object does not exist, or when it is being deleted. It SHALL give no action either when the managed fields of the live object are absent or cannot be read, except for the fields that an object names as unmanaged, which then keep the live value.
+`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object. It SHALL give no action when the object does not exist, is being deleted, or has no managed fields that can be read. Without readable managed fields, an unmanaged field SHALL still keep its live value, and for `fieldowner.KeepSetByHand` a mark SHALL count as set by hand.
 
 #### Scenario: Unreadable ownership gives no action
 

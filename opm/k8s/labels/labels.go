@@ -66,6 +66,13 @@ const (
 	// by hand (enhancement 0012).
 	AnnotationAdopt = "opmodel.dev/adopt"
 
+	// AnnotationKeep is the keep annotation: it marks an object that OPM does
+	// not delete, neither with its module instance nor when a new version no
+	// longer contains it. Its allowed values are "true" and "false", in small
+	// letters. The author of a module writes it into the module, or a user
+	// writes it on the live object; no code of the library writes it.
+	AnnotationKeep = "opmodel.dev/keep"
+
 	// AnnotationUnmanagedFields names fields of its object that OPM leaves
 	// alone, one in each line and written as the API server writes them in a
 	// conflict, such as .spec.replicas. OPM never writes one that the module
