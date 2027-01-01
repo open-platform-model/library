@@ -121,3 +121,16 @@ func TestFailed_NothingElse(t *testing.T) {
 		})
 	}
 }
+
+// TestFailed_AgreesWithComplete holds that an object that counts as complete
+// has not failed, in either order of the conditions.
+func TestFailed_AgreesWithComplete(t *testing.T) {
+	for _, order := range [][]string{{"Complete", "Failed"}, {"Failed", "Complete"}} {
+		job := makeResource("Job", []map[string]interface{}{
+			{"type": order[0], "status": "True"}, {"type": order[1], "status": "True"},
+		})
+		job.SetAPIVersion("batch/v1")
+		_, failed := Failed(job)
+		assert.Equal(t, Evaluate(job) != Complete, failed, order[0]+" first")
+	}
+}

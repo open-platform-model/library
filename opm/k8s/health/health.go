@@ -312,10 +312,18 @@ func evaluateJobHealth(resource *unstructured.Unstructured) Status {
 
 // evaluateCustomHealth checks for a Ready condition on custom resources.
 // If no Ready condition exists, treats the resource as passive (Applied).
+// A status that says it is about an earlier generation is NotReady either way.
 func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
+	status, _, _ := unstructured.NestedMap(resource.Object, "status") //nolint:errcheck // an absent status says nothing
+	if observedEarlier(status, resource) {
+		return NotReady
+	}
 	conditions := getConditions(resource)
 	for _, c := range conditions {
 		if c.Type == conditionTypeReady {
+			if c.ObservedEarlier {
+				return NotReady
+			}
 			if c.Status == conditionStatusTrue {
 				return Ready
 			}
@@ -326,11 +334,21 @@ func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
 	return Applied
 }
 
+// observedEarlier reports whether the observedGeneration of a status or of a
+// condition is an earlier one than the resource has. Zero says nothing: a
+// generation begins at one, and some controllers never fill the field.
+func observedEarlier(from map[string]interface{}, resource *unstructured.Unstructured) bool {
+	observed, _, _ := unstructured.NestedInt64(from, "observedGeneration") //nolint:errcheck // what is no number says nothing
+	return observed > 0 && observed < resource.GetGeneration()
+}
+
 // condition represents a Kubernetes status condition.
 type condition struct {
 	Type   string
 	Status string
 	Reason string
+	// ObservedEarlier is true when the condition is about an earlier generation.
+	ObservedEarlier bool
 }
 
 // getConditions extracts status conditions from an unstructured resource.
@@ -362,6 +380,8 @@ func getConditions(resource *unstructured.Unstructured) []condition {
 				Type:   condType,
 				Status: condStatus,
 				Reason: condReason,
+
+				ObservedEarlier: observedEarlier(c, resource),
 			})
 		}
 	}

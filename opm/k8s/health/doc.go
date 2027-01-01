@@ -6,8 +6,11 @@
 // resource; an object with no readiness concept, such as a ConfigMap or a
 // custom resource without a Ready condition, reports [Applied].
 // [Aggregate] folds the statuses of one instance's objects into one status
-// with a ready count and a total, and [ProgressDeadlineExceeded] tells a
-// stalled Deployment rollout from one still in progress.
+// with a ready count and a total. [Failed] tells an object that Kubernetes gave
+// up on, such as a Job that ended in failure, from one that is not ready yet,
+// and [ProgressDeadlineExceeded] a stalled Deployment rollout from one still in
+// progress. A custom resource whose status is about an earlier generation is
+// not ready.
 //
 // The package is pure. It reads no cluster, waits for nothing and polls
 // nothing: the caller fetches each live object with its own client and passes
