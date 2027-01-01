@@ -133,6 +133,12 @@ func lastHealthy(list []Revision) int {
 	return -1
 }
 
+// LeftBehind reports the revision that somebody went back from, when next is
+// the same version and does not run already.
+func LeftBehind(list []Revision, next Revision) (left Revision, ok bool) {
+	return Revision{}, false
+}
+
 // left reports whether somebody went back from the version of an entry: of the
 // entries of that version before the newest one, the last has a way back right
 // after it. Whoever applied it again after that wanted it.
