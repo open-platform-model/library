@@ -194,6 +194,10 @@ _Avoid_: Ignored field, drift exception
 The pure rule in `opm/k8s/disks` that refuses, before the first write, a new version whose StatefulSet would mount another claim than the one that holds the data. It returns one **move** for each such volume.
 _Avoid_: Data policy, volume check
 
+**Revision**:
+One version of a Module Instance that was applied: its module, module version and values, with a number that counts up. The record of the instance remembers a list of them, by the rules in `opm/k8s/revisions`, and holds no objects for them.
+_Avoid_: Snapshot, backup, release, history entry
+
 **Deletion plan**:
 The ordered list of inventory entries to delete, advanced one action per call with caller-owned state. Kernel plans, caller runs.
 _Avoid_: Uninstall script, teardown workflow
