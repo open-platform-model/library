@@ -11,6 +11,9 @@
 // that leaves a key out does not remove it. [TakeOverRefused] answers for an
 // apply that the API server refused, because another field manager holds a
 // list entry that the render replaced, or a field that excludes a rendered one.
+// [KeepUnmanaged] answers for an object that names fields which OPM leaves
+// alone: an apply would set them to the value of the module. Call it first, and
+// give its result to the others as the rendered object.
 //
 // All are pure functions over the live object, the rendered object and the
 // names of the frontend's field managers, and for a refused apply its error.
@@ -18,7 +21,8 @@
 // action. Read the live object with
 // its managed fields, uncached, before the apply: the apply itself rewrites
 // the record the verdicts read. A live object whose managed fields are absent
-// or cannot be read gives no action.
+// or cannot be read gives no action, and an unmanaged field then keeps its
+// live value.
 //
 // A frontend passes every name an OPM runtime applies with, not only its own,
 // so that an object handed from one runtime to another is judged the same.

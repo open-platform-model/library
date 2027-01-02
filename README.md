@@ -46,9 +46,9 @@ opm/
   helper/                 Opt-in frontend convenience layer (a frontend MAY skip these; lint-enforced)
     platformmodule/       Platform CUE module generation from catalog coordinates (files + dependency closure)
   k8s/                    The Kubernetes tier beside the kernel (ADR-011): mandatory for a Kubernetes frontend, fenced by lint
-    health/               Readiness: Evaluate (one fetched object to a Status), IsHealthy, Aggregate, ProgressDeadlineExceeded; pure, ported from the cli with its status strings
+    health/               Readiness: Evaluate (one fetched object to a Status), IsHealthy, Aggregate, Failed, ProgressDeadlineExceeded; pure, ported from the cli with its status strings
     inventory/            Entry + NewEntry, SameObject, the component-blind StaleSet, the canonical inventory Digest and the RenderDigest both runtimes compute equally
-    labels/               OPM label keys and values + IsOPMManagedBy, and the AnnotationAdopt and AnnotationKeep keys; standard library only; names labels, never stamps them
+    labels/               OPM label keys and values + IsOPMManagedBy, and the AnnotationAdopt, AnnotationKeep and AnnotationUnmanagedFields keys; standard library only; names labels, never stamps them
     lifecycle/            The deletion protocol: NewDeletionPlan (descending kind weight, safety exclusions up front), Advance (one read, delete, skip or done per call, from a caller-owned JSON State) and MayReleaseHold, the hold verdict
     object/               Export (decodes each Compiled object's JSON once into the bytes, the object and the provenance), the kind-class Weight table, Sort, Stages, Duplicates + DuplicateIdentitiesError
     ownership/            CanApply and CanDelete, the pure apply and delete ownership verdicts with their reasons, the opmodel.dev/adopt override, the opmodel.dev/keep mark (MarkedKeep, InvalidKeep) and SafetyExcluded

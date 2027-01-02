@@ -1,6 +1,8 @@
 package health
 
 import (
+	"strings"
+
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -24,7 +26,8 @@ const (
 	Missing Status = "Missing"
 	// Applied means the resource exists on the cluster and has no
 	// readiness concept (RBAC, identity, config, networking objects, custom
-	// resources that report no Ready condition). It says the object was
+	// resources that report no Ready condition). An object whose status is
+	// about an earlier generation is NotReady instead. It says the object was
 	// applied, nothing more, and counts as healthy.
 	Applied Status = "Applied"
 	// Bound means a PersistentVolumeClaim is bound to a PersistentVolume.
@@ -80,9 +83,14 @@ var passiveKinds = map[string]bool{
 }
 
 // Evaluate determines the health status of a Kubernetes resource
-// based on its kind and status conditions. It judges the object it is given
-// and reads nothing else.
+// based on its kind, API group and status conditions. It judges the object it
+// is given and reads nothing else.
 func Evaluate(resource *unstructured.Unstructured) Status {
+	// A kind of another group can share its name with one of Kubernetes.
+	if !ofKubernetes(resource) && !foreignRollout(resource) {
+		return evaluateCustomHealth(resource)
+	}
+
 	kind := resource.GetKind()
 
 	// Deployment: rollout state, not just the Available condition
@@ -120,8 +128,51 @@ func Evaluate(resource *unstructured.Unstructured) Status {
 		return Applied
 	}
 
-	// Custom resources: check for Ready condition, fallback to passive
+	// Every other kind: its generation and its Ready condition, else passive
 	return evaluateCustomHealth(resource)
+}
+
+// ofKubernetes reports whether the API group of resource is one of Kubernetes:
+// the core group, one without a dot such as apps, or one that ends in .k8s.io.
+// A custom resource definition cannot have a group without a dot, and the API
+// server protects that suffix.
+func ofKubernetes(resource *unstructured.Unstructured) bool {
+	group := resource.GroupVersionKind().Group
+	return !strings.Contains(group, ".") || strings.HasSuffix(group, ".k8s.io")
+}
+
+// rolloutFields are the status fields that only a rollout has. An API server
+// leaves out a count of zero, so one of them is enough.
+var rolloutFields = map[string][]string{
+	kindDeployment:  {"updatedReplicas", "unavailableReplicas"},
+	kindStatefulSet: {"updatedReplicas", "updateRevision"},
+	kindDaemonSet:   {"desiredNumberScheduled"},
+}
+
+// foreignRollout reports whether resource, of a group that is not of
+// Kubernetes, is a workload to judge by its rollout: it has no Ready condition,
+// and its status has a field of a rollout. An object without a status is one
+// too, because the program that looks after it has not seen it yet.
+func foreignRollout(resource *unstructured.Unstructured) bool {
+	fields, workload := rolloutFields[resource.GetKind()]
+	if !workload {
+		return false
+	}
+	for _, c := range getConditions(resource) {
+		if c.Type == conditionTypeReady {
+			return false
+		}
+	}
+	status, _, _ := unstructured.NestedMap(resource.Object, "status") //nolint:errcheck // what is no object is no status
+	if len(status) == 0 {
+		return true
+	}
+	for _, field := range fields {
+		if _, has := status[field]; has {
+			return true
+		}
+	}
+	return false
 }
 
 // IsHealthy returns true if the given health status represents a healthy state.
@@ -160,9 +211,10 @@ func Aggregate(statuses []Status, unhealthy int) (status Status, ready, total in
 // [Evaluate] reports such a Deployment as NotReady, the same status as one
 // still rolling out; this predicate tells the two apart. A condition left
 // from an earlier rollout does not count until the controller has observed
-// the current generation. Every other kind reports false.
+// the current generation. Every other kind reports false, a Deployment of a
+// group that is not of Kubernetes included.
 func ProgressDeadlineExceeded(obj *unstructured.Unstructured) bool {
-	if obj.GetKind() != kindDeployment || !generationObserved(obj) {
+	if obj.GetKind() != kindDeployment || !ofKubernetes(obj) || !generationObserved(obj) {
 		return false
 	}
 	for _, c := range getConditions(obj) {
@@ -310,20 +362,80 @@ func evaluateJobHealth(resource *unstructured.Unstructured) Status {
 	return NotReady
 }
 
-// evaluateCustomHealth checks for a Ready condition on custom resources.
-// If no Ready condition exists, treats the resource as passive (Applied).
+// evaluateCustomHealth checks for a Ready condition on every kind without a rule
+// of its own: custom resources, and kinds such as a ReplicaSet or a Pod.
+// A status that says it is about an earlier generation is NotReady. If no Ready
+// condition exists, the resource is NotReady while all its reports are about an
+// earlier generation, and passive (Applied) otherwise.
 func evaluateCustomHealth(resource *unstructured.Unstructured) Status {
+	status, _, _ := unstructured.NestedMap(resource.Object, "status") //nolint:errcheck // an absent status says nothing
+	if observedEarlier(status, resource) {
+		return NotReady
+	}
 	conditions := getConditions(resource)
 	for _, c := range conditions {
 		if c.Type == conditionTypeReady {
+			if c.ObservedEarlier {
+				return NotReady
+			}
 			if c.Status == conditionStatusTrue {
 				return Ready
 			}
 			return NotReady
 		}
 	}
-	// No Ready condition — treat as passive
+	if !isDefinition(resource) && everyReportEarlier(status, resource) {
+		return NotReady
+	}
+	// No Ready condition: treat as passive
 	return Applied
+}
+
+// isDefinition reports whether resource is a custom resource definition. The
+// conditions that say whether it is served name no generation. The one that a
+// storage migration leaves behind does, and nothing brings it up to date.
+func isDefinition(resource *unstructured.Unstructured) bool {
+	gvk := resource.GroupVersionKind()
+	return gvk.Group == "apiextensions.k8s.io" && gvk.Kind == "CustomResourceDefinition"
+}
+
+// everyReportEarlier reports whether a generation is named in the status, its
+// conditions or the conditions of its parents, and each one named is an earlier
+// one than the resource has. A route has a parent for each of its gateways. One
+// report about the current generation is enough, because some controllers leave
+// an old one behind for good.
+func everyReportEarlier(status map[string]interface{}, resource *unstructured.Unstructured) bool {
+	reports := append([]interface{}{status}, listIn(status, "conditions")...)
+	for _, parent := range listIn(status, "parents") {
+		reports = append(reports, listIn(parent, "conditions")...)
+	}
+	earlier := false
+	for _, raw := range reports {
+		report, _ := raw.(map[string]interface{})                                                    //nolint:errcheck // what is no object names no generation
+		if observed, _, _ := unstructured.NestedInt64(report, "observedGeneration"); observed <= 0 { //nolint:errcheck // what is no number says nothing
+			continue
+		}
+		if !observedEarlier(report, resource) {
+			return false
+		}
+		earlier = true
+	}
+	return earlier
+}
+
+// listIn returns the list that from has under name, nil when it has none.
+func listIn(from interface{}, name string) []interface{} {
+	object, _ := from.(map[string]interface{}) //nolint:errcheck // what is no object has no list
+	list, _ := object[name].([]interface{})    //nolint:errcheck // what is no list has no entry
+	return list
+}
+
+// observedEarlier reports whether the observedGeneration of a status or of a
+// condition is an earlier one than the resource has. Zero says nothing: a
+// generation begins at one, and some controllers never fill the field.
+func observedEarlier(from map[string]interface{}, resource *unstructured.Unstructured) bool {
+	observed, _, _ := unstructured.NestedInt64(from, "observedGeneration") //nolint:errcheck // what is no number says nothing
+	return observed > 0 && observed < resource.GetGeneration()
 }
 
 // condition represents a Kubernetes status condition.
@@ -331,6 +443,8 @@ type condition struct {
 	Type   string
 	Status string
 	Reason string
+	// ObservedEarlier is true when the condition is about an earlier generation.
+	ObservedEarlier bool
 }
 
 // getConditions extracts status conditions from an unstructured resource.
@@ -362,6 +476,8 @@ func getConditions(resource *unstructured.Unstructured) []condition {
 				Type:   condType,
 				Status: condStatus,
 				Reason: condReason,
+
+				ObservedEarlier: observedEarlier(c, resource),
 			})
 		}
 	}

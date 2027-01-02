@@ -186,6 +186,10 @@ _Avoid_: Delete protection, resource policy, pin
 One of the two annotations a user sets on a Kubernetes Namespace, `opmodel.dev/suspend` and `opmodel.dev/prune`, to suspend its apps or to say whether their objects are deleted.
 _Avoid_: Namespace label, policy, tenant setting
 
+**Unmanaged field**:
+A field that an object names in the annotation `opmodel.dev/unmanaged-fields`. An apply leaves it at the value of the cluster. Only when the module drops the list entry around it does the field go with the entry.
+_Avoid_: Ignored field, drift exception
+
 **Disk guard**:
 The pure rule in `opm/k8s/disks` that refuses, before the first write, a new version whose StatefulSet would mount another claim than the one that holds the data. It returns one **move** for each such volume.
 _Avoid_: Data policy, volume check

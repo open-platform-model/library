@@ -66,3 +66,8 @@ func TestIsOPMManagedBy(t *testing.T) {
 func TestAdoptAnnotationKey(t *testing.T) {
 	assert.Equal(t, "opmodel.dev/adopt", labels.AnnotationAdopt)
 }
+
+// A user writes the key by hand, so it never changes.
+func TestAnnotationUnmanagedFieldsLiteral(t *testing.T) {
+	assert.Equal(t, "opmodel.dev/unmanaged-fields", labels.AnnotationUnmanagedFields)
+}
