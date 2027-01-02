@@ -64,10 +64,11 @@ type Revision struct {
 
 // Add returns the list, whose last entry is the newest, after next was applied.
 //
-// When module, version or values of next are not those of the newest entry,
-// next is a new entry with the next number. Values are compared by meaning.
-// Else the newest entry takes the render digest and the catalogs of next, and
-// its times stay.
+// When next is not the same version as the newest entry ([SameVersion]), it is
+// a new entry with the next number. Else the newest entry takes the render
+// digest, the catalogs and the result of the check of next, and its times stay.
+// It keeps its own check when next has the same digest and was not checked, and
+// when it is [TooLarge].
 //
 // The oldest entries above limit are dropped, and those that make the values of
 // the list larger than 256 KiB. Never dropped are the newest entry, which says
@@ -81,8 +82,11 @@ func Add(list []Revision, next Revision, limit int) []Revision {
 	}
 	out := slices.Clone(list)
 	if n := len(out); n > 0 && SameVersion(out[n-1], next) {
-		out[n-1].RenderDigest = next.RenderDigest
-		out[n-1].Catalogs = next.Catalogs
+		newest := &out[n-1]
+		if newest.Restore != TooLarge && (next.Restore != "" || next.RenderDigest != newest.RenderDigest) {
+			newest.Restore, newest.PackageFields = next.Restore, next.PackageFields
+		}
+		newest.RenderDigest, newest.Catalogs = next.RenderDigest, next.Catalogs
 	} else {
 		next.Number = 1
 		if n > 0 {
@@ -136,10 +140,6 @@ func lastHealthy(list []Revision) int {
 // LeftBehind reports the revision that somebody went back from, when next is
 // that same version and is not the newest entry, which says what runs. It reports
 // none when the version was applied again after that.
-//
-// A version whose files set more than the values ([PackageFields]) is the same
-// only with the same render digest, because a change of such a field shows
-// nowhere else.
 func LeftBehind(list []Revision, next Revision) (behind Revision, ok bool) {
 	newest := len(list) - 1
 	if newest < 0 || SameVersion(list[newest], next) {
@@ -149,7 +149,7 @@ func LeftBehind(list []Revision, next Revision) (behind Revision, ok bool) {
 		if !SameVersion(list[i], next) {
 			continue
 		}
-		if !left(list, i) || list[i].Restore == PackageFields && list[i].RenderDigest != next.RenderDigest {
+		if !left(list, i) {
 			return Revision{}, false
 		}
 		return list[i], true
@@ -214,16 +214,25 @@ func trim(list []Revision, limit int) []Revision {
 
 // SameVersion reports whether both name the same module, version and values.
 // Values are compared by meaning: no values, null and an empty object are the
-// same, and so are two spellings of one number. An entry that is [TooLarge] has
-// no values, and is compared by its render digest.
+// same, and so are two spellings of one number.
+//
+// When one of the two is [PackageFields] or [LocalModule], the render digests
+// have to be equal too, because what its files changed shows nowhere else. One
+// that is [TooLarge] has no values, and is compared by its render digest.
 func SameVersion(a, b Revision) bool {
 	if a.ModulePath != b.ModulePath || a.ModuleVersion != b.ModuleVersion {
 		return false
 	}
+	sameObjects := a.RenderDigest != "" && a.RenderDigest == b.RenderDigest
 	if a.Restore == TooLarge || b.Restore == TooLarge {
-		return a.RenderDigest != "" && a.RenderDigest == b.RenderDigest
+		return sameObjects
 	}
-	return sameValues(a.Values, b.Values)
+	return (sameObjects || !a.hasMore() && !b.hasMore()) && sameValues(a.Values, b.Values)
+}
+
+// hasMore reports that the files of the version hold more than the record.
+func (r *Revision) hasMore() bool {
+	return r.Restore == PackageFields || r.Restore == LocalModule
 }
 
 // sameValues compares two JSON objects by meaning. No values, null and an
