@@ -95,7 +95,8 @@ func TestEvaluate_GenerationLeavesOtherKindsAlone(t *testing.T) {
 	assert.Equal(t, Applied, Evaluate(object("batch/v1", "CronJob", 3, old)))
 }
 
-// The statuses are the ones that Traefik 3.8.3 wrote on an API server 1.38.
+// Traefik 3.8.3 wrote the statuses on an API server 1.38, except for the one of
+// gateway-new, which its definition filled in.
 func TestEvaluate_GatewayRecorded(t *testing.T) {
 	for name, expected := range map[string]Status{
 		"gateway-new":          Applied, // the definition fills in conditions that name no generation
