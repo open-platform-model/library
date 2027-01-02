@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/open-platform-model/library/compare/v1.8.0...v1.9.0) (2027-01-02)
+
+
+### Features
+
+* **k8s:** say when an object failed, and leave named fields alone ([#333](https://github.com/open-platform-model/library/issues/333)) ([2f6decd](https://github.com/open-platform-model/library/commit/2f6decd609ceaef80e1ea002b3d3df22816cf489))
+
 ## [1.8.0](https://github.com/open-platform-model/library/compare/v1.7.0...v1.8.0) (2027-01-01)
 
 
