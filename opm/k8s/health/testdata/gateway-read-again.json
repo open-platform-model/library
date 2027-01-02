@@ -1,0 +1,102 @@
+{
+  "apiVersion": "gateway.networking.k8s.io/v1",
+  "kind": "Gateway",
+  "metadata": {
+    "annotations": {
+      "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"gateway.networking.k8s.io/v1\",\"kind\":\"Gateway\",\"metadata\":{\"annotations\":{},\"name\":\"web\",\"namespace\":\"default\"},\"spec\":{\"gatewayClassName\":\"traefik\",\"listeners\":[{\"name\":\"http\",\"port\":18080,\"protocol\":\"HTTP\"}]}}\n"
+    },
+    "creationTimestamp": "2027-01-01T11:43:36Z",
+    "generation": 2,
+    "name": "web",
+    "namespace": "default",
+    "resourceVersion": "272",
+    "uid": "66eb0770-9344-4164-84d5-d9223251a611"
+  },
+  "spec": {
+    "gatewayClassName": "traefik",
+    "listeners": [
+      {
+        "allowedRoutes": {
+          "namespaces": {
+            "from": "Same"
+          }
+        },
+        "hostname": "*.example.com",
+        "name": "http",
+        "port": 18080,
+        "protocol": "HTTP"
+      }
+    ]
+  },
+  "status": {
+    "attachedListenerSets": 0,
+    "conditions": [
+      {
+        "lastTransitionTime": "2027-01-01T11:43:43Z",
+        "message": "No error found",
+        "observedGeneration": 2,
+        "reason": "ResolvedRefs",
+        "status": "True",
+        "type": "ResolvedRefs"
+      },
+      {
+        "lastTransitionTime": "2027-01-01T11:43:43Z",
+        "message": "Gateway successfully scheduled",
+        "observedGeneration": 2,
+        "reason": "Accepted",
+        "status": "True",
+        "type": "Accepted"
+      },
+      {
+        "lastTransitionTime": "2027-01-01T11:43:43Z",
+        "message": "Gateway successfully programmed",
+        "observedGeneration": 2,
+        "reason": "Programmed",
+        "status": "True",
+        "type": "Programmed"
+      }
+    ],
+    "listeners": [
+      {
+        "attachedRoutes": 1,
+        "conditions": [
+          {
+            "lastTransitionTime": "2027-01-01T11:43:43Z",
+            "message": "No error found",
+            "observedGeneration": 2,
+            "reason": "Accepted",
+            "status": "True",
+            "type": "Accepted"
+          },
+          {
+            "lastTransitionTime": "2027-01-01T11:43:43Z",
+            "message": "No error found",
+            "observedGeneration": 2,
+            "reason": "ResolvedRefs",
+            "status": "True",
+            "type": "ResolvedRefs"
+          },
+          {
+            "lastTransitionTime": "2027-01-01T11:43:43Z",
+            "message": "No error found",
+            "observedGeneration": 2,
+            "reason": "Programmed",
+            "status": "True",
+            "type": "Programmed"
+          }
+        ],
+        "name": "http",
+        "supportedKinds": [
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "HTTPRoute"
+          },
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "GRPCRoute"
+          }
+        ]
+      }
+    ]
+  }
+}

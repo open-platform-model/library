@@ -72,6 +72,12 @@ const (
 	// letters. The author of a module writes it into the module, or a user
 	// writes it on the live object; no code of the library writes it.
 	AnnotationKeep = "opmodel.dev/keep"
+
+	// AnnotationUnmanagedFields names fields of its object that OPM leaves
+	// alone, one in each line and written as the API server writes them in a
+	// conflict, such as .spec.replicas. OPM never writes one that the module
+	// does not set.
+	AnnotationUnmanagedFields = "opmodel.dev/unmanaged-fields"
 )
 
 // IsOPMManagedBy reports whether a managed-by label value identifies an OPM

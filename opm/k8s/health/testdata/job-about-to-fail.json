@@ -1,0 +1,74 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "creationTimestamp": "2027-01-01T04:56:53Z",
+    "generation": 1,
+    "labels": {
+      "batch.kubernetes.io/controller-uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca",
+      "batch.kubernetes.io/job-name": "migrate",
+      "controller-uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca",
+      "job-name": "migrate"
+    },
+    "name": "migrate",
+    "namespace": "default",
+    "resourceVersion": "216",
+    "uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca"
+  },
+  "spec": {
+    "backoffLimit": 1,
+    "completionMode": "NonIndexed",
+    "completions": 1,
+    "manualSelector": false,
+    "parallelism": 1,
+    "podReplacementPolicy": "TerminatingOrFailed",
+    "selector": {
+      "matchLabels": {
+        "batch.kubernetes.io/controller-uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca"
+      }
+    },
+    "suspend": false,
+    "template": {
+      "metadata": {
+        "labels": {
+          "batch.kubernetes.io/controller-uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca",
+          "batch.kubernetes.io/job-name": "migrate",
+          "controller-uid": "25774e7d-c26a-4f41-b51e-8d8e8215abca",
+          "job-name": "migrate"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "image": "migrate:1",
+            "imagePullPolicy": "IfNotPresent",
+            "name": "migrate",
+            "resources": {},
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File"
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "restartPolicy": "Never",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "terminationGracePeriodSeconds": 30
+      }
+    }
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastProbeTime": "2027-01-01T04:56:53Z",
+        "lastTransitionTime": "2027-01-01T04:56:53Z",
+        "message": "Job has reached the specified backoff limit",
+        "reason": "BackoffLimitExceeded",
+        "status": "True",
+        "type": "FailureTarget"
+      }
+    ],
+    "failed": 2,
+    "startTime": "2027-01-01T04:56:53Z",
+    "terminating": 1
+  }
+}

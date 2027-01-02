@@ -1,0 +1,28 @@
+{
+  "apiVersion": "trial.example.com/v1",
+  "kind": "Gadget",
+  "metadata": {
+    "creationTimestamp": "2027-01-01T04:56:56Z",
+    "generation": 1,
+    "name": "press",
+    "namespace": "default",
+    "resourceVersion": "226",
+    "uid": "f05a8e84-7c2e-46dd-b705-d1a6bb22a56c"
+  },
+  "spec": {
+    "size": 1
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "2027-01-01T04:56:56Z",
+        "message": "",
+        "observedGeneration": 1,
+        "reason": "Running",
+        "status": "True",
+        "type": "Ready"
+      }
+    ],
+    "observedGeneration": 1
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "live": {
+    "apiVersion": "trial.example.com/v1",
+    "kind": "Gadget",
+    "metadata": {
+      "creationTimestamp": "2027-01-01T04:37:42Z",
+      "generation": 3,
+      "managedFields": [
+        {
+          "apiVersion": "trial.example.com/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:settings": {
+                "f:a": {
+                  ".": {},
+                  "f:b": {}
+                }
+              }
+            }
+          },
+          "manager": "opm-cli",
+          "operation": "Apply",
+          "time": "2027-01-01T04:37:42Z"
+        },
+        {
+          "apiVersion": "trial.example.com/v1",
+          "fieldsType": "FieldsV1",
+          "fieldsV1": {
+            "f:spec": {
+              "f:settings": {
+                "f:a.b": {},
+                "f:c.d": {}
+              }
+            }
+          },
+          "manager": "kubectl-patch",
+          "operation": "Update",
+          "time": "2027-01-01T04:37:42Z"
+        }
+      ],
+      "name": "g",
+      "namespace": "default",
+      "resourceVersion": "259",
+      "uid": "c913bd25-0cbd-43f4-ad9a-f012e37ca82d"
+    },
+    "spec": {
+      "parts": [],
+      "settings": {
+        "a": {
+          "b": "module"
+        },
+        "a.b": "hand",
+        "c.d": "hand"
+      }
+    }
+  },
+  "rendered": {
+    "apiVersion": "trial.example.com/v1",
+    "kind": "Gadget",
+    "metadata": {
+      "name": "g",
+      "namespace": "default"
+    },
+    "spec": {
+      "parts": [
+        {
+          "name": "x",
+          "size": 1
+        }
+      ],
+      "settings": {
+        "a": {
+          "b": "module"
+        },
+        "a.b": "module",
+        "c.d": "module"
+      }
+    }
+  }
+}

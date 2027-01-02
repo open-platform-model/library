@@ -1,10 +1,12 @@
 // Package labels is the OPM label vocabulary for Kubernetes objects: the keys
 // and values the cli and the controller read and write, and [IsOPMManagedBy],
 // which recognises every managed-by value an OPM runtime has stamped. Besides
-// the labels it names two annotations. [AnnotationAdopt] hands a live object to
+// the labels it names three annotations. [AnnotationAdopt] hands a live object to
 // a module instance; only a user writes it, on the object. [AnnotationKeep]
 // marks an object that OPM does not delete; the author of a module or a user
-// writes it. No OPM runtime writes either of them by itself.
+// writes it. [AnnotationUnmanagedFields] names fields that OPM leaves alone; a
+// user, another program or the author of a module writes it. No OPM runtime
+// writes any of them by itself.
 //
 // Two more annotations stand on a Namespace, [AnnotationSuspend] and
 // [AnnotationPrune], which only a user writes too. [SuspendMark] and

@@ -545,7 +545,7 @@ A strict lint rule SHALL hold the non-test files of `opm/k8s/health` to the Go s
 - **THEN** `task lint` fails on the depguard rule `k8s-health-imports-only-apimachinery`, so the package can hold no cluster client and takes every object as an argument
 
 ### Requirement: Readiness statuses and evaluation rules are the cli's
-A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, unchanged. Source: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module"); ADR-013, decision f5.
+A status SHALL be one of the strings `Ready`, `NotReady`, `Complete`, `Unknown`, `Missing`, `Applied` and `Bound`, byte-equal to the cli's `internal/kubernetes/health.go` at cli `bd4d1a7c`, or, for a PersistentVolumeClaim, the raw value of its `status.phase`. The evaluation rules SHALL be the cli's at that commit, except that the API group and the generation count too. Source: enhancement 0012 (the fenced Kubernetes tier); ADR-013, decision f5.
 
 #### Scenario: The status strings match the cli's output
 
@@ -611,7 +611,7 @@ A PersistentVolumeClaim SHALL report its `status.phase` as the status (`Bound` f
 - **THEN** its status is the string `Pending`, and that status is not healthy
 
 ### Requirement: Any other kind reports its Ready condition
-Any other kind (Requirements: A Deployment is ready only when its rollout is complete, A StatefulSet is ready by its update strategy, A DaemonSet and a Job are judged by their counts and conditions, A CronJob and the passive kinds are applied and A claim reports its phase) SHALL be `Ready` when its `Ready` condition is `True`, `NotReady` when that condition has any other status, and `Applied` when it has no `Ready` condition.
+Any kind that no other requirement judges SHALL be `NotReady` when its status is about an earlier generation (Requirements: A status about an earlier generation is not ready, and An object without a Ready condition waits for one report about its generation). Otherwise it SHALL be `Ready` when its `Ready` condition is `True`, `NotReady` when that condition has any other status, and `Applied` when it has no `Ready` condition.
 **Source**: enhancement 0012 ("The Kubernetes runtime decisions live in a fenced tier, `opm/k8s`, beside the kernel and inside the library module"); ADR-013, decision f5.
 
 #### Scenario: A custom resource without a Ready condition counts as applied
@@ -1550,7 +1550,7 @@ A failure (Requirement: One export returns each rendered object's JSON, decoded 
 - **THEN** the export fails with an error that names its position, and does not panic
 
 ### Requirement: The field owner verdicts read the managed fields and perform nothing
-`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object, and it SHALL give no action when the managed fields of the live object are absent or cannot be read, when the object does not exist, or when it is being deleted. The one exception is `fieldowner.KeepSetByHand`: a mark whose owner is not known counts as set by hand.
+`opm/k8s/fieldowner` SHALL judge from the live object, the rendered object and the field manager names the caller passes. It SHALL read no cluster and change neither object. It SHALL give no action when the object does not exist, is being deleted, or has no managed fields that can be read. Without readable managed fields, an unmanaged field SHALL still keep its live value, and for `fieldowner.KeepSetByHand` a mark SHALL count as set by hand.
 
 #### Scenario: Unreadable ownership gives no action
 
@@ -2137,3 +2137,262 @@ The deletion transition SHALL report a marked object as skipped with the reason 
 
 - **WHEN** only one of the two annotations is there
 - **THEN** the function of the other one reports that its mark is not set
+
+### Requirement: An object names the fields that OPM leaves alone
+The annotation `opmodel.dev/unmanaged-fields` SHALL name fields of its object, one in each line. `opm/k8s/labels` SHALL hold its key. When the render has the annotation, also an empty one, its value SHALL count, and else the value of the live object, unless only the passed field managers hold the annotation there.
+
+#### Scenario: The annotation stands on the live object
+
+- **WHEN** a user set the annotation on the live object and the render has none
+- **THEN** the named fields are left alone
+
+#### Scenario: The module sets the annotation
+
+- **WHEN** the render and the live object have different annotations
+- **THEN** only the fields that the render names are left alone
+
+#### Scenario: The module drops its annotation
+
+- **WHEN** the render has no annotation, and only an OPM manager holds the one of the live object
+- **THEN** what to apply is the rendered object itself
+
+#### Scenario: Nothing is named
+
+- **WHEN** neither has the annotation, or the object does not exist yet
+- **THEN** what to apply is the rendered object itself
+
+### Requirement: A named field keeps the value of the cluster
+`opm/k8s/fieldowner` SHALL return an object to apply after which each named field has the value of the live object, over any number of applies. Every other field SHALL be as rendered. The result SHALL hold also after the frontend took over what `kubectl` holds.
+
+#### Scenario: Three fields edited by hand
+
+- **WHEN** the count, the image and a memory limit were edited, a variable too, and the annotation names the first three
+- **THEN** the object to apply has the three live values and the rendered variable
+
+#### Scenario: Another container stands in front
+
+- **WHEN** another program put a container before the one that a line names
+- **THEN** the named container keeps its live image
+
+#### Scenario: A named entry that the module does not have
+
+- **WHEN** a line names a variable that `kubectl` added
+- **THEN** the object to apply has that variable with its live value
+
+#### Scenario: The place of an entry that was added by hand
+
+- **WHEN** a line names a container that `kubectl` put in front of the one of the module
+- **THEN** the object to apply has it in front too
+
+#### Scenario: The module drops the entry around a named field
+
+- **WHEN** a line names the image of a container that OPM alone holds and that a new version of the module no longer has
+- **THEN** the object to apply does not have that container, and the field is returned as different
+
+#### Scenario: A field that was removed by hand
+
+- **WHEN** the live object lacks a named field that the render has
+- **THEN** the object to apply lacks it too
+
+#### Scenario: The list entry is new
+
+- **WHEN** a line names the image of a container that the live object does not have yet
+- **THEN** the object to apply has the image of the render
+
+#### Scenario: A list that is empty
+
+- **WHEN** a named list is empty or absent in the live object
+- **THEN** the object to apply adds no entry to it
+
+#### Scenario: A key of a Secret
+
+- **WHEN** a line names a key that the render has under `stringData`
+- **THEN** the object to apply has the live value of that key under `data` and the key no longer under `stringData`
+
+### Requirement: A field that another program holds is left out
+The object to apply SHALL lack a named field, or the part of it, that a field manager other than the passed ones and those of `kubectl` holds, and SHALL keep the keys that name a list entry. A named key of a map that is owned as a whole SHALL keep its live value when the render has another key of that map. Where the managed fields cannot be read, the object to apply SHALL have the live value.
+
+#### Scenario: The other program applies again
+
+- **WHEN** another program holds a named field through server-side apply, and OPM applies the returned object
+- **THEN** the value stays, and a later apply of that program meets no conflict
+
+#### Scenario: Another program takes the field over later
+
+- **WHEN** OPM alone held a named field, and another program takes it over between two applies
+- **THEN** the value of that program is there after each of the next two applies
+
+#### Scenario: One key of a map that is owned as a whole
+
+- **WHEN** another program applied a node selector, a line names one key of it, and the render has no other key
+- **THEN** the object to apply has no node selector
+
+#### Scenario: The render has another key of that map
+
+- **WHEN** another program applied a node selector, a line names one key of it, and the render has another key
+- **THEN** the object to apply has the named key with its live value beside the other key
+
+#### Scenario: The ownership is not known
+
+- **WHEN** the managed fields are missing, cannot be read or are of another API version
+- **THEN** the object to apply has the live value
+
+### Requirement: A field is written as Kubernetes prints it in a conflict
+A line SHALL be read in the form that the API server writes in a conflict, also with the dash that `kubectl` prints before it. The keys of a list entry SHALL match in any order, and a key that the render leaves out SHALL be read from the managed fields or as the default protocol. A missing first dot SHALL make no difference.
+
+#### Scenario: Lines copied from kubectl
+
+- **WHEN** the lines of a conflict that `kubectl apply --server-side` printed are the value of the annotation
+- **THEN** each of them names its field
+
+#### Scenario: The keys stand in another order
+
+- **WHEN** a line names a port as `[protocol="TCP",containerPort=80]` and the render has no protocol
+- **THEN** it names that port
+
+#### Scenario: A key with dots and slashes
+
+- **WHEN** a line names `.metadata.annotations.example.com/a.b`
+- **THEN** it names the annotation `example.com/a.b`
+
+### Requirement: A line that cannot be followed is reported and stops nothing
+The verdict SHALL return each line, as it was written, that names no field of the live or the rendered object, that is a position or a JSON pointer, that has more than one meaning, or that names a field which no apply may set, such as `.status` or `.metadata.resourceVersion`. When the live object has another API version than the render, it SHALL return every line. All other lines SHALL still count.
+
+#### Scenario: A typing error
+
+- **WHEN** one line is `.spec.replcas` and another is `.spec.replicas`
+- **THEN** the first is returned as not found, and the count is left alone
+
+#### Scenario: Two entries match
+
+- **WHEN** a line names an entry by a key that two entries have
+- **THEN** the line is returned as not found, and the object to apply is as rendered
+
+### Requirement: The fields that differ are named without a value
+The verdict SHALL return each named field whose live value is not the one of the render, once, in the form of Kubernetes, and never a value. A value that the API server filled in and that no manager holds SHALL be no difference, and neither SHALL an amount that is written in another way.
+
+#### Scenario: One of two fields differs
+
+- **WHEN** two fields are named, and only the count is not the one of the module
+- **THEN** only `.spec.replicas` is returned
+
+#### Scenario: Kubernetes filled in a default
+
+- **WHEN** a line names a port whose protocol the render leaves out
+- **THEN** it is not returned as different
+
+#### Scenario: The same amount in other words
+
+- **WHEN** a line names a CPU request that is `1` in the live object and `1000m` in the render
+- **THEN** it is not returned as different
+
+### Requirement: OPM writes no mark that the module does not set
+The object to apply SHALL have no annotation that begins with `opmodel.dev/` and that only a user set, also when a line names it or all annotations.
+
+#### Scenario: A mark is named
+
+- **WHEN** a user set an annotation that begins with `opmodel.dev/`, and a line names it
+- **THEN** the object to apply does not have it
+
+### Requirement: A status about an earlier generation is not ready
+The status of an object of a kind without a rule of its own SHALL be about an earlier generation when `status.observedGeneration`, or the `observedGeneration` of its `Ready` condition, is greater than zero and smaller than `metadata.generation`. Zero and an absent field SHALL say nothing.
+
+#### Scenario: The status is about an earlier generation
+
+- **WHEN** a custom resource at generation 3 has the `Ready` condition `True`, and its status or that condition observed generation 2
+- **THEN** its status is `NotReady`
+
+#### Scenario: An old status without a Ready condition
+
+- **WHEN** a custom resource at generation 3 has no `Ready` condition, and its status observed generation 2
+- **THEN** its status is `NotReady`
+
+#### Scenario: The observed generation is never filled
+
+- **WHEN** a custom resource has the `Ready` condition `True` and an observed generation of 0, or none
+- **THEN** its status is `Ready`
+
+### Requirement: An object without a Ready condition waits for one report about its generation
+An object of a kind without a rule of its own and without a `Ready` condition SHALL be `NotReady` while every generation that `status` and the conditions under `status.conditions` and `status.parents` name is an earlier one. Zero and an absent field SHALL say nothing. This SHALL NOT hold for a `CustomResourceDefinition` of Kubernetes.
+
+#### Scenario: A gateway program has not read a changed route
+
+- **WHEN** a route at generation 2 has conditions under `status.parents`, and all of them observed generation 1
+- **THEN** its status is `NotReady`
+
+#### Scenario: One of two gateway programs has read the route
+
+- **WHEN** a route at generation 2 has the conditions of two parents, and those of one observed generation 2
+- **THEN** its status is `Applied`
+
+#### Scenario: A definition after a storage migration
+
+- **WHEN** a `CustomResourceDefinition` of `apiextensions.k8s.io` has changed, and only the condition of its last storage migration names a generation, an earlier one
+- **THEN** its status is `Applied`
+
+#### Scenario: No condition names a generation
+
+- **WHEN** an object has no `Ready` condition, and its conditions name no generation
+- **THEN** its status is `Applied`
+
+### Requirement: A kind of another API group has no rule of Kubernetes
+A rule for a kind of Kubernetes SHALL count only for an object of the core group, of a group whose name has no dot, or of a group whose name ends in `.k8s.io`. An object of every other group SHALL be judged as a kind without a rule of its own, also when its kind has a name that Kubernetes uses, save for a workload without a `Ready` condition, and `ProgressDeadlineExceeded` SHALL report nothing for it.
+
+#### Scenario: A Knative service is not ready
+
+- **WHEN** a `Service` of the group `serving.knative.dev` has the `Ready` condition `False`
+- **THEN** its status is `NotReady`
+
+### Requirement: A foreign workload without a Ready condition is judged by its rollout
+A `Deployment`, a `StatefulSet` or a `DaemonSet` of a group that is not of Kubernetes and without a `Ready` condition SHALL be judged by the rule of Kubernetes for that kind when its status has a field of a rollout, or when it has no status yet. Every other one SHALL be judged as a kind without a rule of its own.
+
+#### Scenario: The pods of an OpenKruise workload still start
+
+- **WHEN** a `StatefulSet` of `apps.kruise.io` reports fewer ready replicas than it wants
+- **THEN** its status is `NotReady`
+
+#### Scenario: A foreign workload has another status
+
+- **WHEN** a foreign `Deployment` has a status without a `Ready` condition and without a field of a rollout
+- **THEN** its status is `Applied`
+
+#### Scenario: A foreign workload has no status yet
+
+- **WHEN** a foreign `StatefulSet` was just made and has no status
+- **THEN** its status is `NotReady`
+
+### Requirement: The groups of Kubernetes keep their rules
+The rules for the kinds of Kubernetes SHALL count in each group and version that has had them.
+
+#### Scenario: An old group of Kubernetes
+
+- **WHEN** a `Deployment` of the group `extensions` or an `Ingress` of the group `networking.k8s.io` is evaluated
+- **THEN** the rule for that kind counts
+
+### Requirement: An object has failed only when Kubernetes says so
+`opm/k8s/health` SHALL report through `Failed` whether Kubernetes says that an object has failed for good, with the reason. The reason SHALL be `JobFailed` for a Job of the group `batch` that has the condition `Failed` with status `True` and is not `Complete`, and `ProgressDeadlineExceeded` for a Deployment that the function of that name reports. For every other object it SHALL report no failure and no reason. The status of a failed object SHALL stay `NotReady`.
+
+#### Scenario: A Job ended in failure
+
+- **WHEN** a Job has the condition `Failed` with status `True`
+- **THEN** it has failed with the reason `JobFailed`, and `Evaluate` answers `NotReady`
+
+#### Scenario: A Job is still at work
+
+- **WHEN** a Job has failed pods and no `Failed` condition with status `True`
+- **THEN** it has not failed
+
+#### Scenario: A Deployment is stuck
+
+- **WHEN** a Deployment whose generation is observed is past its progress deadline
+- **THEN** it has failed with the reason `ProgressDeadlineExceeded`
+
+#### Scenario: The deadline belongs to an earlier generation
+
+- **WHEN** a Deployment reports the passed deadline and has not observed its current generation
+- **THEN** it has not failed
+
+#### Scenario: Another kind is not healthy
+
+- **WHEN** a StatefulSet, a claim in the phase `Lost`, or a custom resource with a `Failed` condition is asked about
+- **THEN** it has not failed
